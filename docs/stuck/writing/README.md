@@ -1,6 +1,6 @@
 # Stuck writing
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 Writing is the move that gets the app out of your head, and it is the
 move my own record says least about, because for each of my four apps

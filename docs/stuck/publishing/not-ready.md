@@ -1,6 +1,6 @@
 # I am not ready to show anyone
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 The app works well enough for you, and the idea of someone else opening
 it makes you want to fix one more thing first, and then one more. I know

@@ -1,6 +1,6 @@
 # The agent fixes what I cannot see
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 The agent says it is done, you look at your app, and nothing is
 different. This is the most common stuck moment in my whole record, and

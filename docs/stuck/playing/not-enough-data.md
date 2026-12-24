@@ -1,6 +1,6 @@
 # There is not enough real data
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 The app runs, and it is nearly empty, or full of examples nobody would
 ever care about. When Archive Watch first ran on the Apple TV simulator,

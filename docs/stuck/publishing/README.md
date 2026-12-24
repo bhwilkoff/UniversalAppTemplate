@@ -1,6 +1,6 @@
 # Stuck publishing
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 Publishing is releasing what you made into the world and letting others
 play with it, so that it has a real audience, and it is the move my own

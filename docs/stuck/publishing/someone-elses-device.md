@@ -1,6 +1,6 @@
 # I cannot get it onto someone else's device
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 The app runs for you, and the person you most want to try it cannot get
 it: they have a different phone, the store wants an account you do not

@@ -1,0 +1,17 @@
+# Notes to the team stay in comments, so humanshaped.org never shows them.
+name: review notes
+on:
+  pull_request:
+    paths: ['docs/**', 'tools/test_review_notes.py', '.github/workflows/review-notes.yml']
+  push:
+    branches: [main]
+    paths: ['docs/**', 'tools/test_review_notes.py', '.github/workflows/review-notes.yml']
+permissions:
+  contents: read
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/test_review_notes.py

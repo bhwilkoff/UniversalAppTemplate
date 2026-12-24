@@ -1,6 +1,6 @@
 # I do not know when it is enough
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 There is always one more feature, and the agent will always build it, so
 "done" never arrives on its own. My own record has no moment where I

@@ -1,6 +1,6 @@
 # The same bug keeps coming back
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 You report a bug, the agent fixes it, you look again, and it is back, or
 a cousin of it is. On Archive Watch's worst day, the agent and I went

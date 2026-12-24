@@ -1,9 +1,9 @@
 # When you are stuck
 
-*Written by Claude, awaiting Ben's review. Built from my own stuck
+<!-- *Written by Claude, awaiting Ben's review. Built from my own stuck
 moments across four apps ([research note 01](../research/curriculum/01-mining-bens-process.md#where-i-got-stuck-and-what-got-me-out))
 and the support model in
-[research note 05](../research/curriculum/05-inquiry-and-evidence.md#d-when-someone-is-stuck).*
+[research note 05](../research/curriculum/05-inquiry-and-evidence.md#d-when-someone-is-stuck).* -->
 
 Somewhere between 8 and 18 percent of everything I have typed into an
 agent says some form of "still" or "I don't see," which is 578 prompts

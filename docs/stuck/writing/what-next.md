@@ -1,6 +1,6 @@
 # I do not know what I want it to do next
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 This one feels like a writing problem, and it is usually a playing
 problem in disguise, because the next thing an app needs almost always

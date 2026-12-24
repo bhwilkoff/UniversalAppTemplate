@@ -168,7 +168,7 @@ cloud way is Claude's.
 
 ## If you will not use an AI company
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 Some people come to human-shaped software because they will not hand
 their work to Anthropic, OpenAI, Google, or any company like them, and

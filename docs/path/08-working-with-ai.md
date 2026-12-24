@@ -133,7 +133,7 @@ is weak evidence, and consoles change.
 
 ## Give it a check, and keep git as the undo
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 Anthropic's own advice for Claude Code starts with one line: "Give Claude
 a check it can run: tests, a build, a screenshot to compare. It's the

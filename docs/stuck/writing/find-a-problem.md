@@ -1,8 +1,8 @@
 # I cannot find a problem worth building for
 
-*Written by Claude, awaiting Ben's review. Rebuilt from
+<!-- *Written by Claude, awaiting Ben's review. Rebuilt from
 [curriculum research note 06](../../research/curriculum/06-instructional-design.md),
-October 7, 2026.*
+October 7, 2026.* -->
 
 Not finding the problem on the first try is normal. None of my four apps
 began as an idea for an app, and how I chose each problem over others

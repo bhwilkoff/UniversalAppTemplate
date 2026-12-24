@@ -1,6 +1,6 @@
 # The agent keeps stopping
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 You gave the agent a list of things to do, it did the first one, said it
 was finished, and waited. I have typed "you clearly have stopped again"

@@ -1,6 +1,6 @@
 # Stuck playing
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 Playing is the move that makes your thinking tangible, and it is where
 I have been stuck most often, because it is where the app, the agent,

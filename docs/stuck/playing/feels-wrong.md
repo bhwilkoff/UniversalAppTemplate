@@ -1,6 +1,6 @@
 # It works, and it still feels wrong
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 Nothing is broken, the agent says it is done, and every time you use the
 app something about it bothers you. This is the hardest kind of playing

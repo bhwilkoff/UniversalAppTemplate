@@ -1,6 +1,6 @@
 # Life got in the way this week
 
-*Written by Claude, awaiting Ben's review.*
+<!-- *Written by Claude, awaiting Ben's review.* -->
 
 Some weeks there is no time, or there is time and no energy, and the
 app sits where you left it. That is not a failure of the method or of
