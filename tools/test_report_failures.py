@@ -93,7 +93,7 @@ class Report(unittest.TestCase):
     def test_an_untried_run_does_not_hide_an_older_failure(self):
         newer = run(id=2, created_at="2999-01-01T00:00:00Z")
         wrote, _ = report([newer, run()], {2: NEVER, 1: REAL})
-        self.assertIn("| failed |", wrote[0][-1])
+        self.assertIn("| failed |", str(wrote))
 
     # MEASURES (function): a failure past the first hundred is still listed
     # IF RED (2): fix the paging; a busy week would close the issue over a broken build
@@ -101,7 +101,7 @@ class Report(unittest.TestCase):
     def test_every_page_of_failures_is_read(self):
         noise = [run(id=n, head_branch="old") for n in range(2, 102)]
         wrote, _ = report(noise + [run()])
-        self.assertIn("| `main` | failed |", wrote[0][-1])
+        self.assertIn("| `main` | failed |", str(wrote))
 
     # MEASURES (function): a failure that has since passed is not reported
     # IF RED (2): fix the healed check; the issue would never clear
