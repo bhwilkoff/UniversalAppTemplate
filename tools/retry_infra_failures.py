@@ -15,7 +15,8 @@ conservative; a run is only re-run when all of these hold:
   * every bad job got no further than "Set up job", so none of our own steps ran,
   * it has been tried fewer than MAX_ATTEMPTS times,
   * it has rested since it last ended: SPACING_MINUTES, doubled for each later try,
-  * no newer push or pull_request run of the same workflow and branch replaced it, and
+  * no newer push or pull_request run of the same workflow and branch replaced it,
+  * it is not a pull_request run whose pull request is closed or merged, and
   * no later run of the same workflow has since succeeded — an hourly cron heals
     itself, and re-running a stale one is pure waste.
 
@@ -327,6 +328,23 @@ def replaced(repo: str, run: dict) -> bool:
                for r in newer)
 
 
+def closed(repo: str, run: dict) -> bool:
+    """True when every pull request for this run's branch is closed or merged.
+
+    The branch is usually deleted by then, so a re-run fails at checkout and adds a false red.
+    The push to the default branch builds the merged code.
+    """
+    if run.get("event") != "pull_request":
+        return False
+    owner = ((run.get("head_repository") or {}).get("owner") or {}).get("login") or repo.split("/")[0]
+    try:
+        pulls = gh_json("api", f"repos/{repo}/pulls?state=all&per_page=20"
+                               f"&head={quote(owner)}:{quote(run.get('head_branch') or '')}")
+    except RuntimeError:
+        return False  # unknown: re-run rather than drop it
+    return bool(pulls) and all(p.get("state") == "closed" for p in pulls)
+
+
 def already_reported(repo: str, run: dict) -> bool:
     """True when a sweep has failed since this run ended, so the give-up was heard."""
     ended = run.get("updated_at")
@@ -384,6 +402,9 @@ def main() -> int:
         if replaced(repo, run):
             skipped.append((run, "a newer run for this branch replaced it"))
             continue
+        if closed(repo, run):
+            skipped.append((run, "its pull request is closed"))
+            continue
         if run.get("run_attempt", 1) >= MAX_ATTEMPTS:
             gave_up.append(run)
             continue
@@ -422,6 +443,8 @@ def main() -> int:
             continue  # a real cancel — a running job was stopped. Leave it.
         if replaced(repo, run):
             continue  # cancelled on purpose by a newer push
+        if closed(repo, run):
+            continue
         if run.get("run_attempt", 1) >= MAX_ATTEMPTS:
             if not healed_since(repo, run):
                 gave_up.append(run)
