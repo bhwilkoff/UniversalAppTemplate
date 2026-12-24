@@ -201,3 +201,64 @@ test('a learner cannot put back what the leader took off', () => {
   s.set({ lifted: [1, 2], fixed: [1] });
   assert.deepEqual(Array.from(s.el.querySelectorAll('.heft-tray button'), (b) => b.textContent), ['b']);
 });
+
+test('a stage turns to everyone’s when the leader shows it or takes a reason off, and never from under a hand', () => {
+  const see = (o) => Object.assign({ id: 'k1', all: false, early: false, answered: false, open: true, lifted: [] }, o);
+  const run = (steps) => steps.reduce((st, [o, hand, now]) => A.heftTurn(st, see(o), hand, now), null);
+  const T = 100000, shown = { all: true, answered: true };
+  assert.equal(run([[{}, 0, T]]).everyone, false, 'each person starts on their own');
+  assert.equal(run([[{}, 0, T], [{ all: true, early: true, answered: true }, T, T + 600]]).everyone, false, 'a first reason saved does not end their weighing');
+  assert.equal(run([[{ answered: true }, 0, T], [shown, T - 9000, T + 1]]).everyone, true, 'the leader shows the answers');
+  const moving = [[{ answered: true }, 0, T], [shown, T, T + 1000]];
+  assert.deepEqual([run(moving).everyone, run(moving).due], [false, true], 'a hand at work is waited for');
+  assert.equal(run([...moving, [shown, T, T + 6000]]).everyone, true, 'then it turns');
+  assert.equal(run([[shown, 0, T]]).everyone, true, 'someone late sees where it stands');
+  assert.equal(run([[{}, 0, T], [shown, T, T + 600], [shown, T, T + 60000]]).everyone, false, 'results held back until they answered leave their own in place');
+  const own = Object.assign(run([[shown, 0, T]]), { all: false }), next = (o) => A.heftTurn(own, see(Object.assign({}, shown, o)), 0, T + 1);
+  assert.equal(next({}).everyone, false, 'Change mine holds while others answer');
+  assert.equal(next({ lifted: [1] }).everyone, true, 'and what the leader takes off is seen by everyone');
+  assert.equal(next({ open: false }).everyone, true, 'closed, there is nothing left to change');
+  assert.equal(A.heftTurn(own, see({ id: 'k2' }), 0, T).everyone, false, 'the next balance starts afresh');
+});
+
+test('the leader’s list follows what people write, and what is ticked can always be seen', async () => {
+  const h = openRoomHost({}), w = h.w, box = w.document.createElement('div'), calls = [];
+  const f = { prompt: 'Does it stay?', sides: ['Keep it', 'Leave it out'], have: [], min: 2, max: 8 }, held = { picked: [], own: { label: 'Yours', text: '' } };
+  const draw = (from, asking) => w.PickList.fill(box, f, { from, picked: held.picked, own: held.own, asking: !!asking, onAsk: () => calls.push('ask'), onUse: (l) => calls.push(Array.from(l)) });
+  const rows = () => Array.from(box.querySelectorAll('.gather input'), (b) => (b.checked ? '+' : '') + b.value);
+  const btn = (t) => box.querySelectorAll('button').filter((b) => b.textContent === t)[0];
+  const tick = (t) => { const b = Array.from(box.querySelectorAll('.gather input')).filter((x) => x.value === t)[0]; b.checked = !b.checked; b.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  draw([]);
+  const typed = box.querySelector('textarea');
+  btn('Ask everyone for reasons').click(); btn('Ask everyone for reasons').click();
+  assert.deepEqual(calls, ['ask'], 'pressed twice, asked once');
+  draw([{ id: 'q1', title: 'Why?', lines: ['alpha', 'beta'] }], true);
+  assert.equal(box.querySelector('textarea'), typed, 'the field being typed in is never replaced');
+  tick('alpha'); tick('beta');
+  assert.equal(btn('Weigh these').disabled, false, 'ready at once, however soon after asking');
+  draw([{ id: 'q2', title: 'Why?', lines: ['gamma'] }], true);
+  assert.deepEqual(rows(), ['+alpha', '+beta', 'gamma'], 'asked again, the first answers are still there to untick');
+  draw([{ id: 'q2', title: 'Why?', lines: ['delta'] }], true);
+  assert.deepEqual(rows(), ['+alpha', '+beta', 'delta'], 'a line its writer changed is gone');
+  const again = w.document.createElement('div');
+  w.PickList.fill(again, f, { from: [], picked: held.picked, own: held.own, asking: false, onAsk: () => {}, onUse: () => {} });
+  assert.deepEqual(Array.from(again.querySelectorAll('.gather input'), (b) => b.value), ['alpha', 'beta'], 'drawn anew, nothing is ticked out of sight');
+  await h.advance(1000);
+  btn('Weigh these').click(); btn('Weigh these').click();
+  assert.deepEqual(calls, ['ask', ['alpha', 'beta']]);
+  await h.advance(5000);
+  assert.equal(btn('Weigh these').disabled, false, 'and it can be pressed again if nothing came of it');
+});
+
+test('in an open room, someone writing a few words is told who may see them', async () => {
+  const h = openRoomHost({ guest: true, storage: { 'hs-room-name': 'Test learner' } }), told = /with no names, if your leader shows them/;
+  await h.advance(500);
+  h.relay.lead({ t: 'start', title: 'S' });
+  h.relay.lead({ t: 'ask', kind: 'words', prompt: 'One word?', choices: null, points: null });
+  await h.advance(1000);
+  assert.match(h.text(), told);
+  h.relay.lead({ t: 'ask', kind: 'short', prompt: 'What worries you?', choices: null, points: null });
+  await h.advance(1000);
+  assert.match(h.text(), /What worries you/);
+  assert.doesNotMatch(h.text(), told);
+});

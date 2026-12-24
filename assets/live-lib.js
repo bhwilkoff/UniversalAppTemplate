@@ -234,10 +234,10 @@
     return sides.length === 2 ? { kind: c.kind, prompt: c.prompt, sides: sides, have: weighReasons(c), min: REASONS_MIN, max: REASONS_MAX, noun: 'reason' } : null;
   }
   // The question that asks everyone for those reasons.
-  var TOLD = 'It may go on the balance, with no name.';
+  var TOLD = 'It may be shown to everyone, with no name.';
   function askFor(fill) { return ['What is one reason for “' + fill.sides[0] + '” or “' + fill.sides[1] + '”?', fill.prompt.length > 200 ? '' : fill.prompt, TOLD].filter(Boolean).join(' '); }
   // Whether what people wrote to a question may go on the stage in another one:
-  // only when they were told so as they wrote. "In a few words" says it under
+  // only when they were told so as they wrote. "A few words" says it under
   // its field and the reasons question says it in its prompt. A question in
   // people's own words is planned with "Only your leaders read the answers."
   function mayUse(k) { return !!k && (kindOf(k) === 'words' || (kindOf(k) === 'short' && String(k.prompt || '').slice(-TOLD.length) === TOLD)); }

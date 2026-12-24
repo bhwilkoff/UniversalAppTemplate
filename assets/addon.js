@@ -2329,10 +2329,10 @@
   // reasons, cards, or choices of the next one (PickList.gather).
   function whatPeopleWrote() {
     var out = (S.checks || []).filter(L.mayUse).map(function (k) {
-      return { title: k.prompt, lines: (S.answers || []).filter(function (a) { return a.check_id === k.id && a.body; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(function (a) { return a.body; }) };
+      return { id: k.id, title: k.prompt, lines: (S.answers || []).filter(function (a) { return a.check_id === k.id && a.body; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(function (a) { return a.body; }) };
     });
     var st = S.svc && S.svc.state ? S.svc.state() : null;
-    if (st && st.board && st.notes && st.notes.length) out.unshift({ title: st.board, lines: st.notes.map(function (n) { return n.text; }) });
+    if (st && st.board && st.notes && st.notes.length) out.unshift({ id: 'board', title: st.board, lines: st.notes.map(function (n) { return n.text; }) });
     return out.filter(function (x) { return x.lines.length; });
   }
   // A part planned with its reasons still to come: the leader chooses them
@@ -4434,11 +4434,13 @@
       // Weigh it up: a leader takes a reason off everyone's balance (live_checks.lifted).
       // Kept here at once, so a second press before the save lands adds to the first.
       onLift: S.teaching ? function (n, on) {
+        // liftKept: what the database last took, for a change that does not land.
         var was = check.lifted, next = L.cleanLifted((was || []).filter(function (x) { return x !== n; }).concat(on ? [n] : []), L.REASONS_MAX);
+        if (!check.liftKept) check.liftKept = was || [];
         check.lifted = next;
         changeCheck(check, { lifted: next }).then(function (r) {
-          if (!r.error) return;
-          check.lifted = was;
+          if (!r.error) { check.liftKept = next; return; }
+          check.lifted = check.liftKept;
           if (S.cardSaid) S.cardSaid.textContent = 'Not changed: ' + r.error.message;
         });
       } : null

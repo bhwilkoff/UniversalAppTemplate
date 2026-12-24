@@ -103,38 +103,49 @@
       var full = picked.length >= most;
       body.querySelectorAll('input').forEach(function (i) { i.disabled = full && !i.checked; });
       var n = all().length;
-      go.disabled = pressed(o.own) || !n || n + (o.have || 0) < (o.min || 0) || n > most;
+      go.disabled = left(o.own, 'use') > 0 || !n || n + (o.have || 0) < (o.min || 0) || n > most;
       said.textContent = n > most ? 'Up to ' + most + '. Leave some out.' : n ? n + ' of up to ' + most : 'Choose up to ' + most + '.';
     }
-    // A line that comes in later joins its question's list, and nothing already
-    // there is drawn again: a press or a cursor in the list is never lost.
+    // The lists follow what people write, in place, so a press or a cursor here
+    // is never lost. A line its writer changed, or an idea the leader removed,
+    // goes. A question no longer at hand keeps the lines it gave.
     var sets = [], lists = el('div');
     body.appendChild(lists);
-    box.addFrom = function (from) { from.forEach(addSource); sync(); };
-    function addSource(src) {
-      var lines = L.gathered(src.lines);
-      if (!lines.length) return;
-      var held = sets.filter(function (x) { return x.title === src.title; })[0], set;
-      if (held) set = held.set;
-      else {
-        set = el('fieldset', 'gather-from'); set.appendChild(el('legend', 'small', src.title));
-        sets.push(held = { title: src.title, set: set, has: [] }); lists.appendChild(set);
-      }
-      lines.forEach(function (t) {
-        if (held.has.indexOf(t) >= 0) return;
-        held.has.push(t);
-        var lab = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.value = t; c.checked = picked.indexOf(t) >= 0;
-        c.addEventListener('change', function () { var at = picked.indexOf(t); if (at >= 0) picked.splice(at, 1); if (c.checked && at < 0) picked.push(t); sync(); });
-        lab.appendChild(c); lab.appendChild(document.createTextNode(' ' + t)); set.appendChild(lab);
+    function sameAs(src) { return function (x) { return x.id === (src.id || src.title); }; }
+    function untick(t) { var at = picked.indexOf(t); if (at >= 0) picked.splice(at, 1); }
+    function follow(from) {
+      from.forEach(function (src) {
+        var held = sets.filter(sameAs(src))[0], now = L.gathered(src.lines);
+        if (held) held.rows = held.rows.filter(function (r) { if (now.indexOf(r.t) >= 0) return true; r.el.remove(); untick(r.t); return false; });
       });
+      from.forEach(function (src) {
+        var fresh = L.gathered(src.lines).filter(function (t) { return !sets.some(function (x) { return x.rows.some(function (r) { return r.t === t; }); }); });
+        var held = sets.filter(sameAs(src))[0];
+        if (!fresh.length) return;
+        if (!held) {
+          held = { id: src.id || src.title, set: el('fieldset', 'gather-from'), rows: [] };
+          held.set.appendChild(el('legend', 'small', src.title)); sets.push(held); lists.appendChild(held.set);
+        }
+        fresh.forEach(function (t) {
+          var lab = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.value = t; c.checked = picked.indexOf(t) >= 0;
+          c.addEventListener('change', function () { untick(t); if (c.checked) picked.push(t); sync(); });
+          lab.appendChild(c); lab.appendChild(document.createTextNode(' ' + t)); held.set.appendChild(lab); held.rows.push({ t: t, el: lab });
+        });
+      });
+      sets.forEach(function (x) { x.set.hidden = !x.rows.length; });
     }
-    o.from.forEach(addSource);
+    box.follow = function (from) { follow(from); sync(); };
+    box.sync = function () { sync(); };
+    follow(o.from);
+    // Whatever is ticked can be seen and unticked, though its question is gone.
+    var alone = picked.filter(function (t) { return !sets.some(function (x) { return x.rows.some(function (r) { return r.t === t; }); }); });
+    if (alone.length) follow([{ id: 'chosen', title: 'Already chosen', lines: alone }]);
     if (own) {
       own.rows = 2; own.value = o.own.text || '';
       own.addEventListener('input', function () { o.own.text = own.value; sync(); });
       var lab = el('label', 'ctl-field'); lab.appendChild(el('span', 'ctl-field-label', o.own.label)); lab.appendChild(own); body.appendChild(lab);
     }
-    var go = PC.b(o.use, o.fold ? 'tonal' : 'primary', function () { once(o.own, sync); o.onUse(all().slice()); });
+    var go = PC.b(o.use, o.fold ? 'tonal' : 'primary', function () { once(o.own, 'use', sync); o.onUse(all().slice()); });
     var acts = el('div', 'actions'); acts.appendChild(go); acts.appendChild(said);
     body.appendChild(acts); box.appendChild(body);
     sync();
@@ -145,28 +156,34 @@
   // people wrote to choose from, and a press that asks them. o is gather's,
   // with asking (everyone is being asked now) and onAsk().
   // A second press on the way to the first one's answer asks nothing twice. The
-  // time is on what the caller keeps, so a redraw keeps it; a press that came
-  // to nothing can be made again after it.
+  // time is kept with what the caller holds, one for each button, and the
+  // button comes back by itself if nothing came of the press.
   var ONCE_MS = 4000;
-  function pressed(own) { return !!own && !!own.pressedAt && Date.now() - own.pressedAt < ONCE_MS; }
-  function once(own, then) { if (!own) return; own.pressedAt = Date.now(); then(); setTimeout(then, ONCE_MS + 50); }
+  function left(own, which) { var at = own && own.pressed && own.pressed[which]; return at ? Math.max(0, at + ONCE_MS - Date.now()) : 0; }
+  function once(own, which, then) {
+    if (!own) return;
+    own.pressed = own.pressed || {}; own.pressed[which] = Date.now();
+    then(); setTimeout(then, ONCE_MS + 50);
+  }
+  // Drawn once for a part and then kept up to date in place.
   function fill(box, f, o) {
     libs();
-    var from = (f.have.length ? [{ title: 'From your plan', lines: f.have }] : []).concat(o.from), sig = JSON.stringify([f.prompt, f.sides, !!o.asking, !!from.length]);
-    if (box.__fill && box.__fill.sig === sig && box.contains(box.__fill.list)) return box.__fill.list.addFrom(from);
-    var at = document.activeElement, was = at && box.contains(at) ? { v: at.value, tag: at.tagName, end: at.selectionStart } : null;
-    box.replaceChildren();
-    box.appendChild(el('p', 'open-q', f.prompt));
-    box.appendChild(el('p', 'small', f.sides.join(' or ')));
-    if (!from.length) box.appendChild(el('p', 'small', o.asking ? 'Reasons appear here as people send them.' : 'Nobody has written anything yet.'));
-    var list = gather({ from: from, most: f.max, min: f.min, picked: o.picked, own: o.own, use: 'Weigh these', onUse: o.onUse });
-    box.appendChild(list); box.__fill = { sig: sig, list: list };
-    if (!o.asking) {
-      var ask = PC.b('Ask everyone for reasons', 'outline', function () { once(o.own, held); o.onAsk(); });
-      var held = function () { ask.disabled = pressed(o.own); };
-      held(); box.appendChild(ask);
+    var from = (f.have.length ? [{ id: 'plan', title: 'From your plan', lines: f.have }] : []).concat(o.from), k = box.__fill;
+    if (!k || k.own !== o.own || k.prompt !== f.prompt || !box.contains(k.list)) {
+      box.replaceChildren();
+      box.appendChild(el('p', 'open-q', f.prompt));
+      box.appendChild(el('p', 'small', f.sides.join(' or ')));
+      k = box.__fill = { own: o.own, prompt: f.prompt, now: o, note: el('p', 'small') };
+      k.list = gather({ from: from, most: f.max, min: f.min, picked: o.picked, own: o.own, use: 'Weigh these', onUse: function (lines) { k.now.onUse(lines); } });
+      k.show = function () { k.ask.hidden = !!k.now.asking; k.ask.disabled = left(o.own, 'ask') > 0; };
+      k.ask = PC.b('Ask everyone for reasons', 'outline', function () { once(o.own, 'ask', k.show); k.now.onAsk(); });
+      box.append(k.note, k.list, k.ask);
     }
-    if (was) { var back = Array.prototype.filter.call(box.querySelectorAll('input, textarea'), function (n) { return n.tagName === was.tag && (was.tag === 'TEXTAREA' || n.value === was.v); })[0]; if (back) { back.focus({ preventScroll: true }); if (was.tag === 'TEXTAREA') back.setSelectionRange(was.end, was.end); } }
+    k.now = o;
+    k.note.hidden = !!from.length;
+    k.note.textContent = o.asking ? 'Reasons appear here as people send them.' : 'Nobody has written anything yet.';
+    k.show();
+    k.list.follow(from);
   }
 
   root.PickList = { draw: draw, rowText: rowText, gather: gather, fill: fill };

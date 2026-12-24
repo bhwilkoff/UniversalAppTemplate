@@ -372,6 +372,27 @@
     } catch (e) { return null; }
   }
 
+  // Whose balance a stage shows (ADDON-DESIGN.md, Weight and touch, rules 3 to
+  // 5). was: what this returned last for this stage, or null. see: { id, all:
+  // everyone's weights are here, early: only because this person answered,
+  // answered, open: they can still answer, lifted }. hand: when they last moved
+  // a reason, or now while one is held. -> { id, all, due, ... }; due means
+  // everyone's is waiting for the hand to rest.
+  var HAND_MS = 5000;
+  function heftTurn(was, see, hand, now) {
+    var shown = see.all && !see.early, off = JSON.stringify(see.lifted || []);
+    var st = was && was.id === see.id ? { id: was.id, all: was.all, due: was.due } : { id: see.id, all: shown || (see.all && see.answered), due: false };
+    // The leader showing the answers, or taking a reason off, is for every stage.
+    // Results that come because this person has just answered (an open room
+    // holds them back until then) are not the leader's doing.
+    var theirs = !!was && !was.shown && !was.answered && see.answered;
+    if (was && was.id === see.id && shown && !theirs && (!was.shown || was.off !== off)) st.due = true;
+    if (!shown) st.due = false;
+    if (st.due && now - (hand || 0) >= HAND_MS) { st.all = true; st.due = false; }
+    st.shown = shown; st.off = off; st.answered = !!see.answered;
+    st.everyone = see.all && (!see.open || st.all);
+    return st;
+  }
   function stageView(state) {
     state = state || {};
     var part = state.part ? { key: cut(state.part.key, 20), name: cut(state.part.name, 80), endsAt: num(state.part.endsAt) } : null;
@@ -1269,7 +1290,7 @@
 
   var lib = { roomsOf: roomsOf, detailKey: detailKey, stageWaits: stageWaits,
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft, msToNextSecond: msToNextSecond, everySecond: everySecond,
-    stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
+    heftTurn: heftTurn, stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, sentView: sentView, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, showRoute: showRoute, checkWord: checkWord, panelAt: panelAt, showingOf: showingOf, cleanPlace: cleanPlace, placeLine: placeLine, hostName: hostName, checkLink: checkLink, routeWords: routeWords, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, showSlices: showSlices, sliceWords: sliceWords, turnClock: turnClock, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen

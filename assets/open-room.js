@@ -2340,18 +2340,23 @@
     // What people wrote to the question up or just closed, and to Propose and vote.
     function whatPeopleWrote() {
       var q = room.question, out = [];
-      if (room.board && room.notes && room.notes.length) out.push({ title: room.board, lines: room.notes.map(function (n) { return n.text; }) });
-      if (q && L.mayUse(q) && words && words.id === q.id && words.words.length) out.unshift({ title: q.prompt, lines: words.words });
+      if (room.board && room.notes && room.notes.length) out.push({ id: 'board', title: room.board, lines: room.notes.map(function (n) { return n.text; }) });
+      if (q && L.mayUse(q) && words && words.id === q.id && words.words.length) out.unshift({ id: q.id, title: q.prompt, lines: words.words });
       return out;
     }
     // A planned Weigh it up whose reasons come from the call (PickList.fill).
     function fillOf(part) { return part.kind === 'question' && part.ask === 'weigh' && window.PickList ? L.toFill({ kind: 'weigh', prompt: part.prompt, options: (part.sides || []).concat(part.choices || []), points: 2 }) : null; }
+    // On now, unless the leader has since asked something else that is still open.
+    function fillsNow(part) {
+      var f = part ? fillOf(part) : null, q = room.question;
+      return !!f && !(asking() && q && q.open && plan && fillHeld && fillHeld.at === plan.at && q.id !== fillHeld.from && q.prompt !== L.askFor(f));
+    }
     function fillNow(box, part) {
       var f = fillOf(part);
       if (!f) return;
       var asked = L.askFor(f), at = plan.at;
       // The same element each time the panel is drawn, so what is typed, ticked, and in hand stays.
-      if (!fillHeld || fillHeld.at !== at) fillHeld = { at: at, box: el('div', 'p2-group'), picked: f.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } };
+      if (!fillHeld || fillHeld.at !== at) fillHeld = { at: at, from: room.question ? room.question.id : null, box: el('div', 'p2-group'), picked: f.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } };
       window.PickList.fill(fillHeld.box, f, {
         from: whatPeopleWrote(), picked: fillHeld.picked, own: fillHeld.own, asking: !!(room.question && room.question.open && room.question.prompt === asked),
         onAsk: function () { send({ t: 'ask', kind: 'short', prompt: asked, choices: null, points: null }); },
@@ -2395,7 +2400,7 @@
       if (kind === 'question' && q && room.inperson && q.round !== 2 && q.kind !== 'sort' && ['choice', 'multi', 'scale'].indexOf(q.kind) >= 0) acts = acts.filter(function (a) { return a.id !== 'again'; }).concat([{ id: 'ask-again', label: 'Ask again' }]);
       if (kind === 'question' && q && quizLead && quizLead.id === q.id && quizLead.key) acts = acts.filter(function (a) { return a.id !== 'ask-again' && a.id !== 'again'; });
       // Choosing a planned balance's reasons is the part on now, not the question before it.
-      if (pnow && fillOf(pnow)) acts = [];
+      if (fillsNow(pnow)) acts = [];
       C.actions(acts, function (id) {
         if (id === 'ask-again') return send({ t: 'again' });
         if (id === 'again') return send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: !!q.reveal, seeAfter: !!q.seeAfter });
@@ -2576,8 +2581,8 @@
         kept: !!((rk && rk.keeper.on()) || (wbSaved && room.workbook && wbSaved.id === room.workbook.id))
       });
       // Choosing a planned balance's reasons is the part on now, not the question before it.
-      var filling = !!(pnow && fillOf(pnow));
-      if (filling) acts = [];
+      var filling = fillsNow(pnow);
+      if (filling) acts = acts.filter(function (a) { return ['ask-again', 'reveal'].indexOf(a.id) < 0 && !/^quiz-/.test(a.id); });
       var running = liveRunning();
       var card = window.PartCard.liveCard({ facts: liveFactsNow(list, qs), onProjector: function () { if (F.seeOpen) F.seeOpen(true); }, running: running, acts: acts, onAct: liveAct });
       pane.appendChild(card.el);
@@ -3086,6 +3091,7 @@
         var f = el('form', 'open-add'), i = field(kind === 'words' ? 'input' : 'textarea', 'Your answer', a ? a.body : '');
         i.maxLength = kind === 'words' ? 60 : 1000;
         f.appendChild(i);
+        if (kind === 'words') f.appendChild(el('p', 'small', 'Shown with everyone’s, with no names, if your leader shows them.'));
         // Outlined until there is a new answer to send, then filled (Controls in the panel, rule 12).
         var sendLabel = a ? 'Change my answer' : 'Send my answer';
         var s = PC.submit(sendLabel, 'outline', { rank: 2 }); f.appendChild(sendBar(s));

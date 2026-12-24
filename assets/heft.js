@@ -249,6 +249,7 @@
         if (x.mine && !(drag && drag.moved) && JSON.stringify(x.mine) !== JSON.stringify(mine)) mine = x.mine.slice(); else if (x.mine && !x.rows) return;
         redraw('drop');
       },
+      held: function () { return !!(drag && drag.moved); },
       resting: function () { return sim.resting(); }, tilt: function () { return sim.state().tilt; }
     };
   }

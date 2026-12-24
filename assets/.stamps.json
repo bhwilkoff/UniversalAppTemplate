@@ -8,16 +8,16 @@
     "stamp": "20261214a"
   },
   "assets/addon-lib.js": {
-    "hash": "9c6dfed6345c",
-    "stamp": "2026122417ej"
+    "hash": "05e7c00e0ce2",
+    "stamp": "202612241mzi"
   },
   "assets/addon-stage.js": {
-    "hash": "4bae1c335df8",
-    "stamp": "20261224kzy4"
+    "hash": "068f7542d38e",
+    "stamp": "202612241tj2"
   },
   "assets/addon.js": {
-    "hash": "41cb2a4fe02f",
-    "stamp": "20261224i96z"
+    "hash": "7dd8b1cc8e2a",
+    "stamp": "20261224yx1m"
   },
   "assets/admin-lib.js": {
     "hash": "1af109fac1e3",
@@ -280,8 +280,8 @@
     "stamp": "20261224s2gq"
   },
   "assets/heft.js": {
-    "hash": "660690b9b2fd",
-    "stamp": "20261224sb3t"
+    "hash": "a4b158c147fb",
+    "stamp": "2026122419p2"
   },
   "assets/home.js": {
     "hash": "d3b393528d9b",
@@ -312,8 +312,8 @@
     "stamp": "202612241v4a"
   },
   "assets/live-lib.js": {
-    "hash": "b9f905340070",
-    "stamp": "202612241flm"
+    "hash": "a7e8cf4f1675",
+    "stamp": "202612241al7"
   },
   "assets/meet-attendance-lib.js": {
     "hash": "98e2c30a71a6",
@@ -352,8 +352,8 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "4ebc39da3a2c",
-    "stamp": "20261224lugq"
+    "hash": "c59ba23f748c",
+    "stamp": "202612241itu"
   },
   "assets/panel-controls.js": {
     "hash": "f9de0cbb0472",
@@ -388,8 +388,8 @@
     "stamp": "20261212p1"
   },
   "assets/pick-list.js": {
-    "hash": "9df497f77f10",
-    "stamp": "2026122417tr"
+    "hash": "b1bd8d9dafbe",
+    "stamp": "202612241dbe"
   },
   "assets/plan-calendar.js": {
     "hash": "1a64aa6ddf0c",
@@ -628,8 +628,8 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "e74370e71edd",
-    "stamp": "202612241s60"
+    "hash": "e60f573a008d",
+    "stamp": "202612241ru0"
   },
   "assets/site.js": {
     "hash": "9e13872514b3",
