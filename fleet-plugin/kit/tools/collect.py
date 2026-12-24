@@ -103,6 +103,7 @@ def src_github(gh: GitHub, entry: dict, t: dt.datetime) -> dict:
     last = gh.get(f"/repos/{repo}/commits", {"sha": branch, "per_page": 1})
     out = {
         "private": bool(info.get("private")),
+        "default_branch": info.get("default_branch"),
         "last_commit": None,
     }
     if last:
@@ -1099,7 +1100,10 @@ def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift
                                                            lambda: src_merged(gh, e["repository"])) or []
                 issues_by_repo[e["repository"]] = isolated(errors, e["id"], "issues",
                                                            lambda: src_issues(gh, e, t))
-            a["issues"] = issues_by_repo.get(e["repository"]) if e["branch"] == "main" else None
+            # Issues and merged pull requests belong to the repository, so they go to the entry on its
+            # default branch (whatever it is called), not to a second app kept on another branch.
+            whole = e["branch"] == ((a["github"] or {}).get("default_branch") or "main")
+            a["issues"] = issues_by_repo.get(e["repository"]) if whole else None
             a["release"] = isolated(errors, e["id"], "release", lambda: src_release(gh, e))
             a["workflows"] = isolated(errors, e["id"], "workflows", lambda: src_workflows(gh, e))
             a["version"] = isolated(errors, e["id"], "version", lambda: src_version(gh, e))
@@ -1107,7 +1111,7 @@ def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift
             a["merged"] = [{k: r.get(k) for k in ("number", "title", "merged_at")} | {"url": r.get("html_url")}
                            for r in merged_by_repo.get(e["repository"], [])
                            if r.get("merged_at") and (t - dt.datetime.fromisoformat(r["merged_at"].replace("Z", "+00:00"))).days <= 35
-                           ][:40] if e["branch"] == "main" else []
+                           ][:40] if whole else []
             a["surfaces"] = isolated(errors, e["id"], "public pages", lambda: src_surfaces(e, t))
             a["live_versions"] = live_versions(a["pulse_data"], (a["surfaces"] or {}).get("store"))
             a["drift"] = None
