@@ -2091,3 +2091,11 @@ Ben, of which parts a cohort session may have: "I don't know why we would have d
 **Why:** the line told a learner about our process on a page meant to get them unstuck. The voice guide is the review that line was waiting for.
 
 **How to apply:** never give Ben a feeling, an opinion, or a result that the record does not show. The stuck pages were checked against `docs/research/curriculum/01-mining-bens-process.md` on this date, and the claims it did not support came out.
+
+## Weight and touch come in where weighing is the lesson, on a practice page first (December 24, 2026)
+
+**A physical part is for a moment when handling the thing is the thinking. The first is one learner weighing one feature, at `/practice/weigh/`, and no session uses it yet.** Ben asked on December 24, 2026, to build and test this kind of interface in the sessions and the call add-ons. The moment is from Week 4, where a builder comes ready to show "the feature with the reason it exists" (the template's `COURSE.md`). The learner writes the reasons, says how heavy each is, and takes one off to find out which one the choice rests on.
+
+**Why:** a list of reasons makes every reason look the same size. Here the builder can say which one matters most, and the balance shows what follows from it. It never says who is right: no number, no score, and nothing leaves the browser.
+
+**How to apply:** everything the hand can do, the list under it does by keyboard, by one press, and without WebGL. Sound is off until a person turns it on, since a panel's sound reaches the call through an open microphone. The reasons live in `assets/weigh-lib.js`, the physics in `weigh-sim.js` (which runs in Node), and the drawing in `weigh-scene.js`. `weigh.test.mjs` fails if the balance leans any way but the way the person's weights say, and `weigh-page.test.mjs` opens it at 320 by 500 in a frame. To put it in a session, make it a kind of part (`part-fields.js`, `scene-part.js`), which has not been decided. The method is the template's `tactile-web-interfaces` skill.

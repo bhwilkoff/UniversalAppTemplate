@@ -4,6 +4,7 @@
 // single large card. Each has a negative control, a version that breaks the rule, seen to fail.
 // The layout checks open the real /stage/ page in headless Chrome with an empty profile (the
 // pictures are tools/inroom-shots.mjs); they are skipped, saying so, where Chrome is not found.
+import { closeChrome } from './close-chrome.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -91,7 +92,7 @@ async function browser() {
   } catch (e) { chrome = false; }
   return chrome || null;
 }
-after(async () => { if (chrome) await chrome.close(); });
+after(() => closeChrome(chrome));
 
 test('at 1920 by 1080, 1280 by 720, and quarter size a full question and the trace never overlap, and every emoji is inside its card', async (t) => {
   const b = await browser();
