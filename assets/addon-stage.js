@@ -820,13 +820,13 @@
   // go where they put them, everyone's gather above a closed gate, and when the
   // answers show the gate opens and all of them fall. One scene from start to
   // end, so what falls is what was waiting.
-  var stonesKey = null, stonesApi = null, stonesOf = null, stonesButton = null, stonesSeen = null, stonesHand = 0, stonesWait = null, stonesPending = null, stonesTimer = null, stonesTold = null, stonesSent = '';
+  var stonesKey = null, stonesApi = null, stonesOf = null, stonesButton = null, stonesSeen = null, stonesHand = 0, stonesWait = null, stonesPending = null, stonesTimer = null, stonesTold = null, stonesSent = '', stonesDue = null;
   function drawStones(v) {
     var box = $('[data-stones-stage]');
     if (!box) return;
     if (!v || v.kind !== 'spend' || !v.choices || !window.Stones) {
       box.hidden = true;
-      if (stonesKey) { box.replaceChildren(); stonesKey = null; stonesApi = null; stonesPending = null; stonesOf = null; clearTimeout(stonesWait); }
+      if (stonesKey) { box.replaceChildren(); stonesKey = null; stonesApi = null; stonesPending = null; stonesDue = null; stonesOf = null; clearTimeout(stonesWait); }
       return;
     }
     box.hidden = false;
@@ -860,7 +860,9 @@
         stonesHand = Date.now(); stonesTold = null;
         stonesPending = { id: v.id, mine: m, at: Date.now(), over: JSON.stringify(stonesSeen.mine && stonesSeen.mine.spent || []), sent: stonesSent };
         clearTimeout(stonesTimer);
-        if (count(m) === v.each) stonesTimer = setTimeout(function () { stonesSent = JSON.stringify(m); act({ a: 'answer', id: v.id, spent: m }); }, 500);
+        function send(all) { stonesDue = null; stonesSent = JSON.stringify(all); act({ a: 'answer', id: v.id, spent: all }); }
+        // One taken back right away: the full answer before it is still the last one.
+        if (count(m) === v.each) { stonesDue = m; stonesTimer = setTimeout(function () { send(m); }, 500); } else if (stonesDue) send(stonesDue);
       }
     }));
     box.replaceChildren(stonesApi.el, stonesButton);

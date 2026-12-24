@@ -147,6 +147,14 @@ test('on a stage a press places one, a key places or takes one back, and nothing
   assert.match(spots[1].getAttribute('aria-label'), /Building\. 6 stones from 2 people/);
 });
 
+test('a person’s own stones are never also in the pile, open or closed', () => {
+  const w = makeWindow(); ['assets/live-lib.js', 'assets/stones-lib.js', 'assets/stones.js'].forEach((f) => w.load(at(f)));
+  for (const editing of [true, false]) {
+    const s = w.Stones.scene({ places: Q.choices, each: 5, editing, mine: [2, 3, 0], sent: true, gathered: 3, onChange: () => {} });
+    const got = where(s.state()); assert.deepEqual([got.mine0, got.mine1, got['class-1']], [2, 3, 10], 'three people, fifteen stones');
+  }
+});
+
 test('in a panel each choice has one more and one less, and stops at none and at all', () => {
   const w = makeWindow(); ['assets/live-lib.js', 'assets/stones-lib.js', 'assets/stones.js'].forEach((f) => w.load(at(f)));
   let got = null;

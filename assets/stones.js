@@ -68,7 +68,7 @@
         return { mine: { hand: 0, places: own }, others: { pot: 0, places: rows.map(function (r, i) { return Math.round(r[1] / per) - own[i]; }) } };
       }
       // A person's own are in front of them, so the class's pile holds the others.
-      var rest = Math.max(0, gathered - (editing && o.sent ? 1 : 0)) * each;
+      var rest = Math.max(0, gathered - (o.sent ? 1 : 0)) * each;
       per = Math.max(1, Math.ceil(rest / SL.MOST));
       return { mine: { hand: editing ? left() : 0, places: mine.slice() }, others: { pot: Math.round(rest / per), places: whole(null, n) } };
     }
