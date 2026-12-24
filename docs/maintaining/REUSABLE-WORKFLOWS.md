@@ -45,6 +45,8 @@ every app auto-reruns never-started jobs and builds Apple only when Apple files 
 | The Xcode: newest on the image that is not a beta | `.github/actions/select-xcode` |
 | An unsigned compile check an app can call | `.github/workflows/reusable-apple-check.yml` |
 
+The compile check builds every platform in one job (`apple / build`), one after another, and a break in one does not stop the rest: each job waits for its own Mac, and Macs are what run short. Rerunning it rebuilds them all. `tools/test_reusable_apple_check.py` holds this.
+
 Every Apple app check and store build takes both. A check has `paths:` for the Apple files and
 itself, and `cancel-in-progress: true`. A store build is dispatched by hand, has no path filter,
 and is never cancelled by a newer run.

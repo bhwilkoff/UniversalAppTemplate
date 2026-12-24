@@ -33,6 +33,7 @@ import tiers  # noqa: E402
 import handoffs
 import pathway
 import promotion
+import readings
 import rollouts
 import standards
 import statefiles
@@ -294,7 +295,7 @@ def _clip(text, n: int) -> str:
 
 
 def _num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    return readings.num(v)
 
 
 def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
@@ -341,7 +342,7 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
             continue
         age = (t - d).days
         row = {"store": str(v.get("store") or ""), "rating": int(v["rating"]), "date": iso(d),
-               "text": _clip(v.get("body") or v.get("title"), 90),
+               "text": readings.scrub(v.get("body") or v.get("title"), 90),
                "responded": bool(v.get("responded"))}
         if age <= NEW_REVIEW_DAYS:
             recent.append(row)
@@ -383,7 +384,7 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
     for c in live_crashes:
         what = "crash" if c.get("type") == "CRASH" else "ANR"
         loc = str(c.get("location") or "").split(".")[-1] or what
-        add("decide", f"Live {what}: {_clip(loc, 60)}, {int(_num(c.get('users')) or 0)} users.", "crash-live")
+        add("decide", f"Live {what}: {readings.scrub(loc, 60)}, {int(_num(c.get('users')) or 0)} users.", "crash-live")
     for c in crashes:
         if not c.get("stale") and crash_kind(c) == "repo":
             add("decide", f"A crash fix is in the repository but not released ({_clip((c.get('fixedIn') or {}).get('what') or '', 70)}).", "fix-unreleased")
@@ -417,12 +418,14 @@ def _to_int(v):
 def src_pulse(entry: dict, t: dt.datetime, fetch=fetch_json) -> dict | None:
     """The fleet's reading of one app's published Pulse data, or None when the app
     publishes none. An unreadable or malformed file becomes {"unreadable": why} and
-    never raises, so the rest of the app's card is untouched."""
+    never raises, so the rest of the app's card is untouched. `raw` is the file itself,
+    for readings.py; the caller takes it out."""
     url = entry.get("pulse_data")
     if not url:
         return None
     try:
-        return summarize_pulse(fetch(url), entry.get("pulse"), t)
+        raw = fetch(url)
+        return summarize_pulse(raw, entry.get("pulse"), t) | {"raw": raw}
     except Exception as e:
         return {"url": entry.get("pulse"), "unreadable": str(e)[:200]}
 
@@ -1033,7 +1036,7 @@ def latest_digest(root: Path, repo: str) -> dict | None:
 
 # An app nothing was read for: the same shape as one whose every source failed.
 NOT_COLLECTED = {"github": None, "issues": None, "release": None, "workflows": None, "version": None,
-                 "pulse_data": None, "merged": [], "surfaces": None, "live_versions": [], "drift": None,
+                 "pulse_data": None, "numbers": None, "merged": [], "surfaces": None, "live_versions": [], "drift": None,
                  "sync": None, "next": None, "work": None, "promotion": None}
 
 
@@ -1046,7 +1049,8 @@ def isolated(errors: list, app_id: str, source: str, fn):
 
 
 def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift: bool = True,
-            root: Path = ROOT) -> dict:
+            root: Path = ROOT, files: dict[str, str] | None = None) -> dict:
+    """The page's data. `files` receives the other files to write, by their path in the fleet."""
     t = now()
     entries = [e for e in manifest["apps"] if not only or e["id"] in only]
     errors: list[dict] = []
@@ -1123,6 +1127,11 @@ def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift
             a["workflows"] = isolated(errors, e["id"], "workflows", lambda: src_workflows(gh, e))
             a["version"] = isolated(errors, e["id"], "version", lambda: src_version(gh, e))
             a["pulse_data"] = src_pulse(e, t)
+            raw = (a["pulse_data"] or {}).pop("raw", None)     # never published whole
+            row, more = isolated(errors, e["id"], "numbers", lambda: readings.update(root, e, raw, t)) or (None, {})
+            a["numbers"] = row
+            if files is not None:
+                files.update(more)
             a["merged"] = [{k: r.get(k) for k in ("number", "title", "merged_at")} | {"url": r.get("html_url")}
                            for r in merged_by_repo.get(e["repository"], [])
                            if r.get("merged_at") and (t - dt.datetime.fromisoformat(r["merged_at"].replace("Z", "+00:00"))).days <= 35
@@ -1211,6 +1220,8 @@ def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift
             "accepted": manifest.get("accepted", []), "owner_words": owner_words,
             **({"name": manifest["name"]} if manifest.get("name") else {}),
             **({"offer_kit": True} if manifest.get("offer_kit") is True else {}),
+            "number_columns": [{k: m[k] for k in ("id", "name")} | {"digits": s.get("digits", 0), "kind": s["kind"]}
+                               for m in readings.MEASURES for s in readings.SERIES if s["id"] == m["id"]],
             "standard_columns": [{"key": k, "name": n} for k, n in standards.COLUMNS],
             "handoff_series": handoffs.load_series(root, errors)}
 
@@ -1239,7 +1250,8 @@ def main() -> int:
     args = ap.parse_args()
     manifest = json.loads(MANIFEST.read_text())
     only = set(args.only.split(",")) if args.only else None
-    data = collect(manifest, GitHub(token()), only, not args.no_drift)
+    files: dict[str, str] = {}
+    data = collect(manifest, GitHub(token()), only, not args.no_drift, files=files)
     for a in data["apps"]:
         d = a["drift"]["measure"] if a.get("drift") else "no drift measure"
         lc = (a.get("github") or {}).get("last_commit") or {}
@@ -1254,6 +1266,9 @@ def main() -> int:
         if readable == 0:
             print("nothing could be collected; data/fleet.json left as it was", file=sys.stderr)
             return 1
+        for name, text in files.items():
+            (ROOT / name).parent.mkdir(parents=True, exist_ok=True)
+            (ROOT / name).write_text(text)
         OUT.write_text(json.dumps(data, indent=1, sort_keys=False) + "\n")
         print(f"wrote {OUT.relative_to(ROOT)}: {len(data['apps'])} apps, {len(data['errors'])} errors, {data['api_calls']} API calls")
     return 0
