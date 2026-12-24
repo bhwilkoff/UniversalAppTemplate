@@ -564,7 +564,8 @@ def device_rules(data: dict, cmds) -> str | None:
             continue
         prog, args = program(argv)
         if prog == "cd":                         # what follows is read from there
-            cwd = str(Path(cwd or ".") / os.path.expanduser(next((a for a in args if a != "--"), "~")))
+            to = expand(next((a for a in args if a != "--"), "~"), os.environ)
+            cwd = str(Path(cwd or ".") / os.path.expanduser(to))
             groups = common.device_groups(cwd)
             continue
         ran = harness(argv)

@@ -149,6 +149,20 @@ class RepoBench(Guard):
         self.assertIn("take gtv", self.denied("adb -s REPOSERIAL99 shell ls"))
         self.assertIn("take ipad", self.denied(f"xcrun devicectl device info apps --device {UDID}"))
 
+    # MEASURES (function): a repository reached through a variable keeps its own never-touch devices
+    # IF RED (2): hold; a command could reach a device that repository forbids
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `to = expand(next((a for a in args if a != "--"), "~"), os.environ)` -> `to = next((a for a in args if a != "--"), "~")`
+    def test_a_repository_named_by_a_variable_has_its_bench_read(self):
+        (self.tmp / "app" / "tools").mkdir(parents=True)
+        (self.tmp / "app" / "tools" / "bench.json").write_text(json.dumps(
+            {"devices": {"kid": {"platform": "androidtv", "serial": "REPOSERIAL99", "never": True}}}))
+        self.env["APP_REPO"] = str(self.tmp / "app")
+        away = self.tmp / "away"
+        away.mkdir()
+        reason = decision(self.script("device_guard.py", {"session_id": "s1", "tool_name": "Bash", "cwd": str(away),
+                          "tool_input": {"command": "cd $APP_REPO && adb -s REPOSERIAL99 shell ls"}}))[0]
+        self.assertIn("never touched", reason or "")
+
     def test_one_device_under_two_names_is_one_lease(self):
         self.repo(android={"platform": "android", "serial": SERIAL})
         peer = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])

@@ -32,10 +32,10 @@ class CommitGuard(unittest.TestCase):
     def commit(self, message):
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", message)
 
-    def guard(self, command, cwd=None):
+    def guard(self, command, cwd=None, **env):
         r = subprocess.run([sys.executable, str(GUARD)], capture_output=True, text=True,
                            input=json.dumps({"tool_input": {"command": command}, "cwd": str(cwd or self.root)}),
-                           env={**os.environ, "FLEET_STATE_DIR": str(self.state)})
+                           env={**os.environ, "FLEET_STATE_DIR": str(self.state), **env})
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout
 
@@ -49,6 +49,34 @@ class CommitGuard(unittest.TestCase):
             out = self.guard(command)
             self.assertIn('"permissionDecision": "deny"', out, command)
             self.assertIn("checks nothing", out)
+
+    # MEASURES (function): a commit reached through a shell variable is still checked
+    # IF RED (2): hold the plugin release; most agent commits are written this way and would go unchecked
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `yield [expand(w, env) for w in kept]` -> `yield kept`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
+    def test_a_folder_named_by_a_variable_is_read(self):
+        root, away = str(self.root), self.root.parent
+        for command in (f"W={root}; cd $W && git add -A && git commit -m x", f'export W="{root}"\ngit -C "$W" add . && git -C "${{W}}" commit -m x',
+                        "cd $APPDIR && git add . && git commit -m x", f"P={away}; W=$P/app; cd -- $W; git add -A; git commit -m x",
+                        f"cd {root} && git add app.test.js $NOT_SET && git commit -m x"):
+            self.assertIn("checks nothing", self.guard(command, cwd=away, APPDIR=root), command)
+
+    # MEASURES (function): a folder the guard cannot know is said to be unchecked, and nothing else is judged in its place
+    # IF RED (3): pull the plugin release; the guard crashes or judges the wrong repository
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `if not folder or not os.path.isdir(folder):` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
+    def test_a_folder_that_cannot_be_known_is_not_checked_and_does_not_crash(self):
+        self.git("add", "app.test.js")
+        for command in ("cd $NOT_SET/app && git commit -m x", 'git -C "$NOT_SET" add . && git -C "$NOT_SET" commit -m x',
+                        "W=$(mktemp -d); cd $W && git commit -m x", "cd `mktemp -d` && git commit -m x",
+                        "mkdir new && cd new && git commit -m x", "cd $NOT_SET && cd sub && git commit -m x",
+                        "git commit -m x $NOT_SET"):
+            out = self.guard(command)
+            self.assertNotIn("deny", out, command)
+            self.assertIn("did not check", out, command)
+        self.assertFalse((self.state / "guard-errors.log").exists(), "the guard crashed")
+        for command in (f"cd $NOT_SET; git commit -m x; cd {self.root} && git commit -m x", "git add -A $NOT_SET; git commit -m x"):
+            self.assertIn("deny", self.guard(command), command)
 
     # MEASURES (function): a commit is held for the tests in it, not for a draft lying in the folder
     # IF RED (3): pull the plugin release; an unfinished test would stop every other commit
@@ -70,7 +98,7 @@ class CommitGuard(unittest.TestCase):
 
     # MEASURES (function): writing about a commit, or running another git command, is not a commit
     # IF RED (3): pull the plugin release; pull requests and notes would be refused for no reason
-    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `yield kept` -> `yield kept[kept.index("git"):] if "git" in kept else kept`
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `yield [expand(w, env) for w in kept]` -> `yield kept[kept.index("git"):] if "git" in kept else kept`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
     def test_words_about_a_commit_are_not_a_commit(self):
         self.git("add", "app.test.js")

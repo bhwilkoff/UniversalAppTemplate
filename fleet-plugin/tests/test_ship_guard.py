@@ -196,6 +196,16 @@ class Submissions(Ship):
         self.assertIn("Other 4.0", self.denied(f"cd {other} && {SUBMIT}") or "")
         self.assertIn("Other 4.0", self.denied(f"python3 {other}/tools/asc_release.py ship --submit") or "")
 
+    # MEASURES (function): another app reached through a variable is not shipped on this app's record
+    # IF RED (2): hold; the wrong app could be released
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `argv = [shell.expand(w, os.environ) for w in argv]` -> `pass`
+    def test_a_folder_named_by_a_variable_is_the_one_judged(self):
+        self.reply()
+        other = self.repo("Other", "4.0")
+        self.env["OTHER_APP"] = str(other)
+        for command in (f"cd $OTHER_APP && {SUBMIT}", f"D={other}; cd $D && {SUBMIT}"):
+            self.assertIn("Other 4.0", self.denied(command) or "", command)
+
     # MEASURES (function): the owner's guards-off file turns this guard off
     # IF RED (3): hold; the owner could not get past a wrong refusal
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if common.guards_off() or tool not in ("Bash", "Write", "Edit"):` -> `if tool not in ("Bash", "Write", "Edit"):`
