@@ -78,7 +78,7 @@
     }
     function codeAway() { if (room && room.codeUp) send({ t: 'code', on: false }); }
     var myBoard = null, boardsLead = null, gbDrawing = true, gbPaint = null, gbNote = '', gbLeadPaint = [];
-    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, weighDraft = null, spendDraft = null, fillHeld = null, lastWb = null, mine = null, qmine = null, quizLead = null, nickMine = null, sureMine = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
+    var words = null, works = null, myWork = null, wbMine = null, wbSaved = null, wbFinal = null, rankDraft = null, markDraft = null, sortDraft = null, weighDraft = null, spendDraft = null, tieDraft = null, fillHeld = null, lastWb = null, mine = null, qmine = null, quizLead = null, nickMine = null, sureMine = null, myTable = null, tablesLead = null, pairedHere = false, pulseData = null, pulseCard = null, tool = null, newSha = null, confirmEnd = false, watching = false;
     var plan = (function () { try { var x = JSON.parse(get(PLAN) || 'null'); return x && Array.isArray(x.parts) && x.parts.length ? x : null; } catch (e) { return null; } })();
     // The starter slides are for a room with no session in hand; a session's
     // file has only its own (Open rooms, rule 17; real call, December 4, 2026).
@@ -1486,6 +1486,11 @@
         var fell = L.results(q, words && words.id === q.id && words.stones ? { stones: words.stones } : room.summary || {});
         if (isHost() || (room.summary || {}).stones) pane.appendChild(window.Stones.results(fell, room.first && room.first.id === q.of && room.first.summary && room.first.summary.stones ? L.stoneRows(room.first.summary.stones, q.choices.length).map(function (x) { return x[1]; }) : null));
       }
+      // Which ideas people tied: the host before revealing them; everyone else, after.
+      if (q.kind === 'tie' && window.Ties) {
+        var tw = L.results(q, words && words.id === q.id && words.ties ? { ties: words.ties, total: r.total } : room.summary || {});
+        if (isHost() || (room.summary || {}).ties) pane.appendChild(window.Ties.results(tw));
+      }
       // The host sees the dots before revealing them (the relay's words
       // message); everyone else, once they are revealed.
       if (q.kind === 'dot' && window.QuestionView) {
@@ -1499,7 +1504,7 @@
       }
       if (q.kind === 'weigh' && r.total) pane.appendChild(el('p', 'small', L.results(q, room.summary || {}).note));
       if (live) return;
-      pane.appendChild(el('p', 'small', q.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots, with no names.' : q.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked, with no names.' : q.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted, with no names.' : q.kind === 'weigh' ? L.counted(r.total, 'person', 'people') + ' weighed in, with no names.' : q.kind === 'spend' ? L.counted(r.total, 'person', 'people') + ' placed stones, with no names.' : L.counted(r.total, 'answer', 'answers') + ', with no names.'));
+      pane.appendChild(el('p', 'small', q.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots, with no names.' : q.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked, with no names.' : q.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted, with no names.' : q.kind === 'weigh' ? L.counted(r.total, 'person', 'people') + ' weighed in, with no names.' : q.kind === 'spend' ? L.counted(r.total, 'person', 'people') + ' placed stones, with no names.' : q.kind === 'tie' ? L.counted(r.total, 'person', 'people') + ' tied ideas, with no names.' : L.counted(r.total, 'answer', 'answers') + ', with no names.'));
       if (q.kind === 'sort' && r.note) pane.appendChild(el('p', 'small', r.note));
     }
     // The slide the room is on, as the picture a dot or mark question is answered on.
@@ -2353,8 +2358,8 @@
       if (q && L.mayUse(q) && words && words.id === q.id && words.words.length) out.unshift({ id: q.id, title: q.prompt, lines: words.words });
       return out;
     }
-    // A planned Weigh it up or Place your stones whose reasons or choices come from the call (PickList.fill).
-    function fillOf(part) { return part.kind === 'question' && (part.ask === 'weigh' || part.ask === 'spend') && window.PickList ? L.toFill({ kind: part.ask, prompt: part.prompt, options: (part.ask === 'weigh' ? part.sides || [] : []).concat(part.choices || []), points: part.ask === 'weigh' ? 2 : part.stones }) : null; }
+    // A planned Weigh it up, Place your stones, or Tie ideas together whose words come from the call (PickList.fill).
+    function fillOf(part) { return part.kind === 'question' && (part.ask === 'weigh' || part.ask === 'spend' || part.ask === 'tie') && window.PickList ? L.toFill({ kind: part.ask, prompt: part.prompt, options: (part.ask === 'weigh' ? part.sides || [] : []).concat(part.choices || []), points: part.ask === 'weigh' ? 2 : part.ask === 'tie' ? null : part.stones }) : null; }
     // On now, unless the leader has since asked something else: that keeps its own
     // actions, and the reasons sit under it.
     function fillsNow(part) {
@@ -2403,8 +2408,8 @@
       // The bar's Close the question is the question's Close, so the card has
       // none of its own; a closed question offers Ask it again (rule 6; H7).
       var acts = kind === 'question' && q && !q.open
-        // Dots, marks, and stones stay hidden through a close, so they can still be shown.
-        ? (['dot', 'mark', 'spend'].indexOf(q.kind) >= 0 && !q.reveal ? [{ id: 'reveal', label: 'Reveal answers' }] : []).concat(q.kind !== 'sort' ? [{ id: 'again', label: 'Ask it again' }] : [])
+        // Dots, marks, stones, and ties stay hidden through a close, so they can still be shown.
+        ? (['dot', 'mark', 'spend', 'tie'].indexOf(q.kind) >= 0 && !q.reveal ? [{ id: 'reveal', label: 'Reveal answers' }] : []).concat(q.kind !== 'sort' ? [{ id: 'again', label: 'Ask it again' }] : [])
         : kind !== (SHOW_KIND[room.show] || null) ? [] : K.actions(kind, st).filter(function (a) { return !(kind === 'question' && a.id === 'close'); });
       // In a room in person, a question asked can go round again: the same
       // question as round two, with round one's answers kept.
@@ -2500,7 +2505,7 @@
       if (pnow) openDuring(part, pnow.open, 'h3');
       // Everyone: answers, who is ready to show (Show is beside each), and
       // what everyone else sees.
-      C.lines(K.roomLines({ asking: asking(), dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), weighs: !!(q && q.kind === 'weigh'), spends: !!(q && q.kind === 'spend'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, tabs: true, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
+      C.lines(K.roomLines({ asking: asking(), dots: !!(q && q.kind === 'dot'), marks: !!(q && q.kind === 'mark'), weighs: !!(q && q.kind === 'weigh'), spends: !!(q && q.kind === 'spend'), ties: !!(q && q.kind === 'tie'), sorts: !!(q && q.kind === 'sort'), answered: total, here: here, tabs: true, ready: room.worksOpen && Array.isArray(works) ? works.length : 0 }));
       if (room.worksOpen) worksNow(roomBox);
       // Everyone else sees is one press away, in What everyone sees, opened
       // from the frame's stage line (One card, one button).
@@ -3075,6 +3080,19 @@
           send({ t: 'answer', id: q.id, sorted: s });
         })));
         pane.appendChild(sortLine);
+      } else if (kind === 'tie' && window.Ties) {
+        // Kept as the room redraws, with the idea already pressed; ties made on this person's stage show here next.
+        var tiedAs = JSON.stringify(a && a.tied || []);
+        if (!tieDraft || tieDraft.id !== q.id || tieDraft.sent !== tiedAs) tieDraft = { id: q.id, sent: tiedAs, tied: JSON.parse(tiedAs), from: 0 };
+        held = function () { return { tied: tieDraft.tied }; };
+        pane.appendChild(window.Ties.field({ ideas: q.choices, mine: tieDraft.tied, from: tieDraft.from, onFrom: function (i) { tieDraft.from = i; }, onChange: function (v) { tieDraft.tied = v; tieLine.textContent = ''; if (afterOnly) changed(); } }).el);
+        var tieLine = el('p', 'small'); tieLine.setAttribute('role', 'status');
+        pane.appendChild(sendBar(btn(a ? 'Change my answer' : 'Send my answer', 'outline', function () {
+          var row = L.answerRow(q, { tied: tieDraft.tied });
+          tieLine.textContent = row.error || '';
+          if (!row.error) send({ t: 'answer', id: q.id, tied: row.value });
+        })));
+        pane.appendChild(tieLine);
       } else if (kind === 'spend' && window.Stones) {
         // Kept as the room redraws; one sent from this person's stage shows here next.
         var spentAs = JSON.stringify(a && a.spent || []);
@@ -3575,7 +3593,7 @@
 
     function questionTool(pane, line) {
       // One name for each way to answer, the Plan page's and the panel's (LiveLib.QUESTION_KINDS).
-      var kinds = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend'].map(function (k) { return [k, L.questionKind(k).name]; }), kind = 'choice';
+      var kinds = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend', 'tie'].map(function (k) { return [k, L.questionKind(k).name]; }), kind = 'choice';
       var prompt = field('textarea', 'Your question'); prompt.rows = 2; prompt.maxLength = 500;
       var choices = field('textarea', 'Choices, one on each line'); choices.rows = 3;
       var low = field('input', 'Low end, optional'), high = field('input', 'High end, optional');
@@ -3593,7 +3611,7 @@
       // What people already wrote, to use as the reasons, cards, or choices.
       var from = el('div'), ticked = [];
       function wrote(k) {
-        var into = k === 'weigh' ? reasons : k === 'sort' ? cards : k === 'choice' || k === 'multi' || k === 'rank' || k === 'spend' ? choices : null, src = into ? whatPeopleWrote() : [], most = k === 'sort' ? L.CARDS_MAX : k === 'spend' ? L.PLACES_MAX : 8;
+        var into = k === 'weigh' ? reasons : k === 'sort' ? cards : k === 'choice' || k === 'multi' || k === 'rank' || k === 'spend' || k === 'tie' ? choices : null, src = into ? whatPeopleWrote() : [], most = k === 'sort' ? L.CARDS_MAX : k === 'tie' ? L.IDEAS_MAX : k === 'spend' ? L.PLACES_MAX : 8;
         from.replaceChildren();
         if (!src.some(function (x) { return x.lines.length; }) || !window.PickList) return;
         from.appendChild(window.PickList.gather({ from: src, most: most, picked: ticked, use: 'Use these', fold: true, onUse: function (lines) {
@@ -3609,7 +3627,7 @@
       function fit(k) {
         kind = k;
         if (qa) qa.update(k);
-        choices.hidden = !(k === 'choice' || k === 'multi' || k === 'rank' || k === 'spend'); ends.hidden = k !== 'scale'; lab.hidden = k === 'short' || k === 'mark' || k === 'dot';
+        choices.hidden = !(k === 'choice' || k === 'multi' || k === 'rank' || k === 'spend' || k === 'tie'); ends.hidden = k !== 'scale'; lab.hidden = k === 'short' || k === 'mark' || k === 'dot';
         dotRow.hidden = k !== 'dot';
         markRow.hidden = k !== 'mark';
         piles.hidden = cards.hidden = k !== 'sort';

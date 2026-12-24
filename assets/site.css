@@ -1138,6 +1138,51 @@ button.stones-spot { cursor: pointer; }
 .stones-bar { position: relative; display: block; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--rule) 45%, transparent); overflow: hidden; }
 .stones-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--share); background: var(--forest); }
 .stones-bar.has-before::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--before); border-right: 2px solid var(--ink); }
+
+/* Tie ideas together (ties.js; ADDON-DESIGN.md, Weight and touch): ideas sit in
+   one box that keeps its shape and scales whole, so everyone's stage holds the
+   same picture. The words are sized to the box, never to the page. */
+/* A thread is a line, so it needs more contrast than a filled shape in the same color. */
+.ties { container-type: inline-size; width: 100%; min-width: 0; --idea: 2.4cqw; --thread: light-dark(var(--forest), color-mix(in srgb, var(--forest) 45%, var(--white))); --own: light-dark(color-mix(in srgb, var(--thistle) 62%, var(--on-thistle)), var(--thistle)); }
+.ties-room { position: relative; aspect-ratio: 5 / 2; font-size: var(--idea); }
+.ties-pic { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tie { fill: none; stroke: var(--thread); stroke-linecap: round; opacity: 0.75; }
+.tie.is-mine { stroke: var(--own); opacity: 1; }
+.tie.is-loose { stroke: var(--own); stroke-width: 5; opacity: 1; }
+.tie.is-far { opacity: 0.12; }
+.ties-idea { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; display: grid; place-items: center; margin: 0; padding: 0 0.5em; border: 2px solid var(--thread); border-radius: 0.7em; background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; line-height: 1.18; text-align: center; cursor: pointer; }
+.ties-idea > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.is-tying .ties-idea { touch-action: none; user-select: none; -webkit-user-select: none; }
+.ties-idea:hover, .ties-idea.is-over { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
+.ties-idea.is-from { background: var(--thistle); border-color: var(--on-thistle); color: var(--on-thistle); }
+.ties-idea.is-far { opacity: 0.45; }
+.ties-idea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ties-says { margin: var(--space-2) 0 0; min-height: 1.4em; color: var(--muted); font-size: var(--text-sm); text-align: center; }
+.stage-ties:not([hidden]) { display: block; width: 100%; }
+.stage-ties .ties, .stage-heft .ties { max-width: min(68rem, 145vh); margin-inline: auto; }
+.stage-ties .ties-says { font-size: clamp(0.95rem, 2.6vmin, 1.4rem); color: var(--ink); }
+/* The panel's way: press one idea, then another. */
+.ties-field { display: grid; gap: var(--space-2); min-width: 0; }
+.ties-hand { margin: 0; font-weight: 680; }
+.ties-list, .ties-done, .ties-sets, .ties-counts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1-5); }
+.ties-pick { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: var(--space-2) var(--space-2-5); border: 1px solid var(--muted); border-radius: var(--radius-md); background: var(--card); color: var(--ink); font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.ties-pick[aria-pressed="true"] { background: var(--thistle); border-color: var(--on-thistle); color: var(--on-thistle); font-weight: 600; }
+.ties-pick.is-tied { border: 2px solid var(--accent); }
+.ties-pick:focus-visible, .ties-cut:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ties-done:not([hidden]) { padding-top: var(--space-2); border-top: 1px solid var(--rule); }
+.ties-done[hidden] { display: none; }
+.ties-done li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+.ties-cut { min-height: 44px; margin: 0; padding: 0 var(--space-2); border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+/* The results: what drifted together, then how many people made each tie. */
+.ties-results { display: grid; gap: var(--space-2); margin-top: var(--space-2); min-width: 0; }
+.ties-label { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.live-page .live-tally ul.ties-sets, .live-page .live-tally ul.ties-counts { list-style: none; margin: 0; padding: 0; }
+.ties-sets li { font-weight: 600; overflow-wrap: anywhere; }
+.ties-counts { gap: var(--space-2-5); }
+.live-page .live-tally .ties-counts li, .ties-counts li { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.ties-num { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.ties-bar { display: block; height: 8px; border-radius: 4px; background: linear-gradient(var(--forest), var(--forest)) no-repeat 0 / var(--share) 100% color-mix(in srgb, var(--rule) 45%, transparent); }
+.ties-results summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 /* What people wrote, to choose from (PickList.gather). */
 .gather, .gather > div, .gather .addon-answers { display: grid; gap: var(--space-2); min-width: 0; }
 .gather-from { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; }

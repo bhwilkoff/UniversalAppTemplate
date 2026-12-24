@@ -229,6 +229,11 @@
         var w = String(all[s] || '');
         if (!w || w.length > (s < c.points ? 60 : 120)) return s < c.points ? 'Keep each pile’s name under 60 characters.' : 'Keep each card to one line, under 120 characters.';
       }
+    } else if (c.kind === 'tie') {
+      // Tie ideas together: three to twelve ideas, or none until the call.
+      var them = c.options || [];
+      if (them.length && (them.length < 3 || them.length > 12)) return 'Give three to twelve ideas.';
+      if (them.some(function (x) { return !x || String(x).length > 120; })) return 'Keep each idea under 120 characters.';
     } else if (c.kind === 'spend') {
       // Place your stones: two to six choices, or none until the call.
       var to = c.options || [];
@@ -252,7 +257,7 @@
     // A question's kind (R4): the ones with choices need them, a scale
     // needs its points, and its two ends are the only options it takes.
     if (c.kind != null) {
-      if (['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend'].indexOf(c.kind) === -1) return 'Choose what kind of question it is.';
+      if (['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend', 'tie'].indexOf(c.kind) === -1) return 'Choose what kind of question it is.';
       if (['multi', 'rank'].indexOf(c.kind) >= 0 && !c.options) return 'A question with choices needs two to eight of them.';
       if (c.kind === 'scale' && !(Number.isInteger(c.points) && c.points >= 3 && c.points <= 10)) return 'A scale has from three to ten points.';
       if (c.kind === 'scale' && c.options && c.options.length !== 2) return 'A scale takes words for its two ends, or none.';
@@ -303,7 +308,7 @@
       } else if (qk === 'weigh') p.items = (c.options || []).slice(2, 10);
       else if (qk !== 'words' && qk !== 'short') p.items = (c.options || []).slice(0, 8);
       // The room reads this on the main stage, so it speaks to learners.
-      p.note = qk === 'short' ? 'Only your leaders read the answers.' : qk === 'sort' ? 'Piles: ' + (c.options || []).slice(0, Number(c.points) || 0).join(', ') + '. No names are shown.' : qk === 'weigh' ? (c.options || []).slice(0, 2).join(' or ') + '. ' + ((c.options || []).length > 2 ? 'No names are shown.' : 'The reasons come from what people write.') : qk === 'spend' ? (Number(c.points) || 5) + ' stones each. ' + ((c.options || []).length ? 'No names are shown.' : 'The choices come from what people write.') : 'No names are shown.';
+      p.note = qk === 'short' ? 'Only your leaders read the answers.' : qk === 'sort' ? 'Piles: ' + (c.options || []).slice(0, Number(c.points) || 0).join(', ') + '. No names are shown.' : qk === 'weigh' ? (c.options || []).slice(0, 2).join(' or ') + '. ' + ((c.options || []).length > 2 ? 'No names are shown.' : 'The reasons come from what people write.') : qk === 'tie' ? ((c.options || []).length ? 'No names are shown.' : 'The ideas come from what people write.') : qk === 'spend' ? (Number(c.points) || 5) + ' stones each. ' + ((c.options || []).length ? 'No names are shown.' : 'The choices come from what people write.') : 'No names are shown.';
     } else if (k.key === 'presenter') {
       p.note = c.prompt || 'The work being shown fills the stage.';
     } else if (k.key === 'design') {

@@ -2817,6 +2817,36 @@ def main():
           and attempt(as_user("ben"), scene, (bc, b1, 32, json.dumps({"prompt": "Where?", "kind": "spend", "points": 10, "options": ["A", "B"]})))
           and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "Where?", "kind": "spend", "options": ["A", "B"]})))
           and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "Where?", "kind": "spend", "points": 5, "options": ["i%d" % i for i in range(7)]}))))
+
+    # Tie ideas together (migration 20261226070000).
+    check("ties are between three to twelve ideas, each written once, with no points",
+          attempt(as_user("ben"), addq, (None, "tie", "What belongs together?", ["a", "b", "c"], None, people["ben"]))
+          and attempt(as_user("ben"), addq, (None, "tie", "What belongs together?", ["i%d" % i for i in range(12)], None, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "tie", "What belongs together?", ["a", "b"], None, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "tie", "What belongs together?", ["a", "b", "b"], None, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "tie", "What belongs together?", ["a", "b", "c"], 5, people["ben"]))
+          and not attempt(as_user("ben"), addq, (None, "tie", "What belongs together?", ["i%d" % i for i in range(13)], None, people["ben"])))
+    k_tie = asked("tie", "What belongs together?", ["a", "b", "c", "d"], None)
+    check("a learner ties ideas together, and may change it", attempt(as_user("bea"), answer, (k_tie, bc, people["bea"], None, None, '[[3, 4]]')) and change("bea", k_tie, '[[1, 2], [3, 4]]'))
+    check("each tie is between two ideas there are, the smaller number first, and none twice",
+          not change("bea", k_tie, '[[2, 1]]') and not change("bea", k_tie, '[[1, 1]]') and not change("bea", k_tie, '[[1, 5]]') and not change("bea", k_tie, '[[0, 1]]')
+          and not change("bea", k_tie, '[[1, 2], [1, 2]]') and not change("bea", k_tie, '[]') and not change("bea", k_tie, '[[1, 2, 3]]')
+          and not change("bea", k_tie, '[1, 2]') and not change("bea", k_tie, '[["1", 2]]') and not change("bea", k_tie, '[[1.5, 2]]') and not change("bea", k_tie, '{"a": 1}'))
+    attempt(as_user("hana"), answer, (k_tie, bc, people["hana"], None, None, '[[1, 2], [1, 3]]'))
+    check("a learner sees nobody else's ties until the leader shows them, as counts or as rows",
+          outcome(as_user("bea"), k_tie) is None and rows_as("bea", "select user_id::text from public.live_answers where check_id = %s", (k_tie,)) == [(str(people["bea"]),)])
+    check("one learner cannot change another's ties",
+          not attempt(as_user("bea"), "update public.live_answers set value = '[[1, 4]]' where check_id = %s and user_id = %s returning id", (k_tie, people["hana"])) or last_rows == [])
+    check("the leader reads how many people tied each two ideas, with no names",
+          outcome(as_user("ben"), k_tie) == {"kind": "tie", "total": 2, "ties": [[1, 2, 2], [1, 3, 1], [3, 4, 1]]})
+    as_user("ben").execute("update public.live_checks set show_tally = true where id = %s", (k_tie,))
+    check("once shown, a learner reads the same, and nobody outside the cohort does",
+          outcome(as_user("bea"), k_tie) == outcome(as_user("ben"), k_tie) and outcome(as_user("dee"), k_tie) is None)
+    check("a part can plan ties with the ideas still to come, and never too many",
+          attempt(as_user("ben"), scene, (bc, b1, 34, json.dumps({"prompt": "What belongs together?", "kind": "tie", "options": []})))
+          and attempt(as_user("ben"), scene, (bc, b1, 35, json.dumps({"prompt": "What belongs together?", "kind": "tie", "options": ["i%d" % i for i in range(12)]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 36, json.dumps({"prompt": "What belongs together?", "kind": "tie", "options": ["i%d" % i for i in range(13)]})))
+          and not attempt(as_user("ben"), scene, (bc, b1, 36, json.dumps({"prompt": "What belongs together?", "kind": "tie", "points": 5, "options": ["a", "b", "c"]}))))
     check("a part can plan a balance with its reasons still to come from the class, and never too many",
           attempt(as_user("ben"), scene, (bc, b1, 30, json.dumps({"prompt": "Does it stay?", "kind": "weigh", "points": 2, "options": ["Keep it", "Leave it out"]})))
           and not attempt(as_user("ben"), scene, (bc, b1, 33, json.dumps({"prompt": "Does it stay?", "kind": "weigh", "points": 2})))

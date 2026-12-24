@@ -67,7 +67,7 @@ test('a scene passes the same checks the database makes, for every kind', () => 
 });
 
 test('the database and the page agree on the kinds of scene', () => {
-  const mig = read('supabase/migrations/20261221010000_cohort_sessions_every_kind_of_part.sql'), latest = '20261226060000_place_your_stones.sql';
+  const mig = read('supabase/migrations/20261221010000_cohort_sessions_every_kind_of_part.sql'), latest = '20261226070000_tie_ideas_together.sql';
   const listed = [...mig.match(/array\['talk'[^\]]*\]/)[0].matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
   assert.deepEqual(listed.slice().sort(), S.KINDS.map((k) => k.key).sort(), 'scenes_kind_check');
   const config = [...read('supabase/migrations/' + latest).matchAll(/when '([a-z]+)' then/g)].map((m) => m[1]);

@@ -6,12 +6,12 @@
 import { cleanKey, keyOf, newQuiz, lockSnapshot, score, quizPublic, noteSure, sureLevel, sureOf } from './quiz-logic.js';
 import { nickOk, pickNick, NICK, REFUSED } from './nickname-logic.js';
 export { hostQuiz, boardPublic, quizMineOf, standings, QUIZ, sureOf, nickMineOf, nickBoard } from './quiz-logic.js';
-export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, reasons: 8, heaviest: 3, places: 6, stones: [3, 10], note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, gStrokes: 150, gPoints: 300, gBytes: 60000, gTotalBytes: 600000, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
+export const LIMITS = { talk: 42000, html: 100000, title: 120, name: 60, prompt: 500, choice: 120, choices: 8, piles: 4, pile: 60, cards: 12, reasons: 8, heaviest: 3, places: 6, stones: [3, 10], ideas: 12, ties: 12, note: 280, notes: 200, notesEach: 20, answer: 1000, card: 400, people: 300, clock: 7200, url: 2000, mstate: 20000, strokes: 200, marksShown: 200, markPointsShown: 8000, element: 60000, drawing: 4000, drawingBytes: 1500000, drawParts: 8, workbook: 40000, wbValue: 4000, wbPerson: 30000, videoAt: 86400, reportMs: 15000, openItems: 6, openType: 120, tableNotes: 40, tableNote: 160, tablePrompt: 200, gStrokes: 150, gPoints: 300, gBytes: 60000, gTotalBytes: 600000, photos: 40, photosEach: 3, photoBytes: 150000, photoGrid: 9, photoPrompt: 200 };
 
 export const REACTIONS = ['smile', 'laugh', 'love', 'clap', 'snaps', 'ponder', 'mind', 'frown'];
 export const STANCES = ['agree', 'unsure', 'disagree'];
 const SHOWS = ['welcome', 'slides', 'question', 'board', 'page', 'card', 'blank', 'draw', 'workbook', 'video'];
-const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend'];
+const KINDS = ['choice', 'multi', 'scale', 'words', 'short', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend', 'tie'];
 export const TAKE_OVER_MS = 60000;
 
 // Who a connection is (worker.js, hello). A projector (/stage/?<code>, in a
@@ -397,6 +397,23 @@ export function cleanSpend(list, places, each) {
   if (!list.every((v) => Number.isInteger(v) && v >= 0) || list.reduce((a, b) => a + b, 0) !== each) return null;
   return list.slice();
 }
+// Tie ideas together (assets/live-lib.js cleanTies keeps the same rule): one to
+// twelve pairs of ideas, the smaller number first, and no pair twice.
+export function cleanTies(list, n) {
+  if (!Array.isArray(list) || !list.length || list.length > LIMITS.ties) return null;
+  const seen = new Set();
+  for (const t of list) {
+    if (!Array.isArray(t) || t.length !== 2 || !Number.isInteger(t[0]) || !Number.isInteger(t[1]) || t[0] < 1 || t[1] > n || t[0] >= t[1] || seen.has(t.join('-'))) return null;
+    seen.add(t.join('-'));
+  }
+  return list.map((t) => [t[0], t[1]]);
+}
+// How many people tied each pair: [smaller, larger, people].
+function tiesOf(all) {
+  const by = new Map();
+  all.forEach((a) => (Array.isArray(a.tied) ? a.tied : []).forEach((t) => { const k = t.join('-'); by.set(k, [t[0], t[1], (by.get(k) || [0, 0, 0])[2] + 1]); }));
+  return [...by.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
 // For each place, how many people put stones there and how many they put.
 function stonesOf(q, all) {
   const out = q.choices.map(() => [0, 0]);
@@ -443,6 +460,8 @@ function summaryOf(q, all) {
   // Where the stones went leaves the room the way dots do: once the host reveals
   // them, or for a person who has answered when seeing after answering is on.
   if (q.kind === 'spend' && (q.reveal || q.seeAfter)) out.stones = stonesOf(q, all);
+  // What people tied, by the same rule.
+  if (q.kind === 'tie' && (q.reveal || q.seeAfter)) out.ties = tiesOf(all);
   // The dots go to everyone only once the host reveals them, or, when each
   // person sees the answers after answering, from the start (their own page
   // shows them only once they have answered); before, the count alone.
@@ -761,6 +780,7 @@ export function hostWords(room) {
   const q = room.question;
   if (q && q.kind === 'dot') return { id: q.id, words: [], dots: allDots(Object.values(room.answers)) };
   if (q && q.kind === 'mark') return Object.assign({ id: q.id, words: [] }, allMarks(Object.values(room.answers)));
+  if (q && q.kind === 'tie') return { id: q.id, words: [], ties: tiesOf(Object.values(room.answers)) };
   if (q && q.kind === 'spend') return { id: q.id, words: [], stones: stonesOf(q, Object.values(room.answers)) };
   if (!q || (q.kind !== 'short' && q.kind !== 'words')) return null;
   return { id: q.id, words: Object.values(room.answers).map((a) => a.body).filter(Boolean) };
@@ -835,6 +855,10 @@ function cleanAnswer(q, m) {
     const weighed = cleanWeigh(m.weighed, q.choices.length - 2);
     return weighed ? { weighed } : null;
   }
+  if (q.kind === 'tie') {
+    const tied = cleanTies(m.tied, q.choices.length);
+    return tied ? { tied } : null;
+  }
   if (q.kind === 'spend') {
     const spent = cleanSpend(m.spent, q.choices.length, q.points);
     return spent ? { spent } : null;
@@ -875,7 +899,8 @@ function cleanQuestion(m) {
   const kind = KINDS.includes(m && m.kind) ? m.kind : null;
   const prompt = line(m && m.prompt, LIMITS.prompt);
   if (!kind || !prompt) return { error: 'Write the question first.' };
-  const choices = Array.isArray(m.choices) ? m.choices.map((c) => line(c, LIMITS.choice)).filter(Boolean).slice(0, LIMITS.choices) : [];
+  const choices = Array.isArray(m.choices) ? m.choices.map((c) => line(c, LIMITS.choice)).filter(Boolean).slice(0, kind === 'tie' ? LIMITS.ideas : LIMITS.choices) : [];
+  if (kind === 'tie' && (choices.length < 3 || new Set(choices).size !== choices.length || m.choices.length > LIMITS.ideas)) return { error: 'Give three to twelve ideas, each written once.' };
   if ((kind === 'choice' || kind === 'multi' || kind === 'rank') && choices.length < 2) return { error: 'Give at least two choices, one on each line.' };
   if (kind === 'spend' && (choices.length < 2 || choices.length > LIMITS.places || new Set(choices).size !== choices.length || (Array.isArray(m.choices) && m.choices.length > LIMITS.places))) return { error: 'Give two to six choices, each with its own name.' };
   const sort = kind === 'sort' ? sortQuestion(m) : kind === 'weigh' ? weighQuestion(m) : null;
