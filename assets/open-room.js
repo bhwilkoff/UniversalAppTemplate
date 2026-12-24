@@ -1054,7 +1054,9 @@
       var pane = paneFor('now');
       // A half-written note or answer stays while the room changes around it.
       var active = document.activeElement;
-      if (active && pane.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName) && active.value) return;
+      var filling = fillHeld && active && fillHeld.box.contains(active) ? active : null, partIs = plan && plan.at != null ? plan.parts[plan.at] : null;
+      if (filling && partIs && fillHeld.at === plan.at) fillNow(null, partIs);
+      else if (active && pane.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName) && active.value) return;
       // So does a mark being drawn, and the room is drawn again once it is done.
       if (pane.querySelector('.mark-field.is-drawing')) { window.addEventListener('pointerup', function () { setTimeout(drawNow, 0); }, { once: true }); return; }
       nowKey = key;
@@ -1069,6 +1071,7 @@
       if (inBreakout()) breakoutCard(pane);
       if (host) hostNow(pane); else { guestNow(pane); openDuring(pane, room.open, 'h2'); }
       pane.appendChild(status);
+      if (filling && pane.contains(filling)) filling.focus({ preventScroll: true });
       if (keepFocus) { var kf = pane.querySelector('[data-keep-focus="' + keepFocus + '"]'); if (kf && !kf.hidden) kf.focus(); }
     }
 
@@ -1489,10 +1492,10 @@
         pane.appendChild(window.QuestionView.markField({ svg: roomSlide(), all: marked.marks, max: L.MARKS }).el);
         if (marked.more) pane.appendChild(el('p', 'small', 'Showing ' + marked.marks.length + ' of ' + (marked.marks.length + marked.more) + ' marks.'));
       }
+      if (q.kind === 'weigh' && r.total) pane.appendChild(el('p', 'small', L.results(q, room.summary || {}).note));
       if (live) return;
       pane.appendChild(el('p', 'small', q.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots, with no names.' : q.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked, with no names.' : q.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted, with no names.' : q.kind === 'weigh' ? L.counted(r.total, 'person', 'people') + ' weighed in, with no names.' : L.counted(r.total, 'answer', 'answers') + ', with no names.'));
       if (q.kind === 'sort' && r.note) pane.appendChild(el('p', 'small', r.note));
-      if (q.kind === 'weigh' && r.total) pane.appendChild(el('p', 'small', L.results(q, room.summary || {}).note));
     }
     // The slide the room is on, as the picture a dot or mark question is answered on.
     function roomSlide() { return window.QuestionView ? window.QuestionView.slideSvg({ text: shown(), at: room.at, shown: room.shown }) : ''; }
@@ -2338,22 +2341,23 @@
     function whatPeopleWrote() {
       var q = room.question, out = [];
       if (room.board && room.notes && room.notes.length) out.push({ title: room.board, lines: room.notes.map(function (n) { return n.text; }) });
-      if (q && (q.kind === 'short' || q.kind === 'words') && words && words.id === q.id && words.words.length) out.unshift({ title: q.prompt, lines: words.words });
+      if (q && L.mayUse(q) && words && words.id === q.id && words.words.length) out.unshift({ title: q.prompt, lines: words.words });
       return out;
     }
     // A planned Weigh it up whose reasons come from the call (PickList.fill).
+    function fillOf(part) { return part.kind === 'question' && part.ask === 'weigh' && window.PickList ? L.toFill({ kind: 'weigh', prompt: part.prompt, options: (part.sides || []).concat(part.choices || []), points: 2 }) : null; }
     function fillNow(box, part) {
-      var f = part.kind === 'question' && part.ask === 'weigh' ? L.toFill({ kind: 'weigh', prompt: part.prompt, options: (part.sides || []).concat(part.choices || []), points: 2 }) : null;
-      if (!f || !window.PickList) return false;
-      var asked = L.askFor(f), at = plan.at, now = el('div', 'p2-group');
-      if (!fillHeld || fillHeld.at !== at) fillHeld = { at: at, picked: f.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } };
-      window.PickList.fill(now, f, {
+      var f = fillOf(part);
+      if (!f) return;
+      var asked = L.askFor(f), at = plan.at;
+      // The same element each time the panel is drawn, so what is typed, ticked, and in hand stays.
+      if (!fillHeld || fillHeld.at !== at) fillHeld = { at: at, box: el('div', 'p2-group'), picked: f.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } };
+      window.PickList.fill(fillHeld.box, f, {
         from: whatPeopleWrote(), picked: fillHeld.picked, own: fillHeld.own, asking: !!(room.question && room.question.open && room.question.prompt === asked),
         onAsk: function () { send({ t: 'ask', kind: 'short', prompt: asked, choices: null, points: null }); },
         onUse: function (lines) { fillHeld = null; part.choices = lines; runPart(at); }
       });
-      box.appendChild(now);
-      return true;
+      if (box) box.appendChild(fillHeld.box);
     }
     function hostNow(pane) {
       if (liveLead()) return hostLive(pane);
@@ -2390,6 +2394,8 @@
       // question as round two, with round one's answers kept.
       if (kind === 'question' && q && room.inperson && q.round !== 2 && q.kind !== 'sort' && ['choice', 'multi', 'scale'].indexOf(q.kind) >= 0) acts = acts.filter(function (a) { return a.id !== 'again'; }).concat([{ id: 'ask-again', label: 'Ask again' }]);
       if (kind === 'question' && q && quizLead && quizLead.id === q.id && quizLead.key) acts = acts.filter(function (a) { return a.id !== 'ask-again' && a.id !== 'again'; });
+      // Choosing a planned balance's reasons is the part on now, not the question before it.
+      if (pnow && fillOf(pnow)) acts = [];
       C.actions(acts, function (id) {
         if (id === 'ask-again') return send({ t: 'again' });
         if (id === 'again') return send({ t: 'ask', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points, reveal: !!q.reveal, seeAfter: !!q.seeAfter });
@@ -2569,6 +2575,9 @@
         again: !!(q && q.round !== 2 && ['choice', 'multi', 'scale'].indexOf(q.kind) >= 0), quizSteps: qs ? qs.filter(function (x) { return !x.primary; }) : null,
         kept: !!((rk && rk.keeper.on()) || (wbSaved && room.workbook && wbSaved.id === room.workbook.id))
       });
+      // Choosing a planned balance's reasons is the part on now, not the question before it.
+      var filling = !!(pnow && fillOf(pnow));
+      if (filling) acts = [];
       var running = liveRunning();
       var card = window.PartCard.liveCard({ facts: liveFactsNow(list, qs), onProjector: function () { if (F.seeOpen) F.seeOpen(true); }, running: running, acts: acts, onAct: liveAct });
       pane.appendChild(card.el);
@@ -2577,7 +2586,8 @@
       liveRunCount = running.length;
       var content = card.content, more = el('div', 'pc-more-body');
       // The part's words for the leader: speaker notes for slides, the card's words, the question and its bars.
-      if (room.show === 'slides') {
+      if (filling) fillNow(content, pnow);
+      else if (room.show === 'slides') {
         var notes = mineOnStage() ? SL.notes(talk) : [];
         K.sayParagraphs(notes[room.at] || '').forEach(function (t) { content.appendChild(el('p', 'pc-notes', t)); });
       } else if (asking() && q) {
@@ -3035,7 +3045,8 @@
       } else if (kind === 'sort' && window.QuestionView && window.QuestionView.sortField) {
         // The sort being made survives the room redrawing as others answer.
         var cardsN = L.sortCards(q).length;
-        if (!sortDraft || sortDraft.id !== q.id) sortDraft = { id: q.id, sorted: a && a.sorted ? a.sorted.slice() : [] };
+        var sortedAs = JSON.stringify(a && a.sorted || []);
+        if (!sortDraft || sortDraft.id !== q.id || sortDraft.sent !== sortedAs) sortDraft = { id: q.id, sent: sortedAs, sorted: JSON.parse(sortedAs) };
         pane.appendChild(el('p', 'small', 'Choose a pile for each card.'));
         held = function () { return { sorted: sortDraft.sorted }; };
         pane.appendChild(window.QuestionView.sortField({ piles: L.sortPiles(q), cards: L.sortCards(q), mine: sortDraft.sorted, layout: 'rows', onChange: function (s) { sortDraft.sorted = s; if (afterOnly) changed(); } }).el);
@@ -3049,7 +3060,9 @@
         pane.appendChild(sortLine);
       } else if (kind === 'weigh' && window.Heft) {
         // The weighing under way survives the room redrawing as others answer.
-        if (!weighDraft || weighDraft.id !== q.id) weighDraft = { id: q.id, weighed: a && a.weighed ? a.weighed.slice() : [] };
+        // One sent from this person's own stage is what the panel shows next.
+        var sentAs = JSON.stringify(a && a.weighed || []);
+        if (!weighDraft || weighDraft.id !== q.id || weighDraft.sent !== sentAs) weighDraft = { id: q.id, sent: sentAs, weighed: JSON.parse(sentAs) };
         pane.appendChild(el('p', 'small', 'Put each reason on a side, and say how heavy it is. Leave off any that do not matter.'));
         held = function () { return { weighed: weighDraft.weighed }; };
         pane.appendChild(window.Heft.field({ sides: L.weighSides(q), reasons: L.weighReasons(q), mine: weighDraft.weighed, onChange: function (v) { weighDraft.weighed = v; if (afterOnly) changed(); } }).el);

@@ -234,7 +234,13 @@
     return sides.length === 2 ? { kind: c.kind, prompt: c.prompt, sides: sides, have: weighReasons(c), min: REASONS_MIN, max: REASONS_MAX, noun: 'reason' } : null;
   }
   // The question that asks everyone for those reasons.
-  function askFor(fill) { return 'What is one reason for “' + fill.sides[0] + '” or “' + fill.sides[1] + '”? ' + (fill.prompt.length > 300 ? '' : fill.prompt); }
+  var TOLD = 'It may go on the balance, with no name.';
+  function askFor(fill) { return ['What is one reason for “' + fill.sides[0] + '” or “' + fill.sides[1] + '”?', fill.prompt.length > 200 ? '' : fill.prompt, TOLD].filter(Boolean).join(' '); }
+  // Whether what people wrote to a question may go on the stage in another one:
+  // only when they were told so as they wrote. "In a few words" says it under
+  // its field and the reasons question says it in its prompt. A question in
+  // people's own words is planned with "Only your leaders read the answers."
+  function mayUse(k) { return !!k && (kindOf(k) === 'words' || (kindOf(k) === 'short' && String(k.prompt || '').slice(-TOLD.length) === TOLD)); }
   // What people wrote, as lines a question can use: each once, whatever its
   // capitals, cut to what a line holds, in the order given.
   function gathered(words) {
@@ -703,7 +709,7 @@
     sceneQuestion: sceneQuestion, fromScene: fromScene, scaleLabels: scaleLabels, answerRow: answerRow, results: results, DOTS: DOTS, dotCount: dotCount, cleanDots: cleanDots,
     MARKS: MARKS, MARK_POINTS: MARK_POINTS, MARK_STEP: MARK_STEP, markCount: markCount, markPoint: markPoint, cleanMarks: cleanMarks, markOrder: markOrder,
     PILES_MAX: PILES_MAX, CARDS_MAX: CARDS_MAX, sortSize: sortSize, sortPiles: sortPiles, sortCards: sortCards, cleanSort: cleanSort,
-    REASONS_MAX: REASONS_MAX, HEFT: HEFT, weighSides: weighSides, weighReasons: weighReasons, cleanWeigh: cleanWeigh, cleanLifted: cleanLifted, balance: balance, balanceSays: balanceSays, ownRows: ownRows, weightRows: weightRows, toFill: toFill, askFor: askFor, gathered: gathered, hasAnswer: hasAnswer, seesResults: seesResults, changing: changing, sortStage: sortStage,
+    REASONS_MAX: REASONS_MAX, HEFT: HEFT, weighSides: weighSides, weighReasons: weighReasons, cleanWeigh: cleanWeigh, cleanLifted: cleanLifted, balance: balance, balanceSays: balanceSays, ownRows: ownRows, weightRows: weightRows, toFill: toFill, askFor: askFor, mayUse: mayUse, gathered: gathered, hasAnswer: hasAnswer, seesResults: seesResults, changing: changing, sortStage: sortStage,
     CLOSING_CHECKS: CLOSING_CHECKS, TURN: TURN, turnSteps: turnSteps, roomTurn: roomTurn, presentingOrder: presentingOrder, latestBringBack: latestBringBack, clock: clock
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = lib;

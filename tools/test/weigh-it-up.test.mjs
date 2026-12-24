@@ -123,23 +123,37 @@ test('in a learner’s panel each reason takes a side and a weight by button, an
   press(1, 'Keep it'); press(0, 'Leave it out'); assert.deepEqual(got, [0, -2], 'pressed again, it comes off');
 });
 
-test('a planned balance with no reasons waits; the leader picks from what people wrote, and everyone weighs them', async () => {
+// inperson: a room in person has its own leader card (liveNow), which left a
+// planned balance with nothing to press (review, December 24, 2026).
+for (const inperson of [false, true]) test('a planned balance waits; the leader asks for reasons, picks some, and everyone weighs them' + (inperson ? ', in person' : ''), async () => {
   const parts = [
-    { kind: 'question', ask: 'short', title: 'Reasons', prompt: 'Why keep it?', choices: [] },
+    { kind: 'question', ask: 'short', title: 'Private', prompt: 'What worries you?', choices: [] },
     { kind: 'question', ask: 'weigh', title: 'Weigh', prompt: 'Does it stay?', sides: ['Keep it', 'Leave it out'], choices: [] }];
-  const h = openRoomHost({ storage: { 'hs-room-plan': JSON.stringify({ title: 'S', goals: [], parts, at: null }), 'hs-room-talk': '' } });
+  const h = inperson ? openRoomHost({ inperson, noStages: true, guest: true, inRoom: true, key: 'k'.repeat(32), ready: { title: 'S', goals: [], parts } })
+    : openRoomHost({ storage: { 'hs-room-plan': JSON.stringify({ title: 'S', goals: [], parts, at: null }), 'hs-room-talk': '' } });
   await h.advance(2000);
-  await h.press('Start a session');
-  await h.press('Next: Reasons');
-  h.relay.answer('g1', { id: h.relay.room.question.id, body: 'My sister asked for it' });
-  h.relay.answer('g2', { id: h.relay.room.question.id, body: 'It costs a day' });
+  const bar = () => h.root.querySelector('.p2-next').getAttribute('aria-label');
+  // The bar's one button, pressed until the part named is on.
+  const to = async (words) => { for (let i = 0; i < 4; i++) { const b = bar(); await h.press(b); await h.advance(1000); if (b.includes(words)) return; } assert.fail('never reached ' + words); };
+  if (!inperson) await h.press('Start a session');
+  await to('Private');
+  h.relay.answer('g1', { id: h.relay.room.question.id, body: 'Only for my leader' });
   await h.advance(100);
-  await h.press('Close the question');
-  await h.press('Next: Weigh');
+  await to('Weigh');
   assert.equal(h.relay.room.question.kind, 'short', 'nothing is asked before the reasons are chosen');
-  assert.match(h.text(), /My sister asked for it/);
-  const boxes = h.root.querySelectorAll('.gather input');
-  boxes.forEach((b) => { b.checked = true; b.dispatchEvent(new h.w.Event('change', { bubbles: true })); });
+  const offered = () => h.root.querySelectorAll('.gather input').map ? h.root.querySelectorAll('.gather input').map((b) => b.value) : Array.from(h.root.querySelectorAll('.gather input'), (b) => b.value);
+  assert.deepEqual(offered(), [], 'words written for the leader alone are not offered');
+  await h.press('Ask everyone for reasons');
+  const r = h.relay.room.question;
+  assert.match(r.prompt, /with no name\.$/, 'people are told before they write');
+  h.relay.answer('g1', { id: r.id, body: 'My sister asked for it' });
+  h.relay.answer('g2', { id: r.id, body: 'It costs a day' });
+  await h.advance(5000);
+  assert.deepEqual(offered().sort(), ['It costs a day', 'My sister asked for it']);
+  for (const t of ['My sister asked for it', 'It costs a day']) {
+    const b = Array.from(h.root.querySelectorAll('.gather input')).filter((x) => x.value === t)[0];
+    b.checked = true; b.dispatchEvent(new h.w.Event('change', { bubbles: true }));
+  }
   await h.press('Weigh these');
   const q = h.relay.room.question;
   assert.equal(q.kind, 'weigh');
@@ -150,4 +164,40 @@ test('a planned balance with no reasons waits; the leader picks from what people
   await h.press('Take it off: My sister asked for it');
   assert.deepEqual(h.relay.room.question.lifted, [1]);
   assert.match(h.text(), /It leans toward Leave it out\. With everything on it, it leaned toward Keep it\./);
+});
+
+test('only words whose writers were told they may be shown can go on a balance', () => {
+  const f = { kind: 'weigh', prompt: 'Does it stay?', sides: ['Keep it', 'Leave it out'] }, long = Object.assign({}, f, { prompt: 'x'.repeat(480) });
+  assert.equal(L.mayUse({ kind: 'short', prompt: 'What worries you?' }), false);
+  assert.equal(L.mayUse({ kind: 'words', prompt: 'One word?' }), true);
+  for (const x of [f, long]) {
+    const asked = L.askFor(x);
+    assert.equal(asked, asked.trim(), 'the relay trims it, and it is found again by its words');
+    assert.ok(asked.length <= 500);
+    assert.equal(L.mayUse({ kind: 'short', prompt: asked }), true);
+  }
+});
+
+test('a stage that saves twice before the first is read back keeps the last change', async () => {
+  // The panel's own two functions, against a table that holds one row a person
+  // for each question and answers slowly, as live_answers does.
+  const src = readFileSync(at('assets/addon.js'), 'utf8');
+  const code = src.slice(src.indexOf('  function sendAnswer(k, row) {'), src.indexOf('  // What a person did on their own main stage'));
+  const rows = [], later = (f) => new Promise((ok) => setTimeout(() => ok(f()), 5));
+  const db = { from: () => ({
+    insert: (r) => later(() => (rows.some((x) => x.user_id === r.user_id && x.check_id === r.check_id) ? { error: { message: 'duplicate key' } } : (rows.push(r), { error: null }))),
+    update: (r) => { const f = {}; const q = { eq: (k, v) => { f[k] = v; return q; }, then: (a, b) => later(() => { rows.filter((x) => Object.keys(f).every((k) => x[k] === f[k])).forEach((x) => Object.assign(x, r)); return { error: null }; }).then(a, b) }; return q; }
+  }) };
+  const send = new Function('S', 'db', 'L', 'drafts', 'myAnswer', 'refreshLive', code + '; return sendAnswer;')({ me: { id: 'u1' }, cohort: { id: 'c' }, answers: [] }, db, L, {}, () => undefined, () => {});
+  const said = await Promise.all([[-1, 0, 0], [-1, 2, 0], [-1, 2, 3]].map((value) => send({ id: 'k1', kind: 'weigh' }, { value })));
+  assert.deepEqual(said, [null, null, null]);
+  assert.deepEqual(rows.map((r) => r.value), [[-1, 2, 3]]);
+});
+
+test('a learner cannot put back what the leader took off', () => {
+  const w = makeWindow();
+  ['assets/panel-controls.js', 'assets/live-lib.js', 'assets/heft-lib.js', 'assets/heft.js'].forEach((f) => w.load(at(f)));
+  const s = w.Heft.scene({ sides: ['Keep it', 'Leave it out'], reasons: ['a', 'b'], rows: [[2, 4, 0, 0], [0, 0, 1, 1]], words: true, lifted: [], onLift: () => {} });
+  s.set({ lifted: [1, 2], fixed: [1] });
+  assert.deepEqual(Array.from(s.el.querySelectorAll('.heft-tray button'), (b) => b.textContent), ['b']);
 });

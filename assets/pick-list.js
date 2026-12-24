@@ -103,26 +103,38 @@
       var full = picked.length >= most;
       body.querySelectorAll('input').forEach(function (i) { i.disabled = full && !i.checked; });
       var n = all().length;
-      go.disabled = !n || n + (o.have || 0) < (o.min || 0) || n > most;
+      go.disabled = pressed(o.own) || !n || n + (o.have || 0) < (o.min || 0) || n > most;
       said.textContent = n > most ? 'Up to ' + most + '. Leave some out.' : n ? n + ' of up to ' + most : 'Choose up to ' + most + '.';
     }
-    o.from.forEach(function (src) {
+    // A line that comes in later joins its question's list, and nothing already
+    // there is drawn again: a press or a cursor in the list is never lost.
+    var sets = [], lists = el('div');
+    body.appendChild(lists);
+    box.addFrom = function (from) { from.forEach(addSource); sync(); };
+    function addSource(src) {
       var lines = L.gathered(src.lines);
       if (!lines.length) return;
-      var set = el('fieldset', 'gather-from'); set.appendChild(el('legend', 'small', src.title));
+      var held = sets.filter(function (x) { return x.title === src.title; })[0], set;
+      if (held) set = held.set;
+      else {
+        set = el('fieldset', 'gather-from'); set.appendChild(el('legend', 'small', src.title));
+        sets.push(held = { title: src.title, set: set, has: [] }); lists.appendChild(set);
+      }
       lines.forEach(function (t) {
+        if (held.has.indexOf(t) >= 0) return;
+        held.has.push(t);
         var lab = el('label', 'check'), c = el('input'); c.type = 'checkbox'; c.value = t; c.checked = picked.indexOf(t) >= 0;
         c.addEventListener('change', function () { var at = picked.indexOf(t); if (at >= 0) picked.splice(at, 1); if (c.checked && at < 0) picked.push(t); sync(); });
         lab.appendChild(c); lab.appendChild(document.createTextNode(' ' + t)); set.appendChild(lab);
       });
-      body.appendChild(set);
-    });
+    }
+    o.from.forEach(addSource);
     if (own) {
       own.rows = 2; own.value = o.own.text || '';
       own.addEventListener('input', function () { o.own.text = own.value; sync(); });
       var lab = el('label', 'ctl-field'); lab.appendChild(el('span', 'ctl-field-label', o.own.label)); lab.appendChild(own); body.appendChild(lab);
     }
-    var go = PC.b(o.use, o.fold ? 'tonal' : 'primary', function () { o.onUse(all().slice()); });
+    var go = PC.b(o.use, o.fold ? 'tonal' : 'primary', function () { once(o.own, sync); o.onUse(all().slice()); });
     var acts = el('div', 'actions'); acts.appendChild(go); acts.appendChild(said);
     body.appendChild(acts); box.appendChild(body);
     sync();
@@ -132,15 +144,28 @@
   // A planned question whose reasons come from the call: the two sides, what
   // people wrote to choose from, and a press that asks them. o is gather's,
   // with asking (everyone is being asked now) and onAsk().
+  // A second press on the way to the first one's answer asks nothing twice. The
+  // time is on what the caller keeps, so a redraw keeps it; a press that came
+  // to nothing can be made again after it.
+  var ONCE_MS = 4000;
+  function pressed(own) { return !!own && !!own.pressedAt && Date.now() - own.pressedAt < ONCE_MS; }
+  function once(own, then) { if (!own) return; own.pressedAt = Date.now(); then(); setTimeout(then, ONCE_MS + 50); }
   function fill(box, f, o) {
     libs();
+    var from = (f.have.length ? [{ title: 'From your plan', lines: f.have }] : []).concat(o.from), sig = JSON.stringify([f.prompt, f.sides, !!o.asking, !!from.length]);
+    if (box.__fill && box.__fill.sig === sig && box.contains(box.__fill.list)) return box.__fill.list.addFrom(from);
     var at = document.activeElement, was = at && box.contains(at) ? { v: at.value, tag: at.tagName, end: at.selectionStart } : null;
     box.replaceChildren();
     box.appendChild(el('p', 'open-q', f.prompt));
     box.appendChild(el('p', 'small', f.sides.join(' or ')));
-    if (!o.from.length) box.appendChild(el('p', 'small', o.asking ? 'Reasons appear here as people send them.' : 'Nobody has written anything yet.'));
-    if (!o.asking) box.appendChild(PC.b('Ask everyone for reasons', 'outline', function () { o.onAsk(); }));
-    box.appendChild(gather({ from: o.from, most: f.max, min: f.min, picked: o.picked, own: o.own, use: 'Weigh these', onUse: o.onUse }));
+    if (!from.length) box.appendChild(el('p', 'small', o.asking ? 'Reasons appear here as people send them.' : 'Nobody has written anything yet.'));
+    var list = gather({ from: from, most: f.max, min: f.min, picked: o.picked, own: o.own, use: 'Weigh these', onUse: o.onUse });
+    box.appendChild(list); box.__fill = { sig: sig, list: list };
+    if (!o.asking) {
+      var ask = PC.b('Ask everyone for reasons', 'outline', function () { once(o.own, held); o.onAsk(); });
+      var held = function () { ask.disabled = pressed(o.own); };
+      held(); box.appendChild(ask);
+    }
     if (was) { var back = Array.prototype.filter.call(box.querySelectorAll('input, textarea'), function (n) { return n.tagName === was.tag && (was.tag === 'TEXTAREA' || n.value === was.v); })[0]; if (back) { back.focus({ preventScroll: true }); if (was.tag === 'TEXTAREA') back.setSelectionRange(was.end, was.end); } }
   }
 

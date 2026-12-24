@@ -337,7 +337,7 @@
       // in, or, for an order (answered in the panel), where to answer.
       var inPanel = view.answerable && ['rank', 'choice', 'scale', 'multi', 'short', 'words'].indexOf(view.kind) >= 0 && !saved;
       if (inPanel && view.kind !== 'rank') ap.dataset.base = 'Answer in your Human Shaped panel.'; else if (inPanel) ap.dataset.base = 'Put these in order in your Human Shaped panel.';
-      ap.textContent = view.answerable && saved ? (count && count.early ? 'Your answer is in. Here is how everyone has answered so far.' : 'Your answer is in. You can change it until the question closes.') : ap.dataset.base;
+      ap.textContent = view.answerable && saved ? (count && count.early && view.kind !== 'weigh' ? 'Your answer is in. Here is how everyone has answered so far.' : 'Your answer is in. You can change it until the question closes.') : ap.dataset.base;
       ap.classList.toggle('is-in', !!(view.answerable && saved));
       ap.hidden = !((view.answerable && saved) || inPanel);
       var words = $('[data-words]'); words.replaceChildren();
@@ -760,32 +760,49 @@
   // changes; with the results, everyone's weight lands on one balance as it
   // comes in. What the leader takes off comes off every stage. Anyone may also
   // take a reason off their own, to see what it was holding up.
-  var heftKey = null, heftApi = null, heftPending = null, heftTimer = null, heftOff = [], heftSent = '';
+  var heftKey = null, heftApi = null, heftPending = null, heftTimer = null, heftOff = [], heftSent = '', heftOf = null, heftTurn = null;
   function drawHeft(v) {
     var box = $('[data-heft-stage]');
     if (!box) return;
     if (!v || v.kind !== 'weigh' || !v.sides || !window.Heft) {
       box.hidden = true;
-      if (heftKey) { box.replaceChildren(); heftKey = null; heftApi = null; heftPending = null; heftOff = []; }
+      if (heftKey) { box.replaceChildren(); heftKey = null; heftApi = null; heftPending = null; heftOff = []; heftOf = null; }
       return;
     }
     box.hidden = false;
-    var together = !!(v.count && v.count.weights), can = v.answerable && !together;
+    if (!heftOf || heftOf.id !== v.id) heftOf = { id: v.id, all: L.hasAnswer(v.mine), had: null, at: 0 };
+    // Nobody's balance is taken from under their hand. A person who can still
+    // answer keeps their own, with everyone's a press away; the leader showing
+    // the answers turns every stage to everyone's, unless a reason was just moved.
+    var ready = !!(v.count && v.count.weights), shown = ready && !v.count.early;
+    if (shown && heftOf.had === false && Date.now() - heftOf.at > 5000) heftOf.all = true;
+    heftOf.had = shown;
+    var together = ready && (!v.answerable || heftOf.all), can = v.answerable && !together;
+    function turn() {
+      if (!heftTurn) { heftTurn = el('button', 'btn-secondary heft-turn'); heftTurn.type = 'button'; heftTurn.addEventListener('click', function () { heftOf.all = !heftOf.all; drawHeft(heftOf.view); }); }
+      heftTurn.textContent = together ? 'Change mine' : 'See everyone’s';
+      heftTurn.hidden = !(v.answerable && ready);
+      return heftTurn;
+    }
+    heftOf.view = v;
     var key = [v.id, together, can, v.sides.join('/'), v.choices.join('/')].join('|');
     // A change the leader makes for everyone starts each person's own look again.
     var sent = JSON.stringify(v.lifted || []);
-    if (sent !== heftSent) { heftSent = sent; heftOff = []; }
+    if (sent !== heftSent || heftOf.fresh !== v.id) { heftSent = sent; heftOff = []; heftOf.fresh = v.id; }
     var mine = v.mine && v.mine.weighed ? v.mine.weighed : [];
-    if (heftPending && heftPending.id === v.id && Date.now() - heftPending.at < 6000 && JSON.stringify(mine) !== JSON.stringify(heftPending.mine)) mine = heftPending.mine;
+    // Everything taken off is not an answer, so it stays here until there is one.
+    if (heftPending && heftPending.id === v.id && (Date.now() - heftPending.at < 6000 || !heftPending.mine.some(Boolean)) && JSON.stringify(mine) !== JSON.stringify(heftPending.mine)) mine = heftPending.mine;
     else heftPending = null;
     function off() { return (v.lifted || []).concat(heftOff.filter(function (n) { return (v.lifted || []).indexOf(n) < 0; })); }
-    if (key === heftKey && heftApi) return heftApi.set(together ? { rows: v.count.weights, lifted: off() } : { mine: mine });
+    turn();
+    if (key === heftKey && heftApi) return heftApi.set(together ? { rows: v.count.weights, lifted: off(), fixed: v.lifted || [] } : { mine: mine });
     heftKey = key;
     var had = !!v.count && v.count.total > 0;
     heftApi = window.Heft.scene({
-      sides: v.sides, reasons: v.choices, words: true, enter: had,
-      rows: together ? v.count.weights : [], lifted: together ? off() : [], mine: mine,
+      sides: v.sides, reasons: v.choices, words: true, enter: had, waiting: !together && !can,
+      rows: together ? v.count.weights : [], lifted: together ? off() : [], fixed: together ? v.lifted || [] : [], mine: mine,
       onChange: can ? function (m) {
+        heftOf.at = Date.now();
         heftPending = { id: v.id, mine: m, at: Date.now() };
         clearTimeout(heftTimer);
         if (m.some(Boolean)) heftTimer = setTimeout(function () { act({ a: 'answer', id: v.id, weighed: m }); }, 500);
@@ -796,7 +813,7 @@
         heftApi.set({ lifted: JSON.parse(heftSent).concat(heftOff) });
       } : null
     });
-    box.replaceChildren(heftApi.el);
+    box.replaceChildren(heftApi.el, heftTurn);
   }
   // Pick for discussion (ADDON-DESIGN.md, rule 3): one person's dots or marks
   // alone on the question's picture, or their piles with their cards in them.

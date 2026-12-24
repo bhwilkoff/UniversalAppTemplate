@@ -3,7 +3,7 @@
 // spring. Slabs only ever move up and down, so a stack cannot topple or shake,
 // a slow computer gets the same result as a fast one, and no physics library
 // is downloaded. The lean changes when a weight lands, never before.
-// Heights are pixels up from the tray. Tested in tools/test/heft.test.mjs.
+// Heights are pixels up from the tray. Tested in tools/test/weigh-it-up.test.mjs.
 (function (root) {
   var STEP = 1 / 60, G = 2600, SWING = 26, CALM = 3, BOUNCE = 0.22;
 

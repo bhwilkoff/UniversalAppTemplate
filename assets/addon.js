@@ -2328,7 +2328,7 @@
   // What people wrote in this session, newest question first, for the
   // reasons, cards, or choices of the next one (PickList.gather).
   function whatPeopleWrote() {
-    var out = (S.checks || []).filter(function (k) { return L.kindOf(k) === 'short' || L.kindOf(k) === 'words'; }).map(function (k) {
+    var out = (S.checks || []).filter(L.mayUse).map(function (k) {
       return { title: k.prompt, lines: (S.answers || []).filter(function (a) { return a.check_id === k.id && a.body; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(function (a) { return a.body; }) };
     });
     var st = S.svc && S.svc.state ? S.svc.state() : null;
@@ -2342,14 +2342,14 @@
     if (!box) return;
     box.hidden = !fill;
     if (!fill) { box.replaceChildren(); S.fillKey = null; return; }
-    var asked = L.askFor(fill), from = whatPeopleWrote(), key = JSON.stringify([part.key, from, !!S.fillAsked]);
+    var asked = L.askFor(fill), from = whatPeopleWrote(), asking = (S.checks || []).some(function (k) { return k.prompt === asked && k.state === 'open'; }), key = JSON.stringify([part.key, from, asking]);
     if (key === S.fillKey) return;
     S.fillKey = key;
     var held = S.fill && S.fill.key === part.key ? S.fill : (S.fill = { key: part.key, picked: fill.have.slice(), own: { label: 'Or write your own, one on each line', text: '' } });
     window.PickList.fill(box, fill, {
       from: from, picked: held.picked, own: held.own,
-      asking: (S.checks || []).some(function (k) { return k.prompt === asked && k.state === 'open'; }),
-      onAsk: function () { return ask([{ kind: 'short', prompt: asked, choices: null, points: null, show_tally: false }], S.cardSaid).then(function () { S.fillKey = null; refreshLive(); }); },
+      asking: asking,
+      onAsk: function () { return ask([{ kind: 'short', prompt: asked, choices: null, points: null, show_tally: false }], S.cardSaid).then(refreshLive); },
       onUse: function (lines) {
         (S.checks || []).forEach(function (k) { if (k.prompt === asked && k.state === 'open') changeCheck(k, { state: 'closed' }); });
         var tally = typeof part.config.show_tally === 'boolean' ? part.config.show_tally : $('[data-ask-tally]').checked;
@@ -4432,7 +4432,16 @@
     return Q.results(check, S.results[check.id], {
       teaching: S.teaching, field: onPicture(check) ? dotPicture(check) : null,
       // Weigh it up: a leader takes a reason off everyone's balance (live_checks.lifted).
-      onLift: S.teaching ? function (n, on) { changeCheck(check, { lifted: L.cleanLifted((check.lifted || []).filter(function (x) { return x !== n; }).concat(on ? [n] : []), L.REASONS_MAX) }); } : null
+      // Kept here at once, so a second press before the save lands adds to the first.
+      onLift: S.teaching ? function (n, on) {
+        var was = check.lifted, next = L.cleanLifted((was || []).filter(function (x) { return x !== n; }).concat(on ? [n] : []), L.REASONS_MAX);
+        check.lifted = next;
+        changeCheck(check, { lifted: next }).then(function (r) {
+          if (!r.error) return;
+          check.lifted = was;
+          if (S.cardSaid) S.cardSaid.textContent = 'Not changed: ' + r.error.message;
+        });
+      } : null
     });
   }
   function onPicture(k) { var kind = L.kindOf(k); return kind === 'dot' || kind === 'mark'; }
@@ -4451,7 +4460,7 @@
     // A closed question takes its answer off the stage too (found in the call:
     // a closed question's answer was still up in the next part).
     if (change.state === 'closed' && S.onStage && S.onStage.kind === 'answer' && (S.answers || []).some(function (a) { return a.id === S.onStage.id && a.check_id === check.id; })) setPin(null);
-    return db.from('live_checks').update(change).eq('id', check.id).then(function (r) { if (!r.error) refreshLive(); });
+    return db.from('live_checks').update(change).eq('id', check.id).then(function (r) { if (!r.error) refreshLive(); return r; });
   }
   // Questions for everyone is on (RoomLib.isQuestions): the learner's words say question.
   function svcQuestions() { var r = S.svc && S.svc.state ? S.svc.state() : null; return !!(r && window.RoomLib && window.RoomLib.isQuestions(r.board)); }
@@ -4562,13 +4571,21 @@
   function myAnswer(k) {
     return S.answers.filter(function (a) { return a.check_id === k.id && (a.user_id === S.me.id || a.via_guest === S.me.id); })[0];
   }
+  // One at a time for each question: a stage saves as it is used, and a second
+  // change can come before the first has been read back. After the first is in,
+  // the next changes it, found by its question and person.
   function sendAnswer(k, row) {
-    var answer = myAnswer(k);
-    var write = answer
-      ? db.from('live_answers').update(row).eq('id', answer.id)
-      : db.from('live_answers').insert(Object.assign({ check_id: k.id, cohort_id: S.cohort.id, user_id: S.me.id }, row));
+    var held = S.sending || (S.sending = {}), mine = held[k.id] || (held[k.id] = { last: Promise.resolve(), isIn: false });
+    return (mine.last = mine.last.then(function () { return saveAnswer(k, row, mine); }, function () { return saveAnswer(k, row, mine); }));
+  }
+  function saveAnswer(k, row, held) {
+    var answer = myAnswer(k), t = db.from('live_answers');
+    var write = answer ? t.update(row).eq('id', answer.id)
+      : held.isIn ? t.update(row).eq('check_id', k.id).eq('user_id', S.me.id)
+      : t.insert(Object.assign({ check_id: k.id, cohort_id: S.cohort.id, user_id: S.me.id }, row));
     return write.then(function (r) {
       if (r.error) return r.error.message;
+      held.isIn = true;
       delete drafts[k.id]; refreshLive();
       // Everyone who already sees the results sees this one land.
       if (S.classChannel && L.kindOf(k) !== 'short' && (k.show_tally || k.see_after)) S.classChannel.nudge('answers');

@@ -9,6 +9,8 @@
 //       numbers are (a panel, where the words are beside it).
 //     onChange(mine): this person is weighing, by drag, press, or key.
 //     onLift(n, on): a press on a slab takes reason n off, or puts it back.
+//     fixed: the numbers in lifted that a press here cannot put back.
+//     waiting: nobody weighs here and nothing is shown yet, so the reasons sit under it.
 //     enter: the weights fall in when it is first drawn.
 //   Heft.field({ sides, reasons, mine, onChange }) -> { el, set(mine) }
 //     the panel's way to answer: the balance, and each reason's own buttons.
@@ -25,6 +27,7 @@
 
   function scene(o) {
     var sides = o.sides, reasons = o.reasons, words = !!o.words, editing = !!o.onChange, lifting = !!o.onLift;
+    var fixed = o.fixed || []; // taken off by the leader: only they put it back
     var mine = (o.mine || []).slice(), rows = o.rows || [], lifted = (o.lifted || []).slice(), chosen = 0, focusOn = 0;
     var box = el('div', 'heft' + (words ? ' is-words' : ' is-numbers') + (editing ? ' is-weighing' : ''));
     var stage = el('div', 'heft-scene'), beam = el('span', 'heft-beam'), post = el('span', 'heft-post');
@@ -124,7 +127,7 @@
     function redraw(how) {
       sim.set(want(), quietly ? 'still' : how);
       drawTray();
-      says.textContent = editing && !mine.some(Boolean) ? (words ? 'Drag each reason to a side, or choose it and then a side. Leave off any that do not matter.' : '') : L.balanceSays(sides, now(), lifted);
+      says.textContent = o.waiting ? '' : editing && !mine.some(Boolean) ? (words ? 'Drag each reason to a side, or choose it and then a side. Leave off any that do not matter.' : '') : L.balanceSays(sides, now(), lifted);
       if (W) paint();
       if (!sim.resting()) run();
     }
@@ -151,12 +154,13 @@
     function drawTray() {
       tray.replaceChildren();
       if (!words) { tray.hidden = true; return; }
-      var list = editing ? reasons.map(function (r, i) { return i + 1; }).filter(function (i) { return !mine[i - 1]; }) : lifted;
+      var list = editing ? reasons.map(function (r, i) { return i + 1; }).filter(function (i) { return !mine[i - 1]; }) : o.waiting ? reasons.map(function (r, i) { return i + 1; }) : lifted;
       tray.hidden = !list.length;
-      if (!editing && list.length) tray.appendChild(el('span', 'heft-off', 'Taken off'));
+      if (!editing && !o.waiting && list.length) tray.appendChild(el('span', 'heft-off', 'Taken off'));
       list.forEach(function (i) {
-        var b = lifting ? press('heft-chip', reasons[i - 1], function () { o.onLift(i, false); }) : editing ? press('heft-chip', reasons[i - 1]) : el('span', 'heft-chip', reasons[i - 1]);
-        if (lifting) b.setAttribute('aria-label', 'Put back: ' + reasons[i - 1]);
+        var back = lifting && fixed.indexOf(i) < 0;
+        var b = back ? press('heft-chip', reasons[i - 1], function () { o.onLift(i, false); }) : editing ? press('heft-chip', reasons[i - 1]) : el('span', 'heft-chip', reasons[i - 1]);
+        if (back) b.setAttribute('aria-label', 'Put back: ' + reasons[i - 1]);
         if (editing) {
           b.setAttribute('data-heft', String(i));
           b.setAttribute('aria-pressed', String(chosen === i));
@@ -240,6 +244,7 @@
       set: function (x) {
         if (x.rows) rows = x.rows;
         if (x.lifted) lifted = x.lifted.slice();
+        if (x.fixed) fixed = x.fixed.slice();
         // A reason in the hand is never pulled away by an answer arriving.
         if (x.mine && !(drag && drag.moved) && JSON.stringify(x.mine) !== JSON.stringify(mine)) mine = x.mine.slice(); else if (x.mine && !x.rows) return;
         redraw('drop');
@@ -303,6 +308,7 @@
       if (opts.onLift && (w[1] || w[3])) {
         var b = root.PanelControls ? root.PanelControls.b(off ? 'Put it back' : 'Take it off', 'text small', function () { opts.onLift(i + 1, !off); }) : press('btn-secondary', off ? 'Put it back' : 'Take it off', function () { opts.onLift(i + 1, !off); });
         b.setAttribute('aria-label', (off ? 'Put it back: ' : 'Take it off: ') + name);
+        b.setAttribute('data-keep-focus', 'heft-' + (i + 1));
         li.appendChild(b);
       }
       ul.appendChild(li);

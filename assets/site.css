@@ -1050,7 +1050,7 @@ button.heft-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 .is-carrying, .is-carrying * { cursor: grabbing; }
 /* In a panel: each reason, its side, and how heavy, with the balance above. */
 .heft-field { display: grid; gap: var(--space-3); min-width: 0; }
-.heft-field .heft-scene { height: 132px; font-size: var(--text-xs); }
+.heft-field .heft-scene { height: 116px; font-size: var(--text-xs); }
 .heft-field .heft-slab { line-height: 1; padding: 0; }
 .heft-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); counter-reset: heft; }
 .heft-rows > li { counter-increment: heft; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: var(--space-1-5) var(--space-1-5); padding: var(--space-2) var(--space-2-5); border: 1px solid var(--rule); border-radius: var(--radius-md); background: var(--card); }
@@ -1088,6 +1088,8 @@ button.heft-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow:
 .stage-heft .heft-scene { height: clamp(150px, 46vh, 460px); font-size: clamp(0.85rem, 2.4vmin, 1.35rem); }
 .stage-heft .heft-name { font-size: clamp(1rem, 3vmin, 1.7rem); }
 .stage-heft .heft-chip { font-size: clamp(0.9rem, 2.4vmin, 1.25rem); }
+.heft-turn { display: block; margin: var(--space-2) auto 0; }
+.heft-turn[hidden] { display: none; }
 .stage-heft .heft-says { font-size: clamp(0.95rem, 2.6vmin, 1.4rem); color: var(--ink); }
 /* What people wrote, to choose from (PickList.gather). */
 .gather, .gather > div, .gather .addon-answers { display: grid; gap: var(--space-2); min-width: 0; }

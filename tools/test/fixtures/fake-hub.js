@@ -35,6 +35,19 @@
   T.scene_notes.push({ cohort_id: CID, scene_id: 'sc-2', body: 'Ask it, wait for most answers, then reveal them.' });
   T.scene_notes.push({ cohort_id: CID, scene_id: 'sc-6', body: 'Send everyone to rooms of three, then visit each room once.' });
   var at = { slides: 'sc-1', question: 'sc-2', writing: 'sc-3', showing: 'sc-4', board: 'sc-5', rooms: 'sc-6' }[scene];
+  // weigh-fill: a planned balance waiting for its reasons, after a question three
+  // people wrote to. weigh: the same balance asked, with five people's answers.
+  if (scene === 'weigh' || scene === 'weigh-fill') {
+    var SIDES = ['Keep it', 'Leave it out'], WHY = ['My sister asked for it', 'It costs a whole day', 'It breaks on phones'];
+    T.scenes.splice(2, 0, { id: 'sc-w', cohort_id: CID, session_id: SID, position: 1.5, kind: 'question', title: 'Does the list stay?', minutes: 5, body: '', config: { prompt: 'Does the shared list stay?', kind: 'weigh', points: 2, options: SIDES } });
+    at = 'sc-w';
+    T.live_checks.push({ id: 'k-r', cohort_id: CID, session_id: SID, state: 'closed', kind: 'short', show_tally: false, prompt: 'What would make you keep it, or cut it?', choices: null, created_at: NOW, created_by: 'u-ben' });
+    if (!learner) WHY.forEach(function (w, i) { T.live_answers.push({ id: 'r-' + i, check_id: 'k-r', cohort_id: CID, user_id: 'u-' + i, choice: null, body: w, value: null, created_at: NOW, updated_at: NOW }); });
+    if (scene === 'weigh') {
+      T.live_checks.push({ id: 'k-w', cohort_id: CID, session_id: SID, state: 'open', kind: 'weigh', points: 2, show_tally: !learner, see_after: false, lifted: [], prompt: 'Does the shared list stay?', choices: SIDES.concat(WHY), created_at: NOW, created_by: 'u-ben' });
+      if (!learner) [[-3, 1, 0], [-3, 0, 1], [-2, 2, 1], [0, 1, 3], [-1, 2, 0]].forEach(function (v, i) { T.live_answers.push({ id: 'w-' + i, check_id: 'k-w', cohort_id: CID, user_id: 'u-' + i, choice: null, body: null, value: v, created_at: NOW, updated_at: NOW }); });
+    }
+  }
   if (at) T.show_state.push({ session_id: SID, cohort_id: CID, current_scene: at, slide: 1, ended_at: null, scene_started_at: new Date(Date.now() - 60000).toISOString(), clock_started_at: new Date(Date.now() - 60000).toISOString(), updated_at: NOW });
   if (scene === 'question') {
     T.live_checks.push({ id: 'k-1', cohort_id: CID, session_id: SID, state: 'open', show_tally: false, prompt: 'Who would you build for?', choices: ['A friend', 'A classmate', 'Someone in my family'], created_at: NOW, created_by: ME.id });
@@ -118,7 +131,12 @@
   var session = { user: ME, access_token: 'offline', refresh_token: 'offline', expires_at: Math.floor(Date.now() / 1000) + 3600 };
   var client = {
     from: function (t) { return Query(t); },
-    rpc: function (name) {
+    rpc: function (name, args) {
+      if (name === 'check_results' && args && args.c === 'k-w') {
+        var sums = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], said = T.live_answers.filter(function (a) { return a.check_id === 'k-w'; });
+        said.forEach(function (a) { a.value.forEach(function (v, i) { if (v) { var j = v < 0 ? 0 : 2; sums[i][j] += 1; sums[i][j + 1] += Math.abs(v); } }); });
+        return Promise.resolve({ data: { kind: 'weigh', total: said.length, weights: sums }, error: null });
+      }
       if (FS && name === 'my_open_items') return Promise.resolve({ data: POLL === 'none' ? [] : [{ kind: 'poll', slug: 'nosilos-minerva-university', session_number: 1, token: 'tok' }], error: null });
       return Promise.resolve({ data: name === 'is_cohort_call' ? true : null, error: null });
     },
