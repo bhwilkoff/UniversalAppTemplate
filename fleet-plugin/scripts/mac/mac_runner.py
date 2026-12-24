@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """mac-runner: lend this Mac to your own GitHub Actions jobs, one at a time.
 
-  mac-runner on              take eligible jobs (this command also installs and updates itself)
+  mac-runner on              take eligible jobs, set up as last time (also installs and updates itself)
+  mac-runner on --reset      forget the last setup
   mac-runner off [--now]     take no new job; --now also stops the running one and sends it to GitHub
-  mac-runner status          on or off, why it is waiting, and what it is doing
+  mac-runner status          on or off, the setup, why it is waiting, and what it is doing
 
 How a job gets here:
   1. reusable-apple-runner.yml (on a Linux runner) asks this Mac only when the job opted in
@@ -208,7 +209,7 @@ def command_refusal(tool, args):
             return "no simulator runs on this Mac"
         if any(not (d.startswith("generic/") or d.split(",")[0] == "platform=macOS") for d in destinations):
             return "only a generic or macOS destination: a named device can be a simulator"
-        if not os.environ.get("MAC_RUNNER_TESTS") and ("test" in args or "test-without-building" in args):
+        if ("test" in args or "test-without-building" in args) and not read_json(CONFIG, {}).get("tests"):
             return "tests open the app on this Mac: run them on GitHub"
     return None
 
@@ -330,7 +331,9 @@ def install_self():
     BIN.mkdir(parents=True, exist_ok=True)
     me, target = Path(__file__).resolve(), BIN / "mac_runner.py"
     if me != target.resolve():
-        shutil.copy2(me, target)
+        fresh = target.with_suffix(".new")           # a running job reads this file: swap it whole
+        shutil.copy2(me, fresh)
+        fresh.replace(target)
     write_shims()
     COMMAND.parent.mkdir(parents=True, exist_ok=True)
     COMMAND.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{target}" "$@"\n')
@@ -538,8 +541,6 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
                  {"name": PREFIX + secrets.token_hex(4), "runner_group_id": 1, "labels": [label], "work_folder": "_work"})
     runner_id = jit["runner"]["id"]
     env = job_environment()
-    if read_json(CONFIG, {}).get("tests"):
-        env["MAC_RUNNER_TESTS"] = "1"
     # .env reaches every step; the tool cache must, or setup-python asks for /Users/runner
     lines = {"ACTIONS_RUNNER_HOOK_JOB_STARTED": BIN / "job-started.sh"}
     lines.update({k: env[k] for k in ("AGENT_TOOLSDIRECTORY", "XCODE_APPS_DIR", "MAC_RUNNER_ROOT", "PATH")})
@@ -692,8 +693,13 @@ def daemon():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     say("started for", ", ".join(repos))
     offered, since = True, None
+    me = Path(__file__).resolve()
+    started_as = digest(me)
     tidy_up()
     while ON.exists() or read_json(CLAIMED, {}) or read_json(RERUN, {}):
+        if digest(me) not in (started_as, ""):       # between jobs only: `serve` blocks this loop
+            say("updated; restarting")
+            os.execv(sys.executable, [sys.executable, "-u", str(me), "daemon"])
         try:
             repos = read_json(CONFIG, config)["repos"]     # `on --repo` takes effect without a restart
             if not ON.exists():                      # off: only see that nothing is left waiting
@@ -797,19 +803,58 @@ def start_daemon():
         raise RuntimeError("launchctl could not start it: " + out.stderr.strip())
 
 
+def setup_from(args, last):
+    """What `on` should do: the words given now, and for the rest what it did last time.
+    `repos` is None when the owner never named any: every repository that opts in."""
+    if args.reset:
+        last = {}
+
+    def pick(given, key, default):
+        return last.get(key, default) if given is None else given
+
+    named = args.repo or (last.get("repos") if last.get("named", True) else None)
+    return {"named": bool(named), "repos": named or None,
+            "hosted": pick(args.hosted, "hosted", False), "tests": pick(args.tests, "tests", False),
+            "skip": pick(args.skip, "skip", []), "order": pick(args.first, "order", [])}
+
+
+def described(config):
+    """The remembered setup, in the lines `status` and `on` print."""
+    repos = ", ".join(config.get("repos") or []) or "none yet"
+    lines = [f"Repositories: {repos}" + ("" if config.get("named", True) else " (all that opt in)"),
+             "Queued GitHub Mac jobs: " + ("taken here too" if config.get("hosted") else "left to GitHub"),
+             "Tests: " + ("ALLOWED. A job may open an app on your screen, take focus, and play sound. "
+                          "`mac-runner on --no-tests` stops that." if config.get("tests") else "not allowed")]
+    if config.get("skip"):
+        lines.append("Never takes: " + ", ".join(config["skip"]))
+    if config.get("order"):
+        lines.append("Branches served first: " + ", ".join(config["order"]))
+    return lines
+
+
+def holding(state):
+    """A runner is registered, with a job or about to get one."""
+    return alive(state) and state.get("phase") in ("running a job", "waiting for the job")
+
+
 def turn_on(args):
-    running = busy(read_json(STATE, {}))             # a running job is left alone
+    running = holding(read_json(STATE, {}))          # a running job is left alone
+    last = read_json(CONFIG, {})
+    setup = setup_from(args, last)
     github = GitHub()
     owner = github("GET", "/user")["login"]
     install_self()
     install_runner(github)
-    repos = args.repo or eligible_repositories(github, owner)
-    repos = [r for r in current_names(github, repos) if r.split("/")[0] == owner and require_approval(github, r)]
+    wanted_repos = setup["repos"] or eligible_repositories(github, owner)
+    repos = [r for r in current_names(github, wanted_repos)
+             if r.split("/")[0] == owner and require_approval(github, r)]
     if not repos:
-        print("No repository opts in (`local: true` on reusable-apple-runner.yml). Nothing to do.")
+        print("No repository to take jobs from. Opt one in (`local: true` on reusable-apple-runner.yml), "
+              "name one with --repo, or start over with --reset.")
         return 1
-    write_json(CONFIG, {"owner": owner, "repos": repos, "hosted": args.hosted, "tests": args.tests,
-                        "skip": args.skip or [], "order": args.first or []})
+    config = {"owner": owner, **setup, "repos": repos}
+    write_json(CONFIG, config)
+    withdraw(github, [r for r in last.get("repos", []) if r not in repos])
     STOP_NOW.unlink(missing_ok=True)
     BLOCKED.unlink(missing_ok=True)                  # the owner has had a chance to allow it
     ON.touch()
@@ -817,7 +862,9 @@ def turn_on(args):
     if not running:
         start_daemon()
     why = unhealthy(measure())
-    print("On. Jobs from: " + ", ".join(repos))
+    print("On.")
+    for line in described(config):
+        print("  " + line)
     print(f"Waiting for now: {why}." if why else "Ready for the next job.")
     return 0
 
@@ -868,7 +915,10 @@ def status(_args):
     print("  Mac: " + (unhealthy(measure()) or "has room for a job"))
     if BLOCKED.exists():
         print("  Blocked: " + BLOCKED.read_text().strip())
-    print("  Repositories: " + (", ".join(config.get("repos", [])) or "none yet"))
+    for line in described(config):
+        print("  " + line)
+    if config:
+        print("  `mac-runner on` keeps this setup; `mac-runner on --reset` forgets it.")
     if config.get("repos"):
         for repo, info in stranded(GitHub(), config["repos"]):
             print(f"  Queued for this Mac: {info.get('html_url')}")
@@ -883,9 +933,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="mac-runner", description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     on = sub.add_parser("on", help="take eligible jobs")
-    on.add_argument("--repo", action="append", help="owner/name (default: every repository that opts in)")
-    on.add_argument("--hosted", action="store_true", help="also take jobs already queued for GitHub's Macs")
-    on.add_argument("--tests", action="store_true", help="let jobs run tests, which open the app on this Mac")
+    on.add_argument("--reset", action="store_true", help="forget the last setup before applying these words")
+    on.add_argument("--repo", action="append", help="owner/name (default: as last time, else all that opt in)")
+    on.add_argument("--hosted", action=argparse.BooleanOptionalAction,
+                    help="also take jobs already queued for GitHub's Macs (default: as last time)")
+    on.add_argument("--tests", action=argparse.BooleanOptionalAction,
+                    help="let jobs run tests, which open apps on your screen (default: as last time)")
     on.add_argument("--skip", action="append", help="a workflow name never to take")
     on.add_argument("--first", action="append", help="a branch to serve before others (repeatable, in order)")
     off = sub.add_parser("off", help="take no new job")

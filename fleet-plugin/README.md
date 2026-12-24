@@ -43,12 +43,17 @@ Guards can only deny or add context. A guard that crashes allows the call, logs 
 
 ```
 python3 fleet-plugin/scripts/mac/mac_runner.py on    # once; it installs `mac-runner` in ~/.local/bin
-mac-runner status
+mac-runner status       # on or off, and the setup `on` will keep
+mac-runner on --reset   # forget the setup: all repositories that opt in, no queued GitHub jobs, no tests
 mac-runner off          # no new job; a running one finishes
 mac-runner off --now    # stop the running one and run it again on GitHub
 ```
 
 "Runner on" and "runner off", said to Claude, mean these commands. It stays on through sleep and restarts (a launch agent that starts at login) until it is turned off. One job at a time, at low priority, with `xcodebuild -jobs 2`, and none while on battery, short of memory or disk, or loaded.
+
+**The setup is remembered.** A bare `mac-runner on` keeps the repositories named with `--repo` and the last `--hosted`, `--tests`, `--skip`, and `--first` choices. `--no-hosted` and `--no-tests` turn one off.
+
+**Tests are off unless asked for.** With `--tests` a macOS test run opens the app (or its test host) on your screen, where it can take focus and play sound. `xcodebuild` has no option to run it in the background, and UI tests drive the real screen.
 
 **What runs here:** unsigned compile jobs that opt in: `local: true` on `reusable-apple-runner.yml`, or a single device build through `reusable-apple-check.yml`. **What never does:** simulators, tests (they open the app), signing and store builds, anything that reads a secret, and software installs. The job's `PATH` refuses `simctl`, a simulator or named-device destination, `xcodebuild test`, `open`, `security`, `sudo`, and changing Homebrew. A script that calls a program by its full path gets past that, so the rule for what may opt in is the first protection.
 

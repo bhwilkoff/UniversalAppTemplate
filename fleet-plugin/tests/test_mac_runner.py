@@ -141,6 +141,7 @@ class WhatAJobMayDo(unittest.TestCase):
     # IF RED (3): stop the release; the Mac could be taken over by a simulator or lose a keychain
     # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `        if "simulator" in text or ` -> `        if False and `
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    @mock.patch.object(m, "CONFIG", Path("/nonexistent"))       # not this Mac's own setup
     def test_refused_commands(self):
         for tool, args in (("xcodebuild", ["build", "-destination", "generic/platform=iOS Simulator"]),
                            ("xcodebuild", ["test", "-destination", "platform=macOS"]),
@@ -162,6 +163,36 @@ class WhatAJobMayDo(unittest.TestCase):
     def test_builds_are_limited(self):
         self.assertEqual(m.limited(["build"]), ["build", "-jobs", "2"])
         self.assertEqual(m.limited(["-version"]), ["-version"])
+
+
+class TheSetupIsRemembered(unittest.TestCase):
+    last = {"repos": ["me/app"], "named": True, "hosted": True, "tests": True, "skip": ["Docs"], "order": ["fix/a"]}
+
+    def words(self, **given):
+        base = dict(reset=False, repo=None, hosted=None, tests=None, skip=None, first=None)
+        return mock.Mock(**{**base, **given})
+
+    # MEASURES (function): a bare `mac-runner on` does what the owner last set up, and reset forgets it
+    # IF RED (2): hold; turning the runner on would silently change what it takes
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `return last.get(key, default) if given is None else given` -> `return given or default`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_bare_on_keeps_the_last_setup(self):
+        self.assertEqual(m.setup_from(self.words(), self.last), self.last)
+        self.assertEqual(m.setup_from(self.words(tests=False), self.last), {**self.last, "tests": False})
+        self.assertEqual(m.setup_from(self.words(reset=True), self.last),
+                         {"repos": None, "named": False, "hosted": False, "tests": False, "skip": [], "order": []})
+
+    # MEASURES (function): turning tests off refuses them, even for a job already on the Mac
+    # IF RED (2): hold; an app could still open on the owner's screen after they said no
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `and not read_json(CONFIG, {}).get("tests")` -> `and False`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_tests_follow_the_setting(self):
+        args = ["test", "-destination", "platform=macOS"]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(m, "CONFIG", Path(d) / "config.json"):
+            m.write_json(m.CONFIG, {"tests": True})
+            self.assertIsNone(m.command_refusal("xcodebuild", args))
+            m.write_json(m.CONFIG, {"tests": False})
+            self.assertTrue(m.command_refusal("xcodebuild", args))
 
 
 class WhenTheMacIsNeeded(unittest.TestCase):
