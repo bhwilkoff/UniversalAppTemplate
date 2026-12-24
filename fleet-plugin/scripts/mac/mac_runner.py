@@ -48,6 +48,7 @@ STOP_NOW = ROOT / "stop-now"
 BLOCKED = ROOT / "blocked"          # why the runner could not connect; nothing is offered while it is here
 CONFIG = ROOT / "config.json"
 CLAIMED = ROOT / "claimed.json"     # runs that were routed here and have not finished
+RERUN = ROOT / "rerun.json"         # runs still owed a rerun on GitHub
 STATE = ROOT / "state.json"
 EXPECT = ROOT / "expect.json"       # what the one job may be; read by the hook
 LOG = ROOT / "mac-runner.log"
@@ -197,7 +198,7 @@ def command_refusal(tool, args):
         destinations = [args[i + 1] for i, a in enumerate(args[:-1]) if a == "-destination"]
         if "simulator" in text or "-downloadPlatform" in args or "-downloadAllPlatforms" in args:
             return "no simulator runs on this Mac"
-        if any(not (d.startswith("generic/") or d == "platform=macOS") for d in destinations):
+        if any(not (d.startswith("generic/") or d.split(",")[0] == "platform=macOS") for d in destinations):
             return "only a generic or macOS destination: a named device can be a simulator"
         if "test" in args or "test-without-building" in args:
             return "tests open the app on this Mac: run them on GitHub"
@@ -210,6 +211,15 @@ def limited(args):
     if info.intersection(args) or "-jobs" in args:
         return list(args)
     return list(args) + ["-jobs", str(BUILD_JOBS)]
+
+
+def limited_xcrun(args):
+    """`xcrun xcodebuild ...` is capped too; `xcrun --find xcodebuild` only asks where it is."""
+    if not {"--find", "-f", "--show-sdk-path"}.intersection(args):
+        for at, word in enumerate(args):
+            if os.path.basename(word) == "xcodebuild":
+                return args[:at + 1] + limited(args[at + 1:])
+    return list(args)
 
 
 def never_connected(output, seconds):
@@ -262,10 +272,8 @@ def shim(tool, args):
     real = "/usr/bin/" + tool
     if tool == "xcodebuild":
         args = limited(args)
-    for at, word in enumerate(args):
-        if tool == "xcrun" and os.path.basename(word) == "xcodebuild":
-            args = args[:at + 1] + limited(args[at + 1:])
-            break
+    if tool == "xcrun":
+        args = limited_xcrun(args)
     os.execv(real, [real, *args])
 
 
@@ -542,12 +550,20 @@ def serve(github, owner, repo, info, label, asked, archive):
     return ran
 
 
+def forget_rerun(run_id):
+    owed = read_json(RERUN, {})
+    owed.pop(str(run_id), None)
+    write_json(RERUN, owed)
+
+
 def send_to_github(github, repo, run_id):
     """Cancel the run and run all of it again. With no heartbeat variable, the router
     now chooses GitHub's Macs."""
     path = f"/repos/{repo}/actions/runs/{run_id}"
+    write_json(RERUN, {**read_json(RERUN, {}), str(run_id): repo})   # kept until it is done
     github.cache.pop(path, None)
     if github("GET", path).get("conclusion") == "success":
+        forget_rerun(run_id)
         return
     withdraw(github, [repo])
     github("POST", path + "/cancel", missing={})
@@ -559,13 +575,18 @@ def send_to_github(github, repo, run_id):
     try:
         github("POST", path + "/rerun", missing={})
         say("sent to GitHub's Macs:", f"https://github.com/{path.removeprefix('/repos/')}")
+        forget_rerun(run_id)
     except RuntimeError as error:
         say("could not run it again:", error)
 
 
-def sweep(github):
+def sweep(github, repos=()):
     """A job routed here that this Mac will not now serve is run again on GitHub. A run is
     remembered until it finishes, because its build may not be queued yet."""
+    for run_id, repo in read_json(RERUN, {}).items():
+        send_to_github(github, repo, int(run_id))
+    for repo, info in stranded(github, repos):       # such as "re-run failed jobs" on an old label
+        send_to_github(github, repo, info["id"])
     claimed = read_json(CLAIMED, {})
     for run_id, repo in list(claimed.items()):
         path = f"/repos/{repo}/actions/runs/{run_id}"
@@ -614,12 +635,12 @@ def daemon():
     say("started for", ", ".join(repos))
     offered, since = True, None
     tidy_up()
-    while ON.exists() or read_json(CLAIMED, {}):
+    while ON.exists() or read_json(CLAIMED, {}) or read_json(RERUN, {}):
         try:
             if not ON.exists():                      # off: only see that nothing is left waiting
                 withdraw(github, repos)
                 write_json(STATE, {"pid": os.getpid(), "phase": "off, watching a run that was routed here"})
-                sweep(github)
+                sweep(github, repos)
                 time.sleep(POLL)
                 continue
             why = BLOCKED.read_text().strip() if BLOCKED.exists() else unhealthy(measure())
@@ -629,14 +650,15 @@ def daemon():
             since = (since or time.time()) if why else None
             if why:
                 if BLOCKED.exists() or time.time() - since > UNHEALTHY_WAIT:
-                    sweep(github)
+                    sweep(github, repos)
                 if offered:
                     withdraw(github, repos)
                     renewed.clear()
                     offered = False
                 write_json(STATE, {"pid": os.getpid(), "phase": "waiting: " + why})
             else:
-                archive = install_runner(github)
+                for run_id, repo in read_json(RERUN, {}).items():
+                    send_to_github(github, repo, int(run_id))
                 sweep_finished(github)
                 offer(github, repos, renewed)
                 offered = True
@@ -655,7 +677,7 @@ def daemon():
                     withdraw(github, repos)          # busy: others go straight to GitHub
                     renewed.clear()
                     offered = False
-                    serve(github, owner, repo, info, label, asked, archive)
+                    serve(github, owner, repo, info, label, asked, install_runner(github))
                     break
         except Exception as error:                   # one bad answer never ends the daemon
             say("error:", type(error).__name__, error)
@@ -757,8 +779,8 @@ def turn_off(args):
     if alive(read_json(STATE, {})):
         print("A run routed here is still going; the background program leaves once it is safe.")
         return 0
-    sweep(github)
-    if not read_json(CLAIMED, {}):
+    sweep(github, repos)
+    if not (read_json(CLAIMED, {}) or read_json(RERUN, {})):
         PLIST.unlink(missing_ok=True)
         if loaded():
             run("launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}")

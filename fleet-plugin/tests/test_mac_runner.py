@@ -78,7 +78,7 @@ class WhoReachesTheMac(unittest.TestCase):
 class NothingIsLeftWaiting(unittest.TestCase):
     # MEASURES (function): a job routed to the Mac that it will not serve is run again on GitHub
     # IF RED (2): hold; a job would sit queued for a day
-    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `            send_to_github(github, repo, int(run_id))` -> `            pass`
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `if not any(j["status"] == "queued"` -> `if True or not any(j["status"] == "queued"`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
     def test_a_queued_job_is_sent_to_github(self):
         def github(method, path, body=None, missing=None):
@@ -86,7 +86,7 @@ class NothingIsLeftWaiting(unittest.TestCase):
                 return {"jobs": [{"status": "queued", "labels": ["hsmac-7-1"]}]}
             return {"status": "in_progress"}
         with tempfile.TemporaryDirectory() as d, mock.patch.object(m, "CLAIMED", Path(d) / "c.json"), \
-                mock.patch.object(m, "send_to_github") as send:
+                mock.patch.object(m, "RERUN", Path(d) / "r.json"), mock.patch.object(m, "send_to_github") as send:
             m.write_json(m.CLAIMED, {"7": REPO})
             m.sweep(github)
         send.assert_called_once_with(github, REPO, 7)
@@ -107,7 +107,9 @@ class WhatAJobMayDo(unittest.TestCase):
                            ("security", ["default-keychain"]), ("sudo", ["true"])):
             with redirect_stderr(io.StringIO()):
                 self.assertEqual(m.shim(tool, args) if m.command_refusal(tool, args) else 0, 1, (tool, args))
-        self.assertIsNone(m.command_refusal("xcodebuild", ["build", "-destination", "generic/platform=iOS"]))
+        for destination in ("generic/platform=iOS", "platform=macOS,arch=arm64"):
+            self.assertIsNone(m.command_refusal("xcodebuild", ["build", "-destination", destination]))
+        self.assertEqual(m.limited_xcrun(["--find", "xcodebuild"]), ["--find", "xcodebuild"])
 
     # MEASURES (function): a build on the Mac leaves cores free for the owner
     # IF RED (2): hold; a build would take every core
