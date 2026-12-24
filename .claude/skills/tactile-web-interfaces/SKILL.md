@@ -9,7 +9,7 @@ description: "Use before building a web part people grab, throw, stack, or weigh
 
 Building a thing on a web page that has weight: it lags the hand when it is heavy, lands where it was let go, makes the sound of what it is made of, and comes to rest. When that helps and when it is noise, which free libraries, the loop, the hold, sound, budgets for weak laptops and call side panels, the equivalent for people who cannot drag, and how to test something you would otherwise only look at.
 
-The worked example is humanshaped.org's `/practice/weigh/` (branch `site`): `assets/weigh-lib.js` (rules), `weigh-sim.js` (physics), `weigh-scene.js` (drawing and pointer), `weigh-sound.js`, and `weigh.js` (the page). Numbers below marked "measured" come from it or from the packages on December 24, 2026.
+The worked example is humanshaped.org's `/practice/weigh/` (bhwilkoff/UniversalAppTemplate, branch `site`): `assets/weigh-lib.js` (rules), `weigh-sim.js` (physics), `weigh-scene.js` (drawing and pointer), `weigh-sound.js`, and `weigh.js` (the page). Numbers below marked "measured" come from it or from the packages on December 24, 2026.
 
 Read first: `learning-orientation-design` (should it exist), `native-platform-first` (a native control wins when it does the job), and the app's own design doc.
 
@@ -44,20 +44,22 @@ Check versions and licenses again before adding one (`npm view <name> version li
 | Bodies that move in one plane, even when drawn in 3D | `planck` 1.5.1 (Box2D) | MIT | 61 KB |
 | True 3D bodies, or hundreds of them | `@dimforge/rapier3d` 0.21.0 (WebAssembly) | Apache-2.0 | about 1.2 MB |
 | The same, 2D and many bodies | `@dimforge/rapier2d` 0.21.0 | Apache-2.0 | about 0.9 MB |
-| Drawing with light, shadow, and materials | `three` | MIT | 173 KB at 0.170, one file |
+| Drawing with light, shadow, and materials | `three` | MIT | 171 KB at 0.170.0, one minified file |
 | Sound | the browser's Web Audio | none | 0 |
 
 - **Choose the plane before the engine.** People drag with a flat pointer on a flat screen. A 2D world drawn with 3D blocks is easier to handle, cannot topple out of reach, and is a twentieth of the download.
-- Rapier's `-compat` packages carry the WebAssembly inside the script: no bundler needed, `await RAPIER.init()` first, and larger still. Plain packages need a bundler. WebAssembly also needs `'wasm-unsafe-eval'` in a page's Content-Security-Policy; a video call's add-on often sets one.
+- Rapier's `-compat` packages carry the WebAssembly inside the script: no bundler needed, `await RAPIER.init()` first, and larger still. Plain packages need a bundler. Where a Content-Security-Policy limits scripts, as a call's add-on often does, WebAssembly also needs `'wasm-unsafe-eval'`.
+- **Look inside the package before vendoring.** three 0.170.0 ships one minified file. 0.188.0 ships two unminified ones that import each other, 431 KB together, so pin 0.170.0 or bundle and minify first.
 - `matter-js` and `cannon-es` are small and MIT, but had no release for a year or more when checked. Prefer the maintained ones.
 - Draw flat shapes with SVG or canvas 2D when material and light say nothing. three.js is for when they do.
 
 ## 4. The loop
 
 ```js
-const STEP = 1 / 60; let acc = 0, last = 0;
+const STEP = 1 / 60; let acc = 0, last = 0;   // set last = 0 whenever frames stop
 function frame(t) {
-  acc = Math.min(acc + (t - last) / 1000, STEP * 5); last = t;   // capped: a slow frame never snowballs
+  const gone = last ? (t - last) / 1000 : STEP; last = t;         // the first frame has no past
+  acc = Math.min(acc + gone, STEP * 5);                            // capped: a slow frame never snowballs
   while (acc >= STEP) { acc -= STEP; sim.step(); }                // same physics at 60, 90, or 120 Hz
   draw(acc / STEP);                                                // blend each body's last two poses
   if (sim.resting() && !holding) stop(); else requestAnimationFrame(frame);
@@ -65,13 +67,13 @@ function frame(t) {
 ```
 
 - **Fixed steps, always.** Stepping by the frame's own time changes the physics with the screen.
-- **Stop drawing at rest.** Start again on a press, a change, or a resize. Stop when the tab is hidden or the canvas is off the screen (`IntersectionObserver`). When frames restart, reset `last`.
+- **Stop drawing at rest.** Start again on a press, a change, or a resize. Stop when the tab is hidden or the canvas is off the screen (`IntersectionObserver`). Set `last` back to 0 when frames stop, or the first frame back jumps. Ask for a frame only when none is waiting: a resize inside a frame can start a second loop, and two loops draw everything twice on the slowest computers.
 - **Keep the engine out of the drawing file.** A sim file that imports no DOM runs in Node, and then it can be tested in milliseconds.
 - **No `Math.random()` in the sim.** Vary by a counter. A pile that fails once in forty runs cannot be fixed until it fails every time.
 
 ### Making it settle
 
-- **Mind mass ratios.** A light beam holding ten times its own mass stretches its joints, passes its stops, and trembles forever. Give structure about the mass of its load, equally on both sides, and raise the iterations (20 velocity, 10 position) before anything cleverer. This was the whole fix for 17 of 315 random stacks that never came to rest.
+- **Mind mass ratios.** A light beam holding ten times its own mass stretches its joints, passes its stops, and trembles forever. Give structure about the mass of its load, equally on both sides, and raise the iterations (20 velocity, 10 position) before anything cleverer. In the example this was the difference between dozens of 315 random stacks trembling forever and none.
 - When everything is slower than a small speed for half a second, raise damping gradually. Damping changes how it stops, never where.
 - Damping, limits, and soft restoring torque are design controls. Decide what a lean should look like, then find the torque.
 - One-way surfaces (turn a contact off in `pre-solve`) let a person lift a thing straight up through a shelf. Nobody should have to steer around the furniture.
@@ -83,18 +85,19 @@ This is where weight is felt. Do not set the body's position to the pointer.
 
 - Pull with a spring at the exact point grabbed (`MouseJoint` in Planck). Give the hand **one** maximum force and give heavier bodies a lower frequency. The heavy one lags, sags, and swings; the light one snaps to the finger. Nobody has to be told which is which.
 - Say it with more than lag: heavier is also taller, darker, and lower in pitch. Never color alone.
-- On release keep the body's own speed, capped, so a flick is a throw and never leaves the scene. Put walls just off the screen, mark thrown bodies as `bullet` (continuous collision), and bring back anything that still escapes.
+- On release keep the body's own speed, capped, so a flick is a throw and never leaves the scene. Put walls at the edges of the screen, mark thrown bodies as `bullet` (continuous collision), and bring back anything that still escapes.
+- **A quick hand lets go before a heavy body arrives.** Over a place that takes it, keep pulling until it is there, up to about 0.8 s. Without this a fast drag looks like a refusal.
 - Use Pointer Events with `setPointerCapture`, and end the hold on `pointercancel` and `lostpointercapture` too.
-- **Do not take the page's scroll.** CSS `touch-action: pan-y` on the canvas, and a non-passive `touchstart` that calls `preventDefault()` only when the finger is on a body. Then a finger beside the thing still scrolls.
+- **Do not take the page's scroll.** CSS `touch-action: pan-y pinch-zoom` on the canvas, and a non-passive `touchstart` that calls `preventDefault()` only when the finger is on a body. Then a finger beside the thing still scrolls.
 - Give a finger a wider catch than the shape: at least 44 px across.
-- A press without a move is a tap. Use it to select, and open the plain controls for that thing.
+- A press selects: open the plain controls for that thing, whether or not a drag follows.
 
 ## 6. Sound
 
 - Drive it from the collision: the closing speed as two bodies meet sets loudness and brightness; what it is made of sets the tones. Ignore anything slow, and one body at most once in about 120 ms.
 - Three short parts make most materials: a low falling tone for mass, a few decaying partials for what it is made of (none for felt, inharmonic ones for metal), and filtered noise for the surface. Vary the pitch by about 3 percent so repeats do not sound like a machine.
 - Put a compressor last and cap the voices.
-- Create or resume the `AudioContext` inside a press; browsers keep it suspended otherwise. Suspend it when sound is turned off.
+- Create or resume the `AudioContext` inside a press, before any `await`; browsers keep it suspended otherwise. Suspend it when sound is turned off.
 - **In a call, off until asked.** A panel's sound reaches everyone through one open microphone. Give it a visible switch, and never let sound be the only sign of anything.
 
 ## 7. Budgets
@@ -102,31 +105,32 @@ This is where weight is felt. Do not set the body's position to the pointer.
 | | Aim for |
 |---|---|
 | Extra download, first open | under 300 KB gzipped, loaded only when the part opens (the example is about 250 KB) |
-| Physics step | under 2 ms on the slowest computer you support (the example takes 0.02 ms for 6 bodies on an M3 slowed 6 times) |
-| Draw calls | under 50 (the example draws 19) |
+| Physics step | under 2 ms on the slowest computer you support (the example takes about 0.4 ms for 6 moving bodies on an M3 slowed 6 times) |
+| Draw calls | under 50 (the example draws 23 with 6 bodies) |
 | Pixel ratio | 2 at most; 1 to 1.5 when frames are slow |
 | At rest | no frames at all |
 
-- Measure after the first 20 frames; shader compiling makes them slow everywhere. If the next 30 average over about 28 ms, drop the shadows and pixel ratio. If it is still slow, go to the no-motion mode in section 8.
+- Measure after the first 20 frames; shader compiling makes them slow everywhere. If the next 30 average over about 28 ms, drop the shadows and pixel ratio. If the lighter frames still average over about 55 ms, go to the no-motion mode in section 8.
 - Share geometry and materials, dispose of what you remove, and use `InstancedMesh` past about 50 copies of one shape. Watch `renderer.info.memory` across 20 adds and removes: it must not climb.
 - Ask for `powerPreference: 'low-power'`. In a call, the video is already using the machine.
 - One canvas per page. Browsers drop the oldest WebGL context past a limit, and yours may be the one. Handle `webglcontextlost` (prevent its default, show the plain view) and `webglcontextrestored`.
 - Keep brand colors true with `NeutralToneMapping`. The filmic curves gray them.
 - Reflections make metal look like metal. A tiny scene of a few bright panes through `PMREMGenerator` does it with no image to download.
-- Draw words on a body with a canvas texture at about twice their size on screen, and hold them to 12 px or more at the smallest width.
+- Draw words on a body with a canvas texture at about twice their size on screen, and aim for 12 px or more at the smallest width. A camera that backs away to fit a tall stack shrinks them: the example falls to 9 px at three heavy blocks on one side and 6 px at six, at 320 by 500. So the same words must always be readable in the plain view, and pressing a body must open them there.
 
 ### Inside a call's side panel
 
 - Design at 320 by 500 first, then let it be fluid from 300 to 480. About half the height is the most the scene can have.
 - Keep the scene in view (`position: sticky`) while the controls under it change it, and give the page a matching `scroll-padding-top`, or keyboard focus lands beneath it.
-- The panel is a frame of another origin. The clipboard may be refused: show the words, selected, for the person to copy. Storage may be partitioned or refused: wrap it in `try`.
+- The panel is a frame of another origin. The clipboard may be refused: show the words, selected, for the person to copy. Storage may be partitioned or refused: wrap it in `try`. Closing the panel ends its `sessionStorage`, so work a person would miss goes in `localStorage` with a way to clear it.
 - No dialogs, no hover-only help, and no full screen.
+- Read `google-meet-addon` and `zoom-apps` for what each panel refuses. Sound and frame rate inside a real call have not been observed yet.
 
 ## 8. Everyone can do it
 
 - **Every action has a way without dragging, and without a keyboard being the only other way.** WCAG 2.2, 2.5.7 (AA) asks for a single-pointer alternative to dragging. The plain controls from section 2 are both.
 - Hide the canvas from assistive technology (`aria-hidden="true"`) when the plain view says everything it says, and announce each result once in a `role="status"` line: what moved, then what follows from it. Never announce motion.
-- **Reduced motion is not "slower".** Solve the physics whole (`settle()`), draw once at rest, and run no frames. Listen for the setting changing.
+- **Reduced motion is not "slower".** Solve the physics whole (`settle()`), draw once at rest, and run no frames except while a hand holds something. Listen for the setting changing.
 - Without WebGL, hide the canvas and show the state in words that were there all along.
 - No flashing, no camera shake by default, and no vibration in a call.
 
@@ -134,7 +138,7 @@ This is where weight is felt. Do not set the body's position to the pointer.
 
 Looking at it is necessary and catches the least. In this order:
 
-1. **The physics in Node.** Load the arrangements a person could make, step to rest, and assert the meaning: which way it leans, which side each body is on, that it rests, and that it stays within its stops. Add 150 seeded random arrangements. The fixed cases passed here while one stack in twenty never stopped shaking.
+1. **The physics in Node.** Load the arrangements a person could make, step to rest, and assert the meaning: which way it leans, which side each body is on, that it rests, and that it stays within its stops. Add 150 seeded random arrangements. The fixed cases passed here while many random stacks never stopped shaking.
 2. **The hand in Node.** Carry a body along a path at a person's pace and let go. Assert where it lands, and that the same move leaves a heavier body measurably further behind.
 3. **The page in a real browser**, at the panel's size, inside a frame of another origin: a mouse drag, a touch drag with a scroll beside it, the whole task by keyboard, reduced motion, no WebGL, and silence until asked. Give the page a small handle that returns a body's position on screen so the test can press it.
 4. **Pictures** of rest, a tall stack, and both themes, at the narrowest and widest sizes. Read them for clipped words, muddy colors, and bodies cut by the edge.
