@@ -66,11 +66,16 @@ def find_agent(folder: Path, name: str) -> dict | None:
     return None
 
 
+def claude_dir() -> Path:
+    """Where Claude Code keeps a person's own agents and plugins."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
 def plugin_roots(plugin: str) -> list[Path]:
     own = os.environ.get("CLAUDE_PLUGIN_ROOT") or str(Path(__file__).resolve().parent.parent)
     if plugin == "fleet":
         return [Path(own)]
-    installed = common.read_json(Path.home() / ".claude" / "plugins" / "installed_plugins.json", {})
+    installed = common.read_json(claude_dir() / "plugins" / "installed_plugins.json", {})
     roots = []
     for key, installs in (installed.get("plugins") or {}).items():
         if key.split("@")[0] == plugin:
@@ -86,7 +91,7 @@ def definition_model(agent_type: str, cwd: str) -> str | None:
     else:
         here = Path(cwd or ".").resolve()
         folders = [p / ".claude" / "agents" for p in (here, *here.parents) if p != Path.home()]
-        folders.append(Path.home() / ".claude" / "agents")
+        folders.append(claude_dir() / "agents")
         found = next((d for f in folders if (d := find_agent(f, agent_type)) is not None), None)
         if found is None:
             return BUILTIN.get(agent_type)

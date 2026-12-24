@@ -59,6 +59,23 @@ class Launch(Case):
         self.assertIsNone(self.launch("other:x"))
         self.assertIsNotNone(self.launch("missing:x"))
 
+    # MEASURES (function): a person who keeps Claude Code's files in another folder can still launch their own fixed-model agents
+    # IF RED (2): fix before merging; every launch of those agents would be refused for no reason they could see
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")` -> `return Path.home() / ".claude"`
+    def test_agents_and_plugins_are_found_in_the_claude_config_folder(self):
+        config = self.tmp / "config"
+        (config / "agents").mkdir(parents=True)
+        (config / "agents" / "mine.md").write_text("---\nname: mine\nmodel: haiku\n---\n")
+        root = self.tmp / "other"
+        (root / "agents").mkdir(parents=True)
+        (root / "agents" / "x.md").write_text("---\nname: x\nmodel: sonnet\n---\n")
+        (config / "plugins").mkdir()
+        (config / "plugins" / "installed_plugins.json").write_text(json.dumps(
+            {"plugins": {"other@m": [{"installPath": str(root)}]}}))
+        self.env["CLAUDE_CONFIG_DIR"] = str(config)
+        self.assertIsNone(self.launch("mine"))
+        self.assertIsNone(self.launch("other:x"))
+
     # rule 2: a fork inherits
     def test_fork_from_opus_or_fable_is_denied_even_with_a_model_named(self):
         self.assertIsNotNone(self.launch("fork", "sonnet", session_model="claude-opus-5-6"))
