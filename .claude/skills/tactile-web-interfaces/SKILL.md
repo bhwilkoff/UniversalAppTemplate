@@ -9,9 +9,11 @@ description: "Use before building a web part people grab, throw, stack, or weigh
 
 Building a thing on a web page that has weight: it lags the hand when it is heavy, lands where it was let go, makes the sound of what it is made of, and comes to rest. When that helps and when it is noise, which free libraries, the loop, the hold, sound, budgets for weak laptops and call side panels, the equivalent for people who cannot drag, and how to test something you would otherwise only look at.
 
-There are two worked examples, both in bhwilkoff/UniversalAppTemplate:
+There are four worked examples, all in bhwilkoff/UniversalAppTemplate:
 - **A 3D balance on a page of its own**, at commit e43e88ae9: `assets/weigh-lib.js` (rules), `weigh-sim.js` (physics), `weigh-scene.js` (drawing and pointer), `weigh-sound.js`, and `weigh.js` (the page). "The example" below means this one, and numbers marked "measured" come from it or from the packages on December 24, 2026.
 - **The same idea as a way to answer a question in a live class**, pull request 87 (Weigh it up): `assets/heft-lib.js` (motion) and `assets/heft.js` (drawing and pointer), with no library. It replaced the first, because a page with two blank fields was a demonstration and not something a class would do. Section 2 says what changed.
+- **Place your stones**, pull request 95: `assets/stones-lib.js` and `stones.js`. Everyone has the same few stones to spend. The group's wait above a closed gate, then the same ones fall where people put them. Canvas, no library, up to nine hundred drawn.
+- **Tie ideas together**, pull request 98: `assets/ties-lib.js` and `ties.js`. People tie ideas that belong together, and the ties pull them into place. Buttons and SVG lines, no canvas.
 
 Read first: `learning-orientation-design` (should it exist), `native-platform-first` (a native control wins when it does the job), and the app's own design doc.
 
@@ -38,6 +40,9 @@ The first example was well made and in the wrong place. Before building, settle 
 - **Check what people were told before showing their words to others.** If a question said only the leader reads the answers, its answers cannot turn up on a shared screen, even unnamed. Offer only words whose writers were told, and say it in the question that collects them.
 - **Name what the group can do that a list cannot.** For the balance: take one reason off for everyone, and watch what it was holding up.
 - **Nothing is taken from under a hand.** Results coming in leave a person's own in place, with the group's one press away. What the leader does for everyone (showing the results, taking something off) turns every screen to the group's, once a hand at work has rested for about five seconds, and their own stays one press back. Keep that decision in one small function with no page in it (`heftTurn` in `assets/addon-lib.js`) and test it: patched into the drawing code, it was wrong twice.
+- **Show that people are finishing without showing what they chose.** A pile above a closed gate grows as each person is done. It gives the room something to watch, and gives nobody a hint of what the others did.
+- **"Not told" is not "none".** When results are held back, send nothing, and draw nothing from nothing. A question closed before its answers were shown drew a row of zeros, which reads as nobody having answered. Then make sure the person in charge can still show them after closing.
+- **Keep what a kind can do in one list that every surface reads** (ask again, show after closing, hold back). Kept separately, one of three screens forgets the new kind.
 - **Work out the awkward cases on paper first:** one person, thirty people, someone late, a dropped connection, two quick changes before the first is saved, a double press, and the leader and a learner changing the same thing.
 
 ### Then build the plain version first
@@ -82,6 +87,8 @@ function frame(t) {
 
 - **Fixed steps, always.** Stepping by the frame's own time changes the physics with the screen.
 - **Stop drawing at rest.** Start again on a press, a change, or a resize. Stop when the tab is hidden or the canvas is off the screen (`IntersectionObserver`). Set `last` back to 0 when frames stop, or the first frame back jumps. Ask for a frame only when none is waiting: a resize inside a frame can start a second loop, and two loops draw everything twice on the slowest computers.
+- **Rest is something the simulation says, never something a frame infers.** On a 120 Hz screen about every second frame has no step in it. A loop that took "nothing moved in this frame" for rest froze ideas partway, on top of each other. It looked right on a 60 Hz screen most of the time. Play the loop in Node at 144, 120, 60, and 24 frames a second, and check that everything ends in its place.
+- **When the arrangement is the answer, work it out whole and then move to it.** `TiesLib.layout` gives every final place from the ties alone, in a box of one fixed shape that each screen scales. The spring only gets there. So a projector, a phone, someone late, and reduced motion all have the same picture, and overlap can be tested on random maps without drawing any.
 - **Keep the engine out of the drawing file.** A sim file that imports no DOM runs in Node, and then it can be tested in milliseconds.
 - **No `Math.random()` in the sim.** Vary by a counter. A pile that fails once in forty runs cannot be fixed until it fails every time.
 
@@ -104,6 +111,7 @@ This is where weight is felt. Do not set the body's position to the pointer.
 - Use Pointer Events with `setPointerCapture`, and end the hold on `pointercancel` and `lostpointercapture` too.
 - **Do not take the page's scroll.** CSS `touch-action: pan-y pinch-zoom` on the canvas, and a non-passive `touchstart` that calls `preventDefault()` only when the finger is on a body. Then a finger beside the thing still scrolls.
 - Give a finger a wider catch than the shape: at least 44 px across.
+- **A hand can be quicker than the save.** Keep what the person has now apart from what was last sent and what came back. An answer that comes back late is not a new one from another screen, and must not undo what the hand did since. Test it: finish, take one back at once, and let the first save return.
 - A press selects: open the plain controls for that thing, whether or not a drag follows.
 
 ## 6. Sound
@@ -155,15 +163,18 @@ Looking at it is necessary and catches the least. In this order:
 1. **The physics in Node.** Load the arrangements a person could make, step to rest, and assert the meaning: which way it leans, which side each body is on, that it rests, and that it stays within its stops. Add 150 seeded random arrangements. The fixed cases passed here while many random stacks never stopped shaking.
 2. **The hand in Node.** Carry a body along a path at a person's pace and let go. Assert where it lands, and that the same move leaves a heavier body measurably further behind.
 3. **The page in a real browser**, at the panel's size, inside a frame of another origin: a mouse drag, a touch drag with a scroll beside it, the whole task by keyboard, reduced motion, no WebGL, and silence until asked. Give the page a small handle that returns a body's position on screen so the test can press it.
-4. **Pictures** of rest, a tall stack, and both themes, at the narrowest and widest sizes. Read them for clipped words, muddy colors, and bodies cut by the edge.
+4. **Pictures** of rest, a tall stack, and both themes, at the narrowest and widest sizes. Read them for clipped words, muddy colors, and bodies cut by the edge. A brand color that works as a filled shape can vanish as a line: a thin thread needs its own lighter and darker mixes.
 5. **The group.** One leader and several people in separate browser contexts against a test server, then thirty simulated ones. In the second example this is where a balance sent from a person's own stage still showed as empty in their panel.
 6. **A slow computer**: 4 to 6 times CPU throttling, then a real old laptop and a phone. A fast Mac proves nothing here.
 7. **Break it on purpose.** Put the old constants back and see the test fail.
+
+A difference between two screens that should match is a bug until it is explained by something you saw. "The browser paused that frame" was the easy answer for the frozen ideas in section 4, and it was wrong.
 
 Traps in the harness, each one met while building the examples:
 - Headless Chrome drops presses on the last 90 px or so of a frame of another origin that fills the page. `--window-size` alone does not cure it. Make the page taller than the lowest thing you press. To tell this trap from a real fault, press at several heights in an empty page framed the same way.
 - A press in such a frame can arrive after the driver's call returns. Wait for what it changes.
 - Something animating out is still in the page. Select what is staying (`:not(.is-leaving)`), or focus and clicks land on a thing about to vanish.
+- Tests that load the scripts themselves pass when a page forgets to. Check that each page that needs a script names it, with a version, so nobody keeps an old copy.
 - A kit may ignore presses on buttons drawn a moment ago. Test at a person's pace.
 - Headless pictures may use software rendering; they show layout and color, not speed.
 
