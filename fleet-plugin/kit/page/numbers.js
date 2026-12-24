@@ -8,13 +8,13 @@ const RANGES = [{ id: "28", name: "28 days" }, { id: "90", name: "90 days" }, { 
 const TABLE_ROWS = 10;
 
 const dayName = (iso, year) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
-const figure = (v, digits = 0) => Number(v).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const figure = (v, digits = 0) => v == null ? "Not read" : Number(v).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const digitsOf = (s) => (s.kind === "mean" ? 1 : s.digits || 0);
 
 /* The change against the same length before, or null when either side was not read whole. */
 function changeWords(span, s) {
   if (!span || span.prior == null) return null;
-  const digits = digitsOf(s), before = s.kind === "level" ? `${dayName(span.from)}` : `the ${span.length} days before`;
+  const digits = digitsOf(s), before = s.kind === "level" ? dayName(span.prior_on) : `the ${span.length} days before`;
   const a = Number(Number(span.value).toFixed(digits)), b = Number(Number(span.prior).toFixed(digits));
   if (a === b) return s.kind === "level" ? `Same as on ${before}` : `Same as ${before}`;
   if (s.kind === "mean") return `Was ${figure(b, digits)} in ${before}`;
@@ -30,7 +30,7 @@ function spanWords(span, s) {
   return `${dayName(span.from)} to ${dayName(span.through)}${covered}`;
 }
 
-const ABSENT = { off: "Not set up", unread: "Not read", withheld: "Too few to show", na: "" };
+const ABSENT = { off: "Not set up", unread: "Not read", withheld: "Too few to show", empty: "No days yet", na: "" };
 
 /* One cell of the first screen's table: the figure, and one short line under it. */
 function cellWords(cell, col) {
@@ -201,6 +201,15 @@ function numbersPage({ h, svgEl, link }) {
       chart(s, pointsOf(stored, range, s.sparse)));
   }
 
+  /* The rest of a list. The first new row takes the focus the button had. */
+  function reveal(into, rows, button) {
+    into.append(...rows);
+    rows[0].tabIndex = -1;
+    rows[0].focus();
+    button.remove();
+  }
+
+  const plural = (n, one, many) => `${figure(n)} ${n === 1 ? one : many}`;
   const HEADS = { count: "", country: "", shown: "Times shown", place: "Place" };
 
   /* A split: the name, the count with a bar on the table's own scale, and any other columns. */
@@ -213,11 +222,12 @@ function numbersPage({ h, svgEl, link }) {
     };
     const row = (r) => h("tr", {}, h("th", { scope: "row" }, name(r)),
       h("td", { class: "num" }, figure(r[1])), bars ? h("td", { class: "nbarcell", "aria-hidden": "true" }, bar(r[1] / top)) : null,
-      t.columns.slice(1).map((c, i) => h("td", { class: "num", text: figure(r[i + 2], c === "place" ? 1 : 0) })));
+      t.columns.slice(1).map((c, i) => h("td", { class: "num", text: r[i + 2] == null ? "" : figure(r[i + 2], c === "place" ? 1 : 0) })));
     const bar = (f) => { const b = h("span", { class: "nbar" }); b.style.setProperty("--w", `${Math.max(f * 100, f ? 1 : 0)}%`); return b; };
     const body = h("tbody", {}, t.rows.slice(0, TABLE_ROWS).map(row));
-    const more = t.rows.length > TABLE_ROWS ? h("button", { type: "button", class: "copy", onclick: () => { body.append(...t.rows.slice(TABLE_ROWS).map(row)); more.remove(); } }, `Show all ${t.rows.length}`) : null;
-    const when = !t.period ? "" : t.period[0] ? `${dayName(t.period[0])} to ${dayName(t.period[1])}` : t.period[1] ? `Up to ${dayName(t.period[1])}. The store gives no first day.` : "";
+    const more = t.rows.length > TABLE_ROWS ? h("button", { type: "button", class: "copy", onclick: () => reveal(body, t.rows.slice(TABLE_ROWS).map(row), more) }, `Show all ${t.rows.length}`) : null;
+    const largest = t.largest ? `The largest ${t.largest}. ` : "";
+    const when = !t.period ? "" : t.period[0] ? `${dayName(t.period[0])} to ${dayName(t.period[1])}` : t.period[1] ? `${largest}Up to ${dayName(t.period[1])}. The store gives no first day.` : "";
     return h("section", { class: "nsplit" }, h("h3", { text: t.name }), when ? h("p", { class: "nsub", text: when }) : null,
       h("table", { class: "nrows" }, t.columns.length > 1 ? h("thead", {}, h("tr", {}, h("th", {}, h("span", { class: "vh", text: "Name" })), h("th", { class: "num", text: "Clicks" }), t.columns.slice(1).map((c) => h("th", { class: "num", text: HEADS[c] })))) : null, body), more);
   }
@@ -227,12 +237,12 @@ function numbersPage({ h, svgEl, link }) {
     return h("section", {}, h("h2", { text: "Crashes and freezes on Android" }),
       h("ul", { class: "nlist" }, list.map((c) => h("li", {},
         h("strong", { text: c.kind }), c.where ? [" in ", h("code", { text: c.where })] : null,
-        h("span", { class: "nsub block", text: `${c.people === 1 ? "1 person" : `${figure(c.people || 0)} people`}, last on ${dayName(c.last)}. ${c.live ? "Still in the live version." : "Not in the live version."}${c.fix ? " A fix is written." : ""}` })))));
+        h("span", { class: "nsub block", text: `${c.people == null ? "" : `${plural(c.people, "person", "people")}. `}${c.last ? `Last on ${dayName(c.last)}. ` : ""}${c.live ? "Still in the live version." : "Not in the live version."}${c.fix ? " A fix is written." : ""}` })))));
   }
 
   function long(list, draw) {
     const ul = h("ul", { class: "nlist" }, list.slice(0, TABLE_ROWS).map(draw));
-    const more = list.length > TABLE_ROWS ? h("button", { type: "button", class: "copy", onclick: () => { ul.append(...list.slice(TABLE_ROWS).map(draw)); more.remove(); } }, `Show all ${list.length}`) : null;
+    const more = list.length > TABLE_ROWS ? h("button", { type: "button", class: "copy", onclick: () => reveal(ul, list.slice(TABLE_ROWS).map(draw), more) }, `Show all ${list.length}`) : null;
     return [ul, more];
   }
 

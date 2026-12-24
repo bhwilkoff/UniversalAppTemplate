@@ -295,7 +295,7 @@ def _clip(text, n: int) -> str:
 
 
 def _num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    return readings.num(v)
 
 
 def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
@@ -384,7 +384,7 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
     for c in live_crashes:
         what = "crash" if c.get("type") == "CRASH" else "ANR"
         loc = str(c.get("location") or "").split(".")[-1] or what
-        add("decide", f"Live {what}: {_clip(loc, 60)}, {int(_num(c.get('users')) or 0)} users.", "crash-live")
+        add("decide", f"Live {what}: {readings.scrub(loc, 60)}, {int(_num(c.get('users')) or 0)} users.", "crash-live")
     for c in crashes:
         if not c.get("stale") and crash_kind(c) == "repo":
             add("decide", f"A crash fix is in the repository but not released ({_clip((c.get('fixedIn') or {}).get('what') or '', 70)}).", "fix-unreleased")

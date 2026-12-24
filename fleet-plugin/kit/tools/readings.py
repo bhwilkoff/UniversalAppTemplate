@@ -21,7 +21,9 @@ from __future__ import annotations
 import datetime as dt
 import html
 import json
+import math
 import re
+import urllib.parse
 from pathlib import Path
 
 DAY = dt.timedelta(days=1)
@@ -29,6 +31,7 @@ WINDOW = 28
 WEEKS = 12
 RANGES = (28, 90, None)
 FOLD = 5
+PULSE_KEEPS = 12     # parts Pulse keeps of a Google Play split
 TEXT_MAX = 2000
 GROUPS = [("downloads", "Downloads"), ("use", "Use"), ("search", "Search"), ("stability", "Stability"),
           ("reviews", "Reviews"), ("social", "Social")]
@@ -135,7 +138,14 @@ def dig(raw, path: str):
 
 
 def num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+def is_day(text) -> bool:
+    try:
+        return bool(DATE.match(str(text)) and dt.date.fromisoformat(text))
+    except (TypeError, ValueError):
+        return False
 
 
 def when(text) -> dt.datetime | None:
@@ -205,7 +215,7 @@ def extract(raw: dict, entry: dict) -> dict[str, dict[str, float]]:
         days = {}
         for r in rows_of(dig(raw, s["path"])):
             d, v = str(r.get("date") or "")[:10], num(r.get(s["field"]))
-            if v is None or not DATE.match(d) or d > last.isoformat() or d < first or (s.get("positive") and v <= 0):
+            if v is None or not is_day(d) or d > last.isoformat() or d < first or (s.get("positive") and v <= 0):
                 continue
             days[d] = round(v, 4) if isinstance(v, float) and not float(v).is_integer() else int(v)
         if days:
@@ -286,11 +296,11 @@ def measure(s: dict, all_days: dict, today: dt.date, length: int | None = WINDOW
         out["late"] = True
     if s["kind"] == "level":
         out["value"] = days[end.isoformat()]
-        before = days.get((end - length * DAY if length else first).isoformat())
-        return out | ({"prior": before} if before is not None and end != first else {})
+        on = (end - length * DAY if length else first).isoformat()
+        return out | ({"prior": days[on], "prior_on": on} if on in days and end != first else {})
     out["value"], out["days"] = span(s, all_days, end, out["length"])
     prior, n = span(s, all_days, end - length * DAY, length) if length else (None, 0)
-    if n == length and out["days"] == length and prior is not None:
+    if n == length and out["days"] == length and None not in (prior, out["value"]):
         out["prior"] = prior
     return out
 
@@ -348,7 +358,7 @@ def cells(entry: dict, all_days: dict, raw: dict | None, state: str, today: dt.d
                     out[m["id"]]["count"] = count
         elif state == "read":
             why, code = reason(dig(raw, f"sources.{m.get('reader') or by_id[m['id']]['reader']}"))
-            out[m["id"]] = {"state": "withheld" if why == "ok" else why, **({"code": code} if code else {})}
+            out[m["id"]] = {"state": "empty" if why == "ok" else why, **({"code": code} if code else {})}
         else:
             out[m["id"]] = {"state": "unread" if state == "unreadable" else "off"}
     return out
@@ -357,7 +367,8 @@ def cells(entry: dict, all_days: dict, raw: dict | None, state: str, today: dt.d
 # ------------------------------------------------------------ what a page may show
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-PHONE = re.compile(r"\+\d[\d\s().-]{7,}\d|(?<![\w/.-])\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\w)|(?<![\w/.-])\d{10,11}(?!\w)")
+PHONE = re.compile(r"\+\d[\d\s().-]{7,}\d|(?<![\w/.-])\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\w)"
+                   r"|(?<![\w/.-])0\d(?:[\s().-]?\d){7,}(?!\w)|(?<![\w/.-])\d{10,11}(?!\w)")
 HANDLE = re.compile(r"(?<![\w/])@[\w.-]+|(?<![\w/])/?u/[\w-]+")
 
 
@@ -370,6 +381,12 @@ def scrub(text, limit: int = TEXT_MAX) -> str:
     return t if len(t) <= limit else t[: limit - 3].rsplit(" ", 1)[0] + "..."
 
 
+def is_clean(key: str) -> bool:
+    """Whether a search or a page address holds nothing the filter would take out, written plainly or encoded."""
+    plain = " ".join(html.unescape(urllib.parse.unquote_plus(key)).split())
+    return scrub(plain, len(plain) + 1) == plain
+
+
 def ranked(pairs, total=None, fold: int = FOLD) -> list[list]:
     """Largest first. A part under `fold`, and whatever the source cut off, is one last row."""
     pairs = [(str(k), num(v)) for k, v in pairs if num(v) is not None and num(v) > 0]
@@ -380,13 +397,15 @@ def ranked(pairs, total=None, fold: int = FOLD) -> list[list]:
     return keep + ([["Everything else", rest]] if rest > 0 else [])
 
 
-def split(tid, name, group, pairs, period, kind="count", total=None, fold=FOLD) -> dict | None:
+def split(tid, name, group, pairs, period, kind="count", total=None, fold=FOLD, cut=False) -> dict | None:
+    """`cut`: the source keeps only its largest parts and gives no total, so the page says how many there are."""
     rows = ranked(pairs, total, fold)
-    return {"id": tid, "name": name, "group": group, "period": period, "columns": [kind], "rows": rows} if len(rows) > 1 else None
+    more = {"largest": len(pairs)} if cut and len(pairs) >= PULSE_KEEPS else {}
+    return {"id": tid, "name": name, "group": group, "period": period, "columns": [kind], "rows": rows, **more} if len(rows) > 1 else None
 
 
 def period_of(daily) -> list | None:
-    ds = sorted(str(r.get("date"))[:10] for r in rows_of(daily) if DATE.match(str(r.get("date"))[:10]))
+    ds = sorted(str(r.get("date"))[:10] for r in rows_of(daily) if is_day(str(r.get("date"))[:10]))
     return [ds[0], ds[-1]] if ds else None
 
 
@@ -398,34 +417,36 @@ def items(value):
 
 def tables(raw: dict) -> list[dict]:
     """The splits behind the lines, each saying the days it covers."""
-    h = raw.get("health") if isinstance(raw.get("health"), dict) else {}
-    ap, pl, aq = h.get("appleDownloads") or {}, h.get("playInstalls") or {}, h.get("playAcquisition") or {}
-    az, web, sc = h.get("amazonInstalls") or {}, h.get("webUsage") or {}, h.get("searchConsole") or {}
+    ap, pl, aq, az, web, sc, idx = [part if isinstance(part := dig(raw, f"health.{key}"), dict) else {} for key in (
+        "appleDownloads", "playInstalls", "playAcquisition", "amazonInstalls", "webUsage", "searchConsole", "searchIndex")]
     apple_days = period_of(ap.get("daily"))
-    apple_total = sum(num(r.get("units")) or 0 for r in rows_of(ap.get("daily"))) or None
+    total = lambda field, part: sum(num(r.get(field)) or 0 for r in rows_of(part.get("daily"))) or None  # noqa: E731
+    apple_total = total("units", ap)
     out = [
         split("apple-devices", "App Store downloads by device", "downloads", items(ap.get("byDevice")), apple_days, total=apple_total),
         split("apple-countries", "App Store downloads by country", "downloads", items(ap.get("byCountry")), apple_days, "country", apple_total),
         split("apple-versions", "App Store downloads by version", "downloads", items(ap.get("byVersion")), apple_days, total=apple_total),
         # These two add up several monthly files, and the reading does not say from which day.
-        split("play-countries", "Google Play installs by country", "downloads", items(pl.get("byCountry")), [None, pl.get("asOf")], "country"),
+        split("play-countries", "Google Play installs by country", "downloads", items(pl.get("byCountry")), [None, pl.get("asOf")], "country", cut=True),
         split("play-android", "Google Play installs by Android version", "downloads",
-              [(("Unknown" if str(k) == "0" else f"API {k}"), v) for k, v in items(pl.get("byOs"))], [None, pl.get("asOf")]),
+              [(("Unknown" if str(k) == "0" else f"API {k}"), v) for k, v in items(pl.get("byOs"))], [None, pl.get("asOf")], cut=True),
         split("play-sources", "How folks reached the Google Play page", "downloads", items(aq.get("bySource")), [None, aq.get("asOf")]),
-        split("fire-tv-countries", "Fire TV installs by country", "downloads", items(az.get("byCountry")), period_of(az.get("daily")), "country"),
-        split("site-pages", "Site page views by section", "use", items(web.get("byPath")), period_of(web.get("daily"))),
+        split("fire-tv-countries", "Fire TV installs by country", "downloads", items(az.get("byCountry")), period_of(az.get("daily")), "country", total("installs", az)),
+        split("site-pages", "Site page views by section", "use", items(web.get("byPath")), period_of(web.get("daily")), total=total("views", web)),
     ]
     through = sc.get("through")
-    if through and DATE.match(str(through)):
+    if is_day(through):
         since = (dt.date.fromisoformat(through) - (WINDOW - 1) * DAY).isoformat()
         # Google already leaves out a search that few people made.
         for key, name in (("queries", "Searches that led here"), ("pages", "Pages found in search"), ("countries", "Search by country"), ("devices", "Search by device")):
-            rows = [[ISO3.get(r["key"], str(r["key"])) if key == "countries" else str(r["key"]), num(r.get("clicks")), num(r.get("impressions")), num(r.get("position"))] for r in rows_of(sc.get(key))
-                    if r.get("key") and scrub(r["key"], 400) == " ".join(str(r["key"]).split())]
+            rows = [[ISO3.get(str(r["key"]), str(r["key"])) if key == "countries" else str(r["key"]), num(r.get("clicks")) or 0, num(r.get("impressions")) or 0, num(r.get("position"))]
+                    for r in rows_of(sc.get(key)) if r.get("key") and is_clean(str(r["key"]))]
+            if key in ("countries", "devices"):
+                few = [r for r in rows if r[1] < FOLD]
+                rows = [r for r in rows if r[1] >= FOLD] + ([["Everything else", sum(r[1] for r in few), sum(r[2] for r in few), None]] if few else [])
             if rows:
                 out.append({"id": f"search-{key}", "name": name, "group": "search", "period": [since, through],
                             "columns": ["country" if key == "countries" else "count", "shown", "place"], "rows": rows})
-    idx = h.get("searchIndex") or {}
     if num(idx.get("sampled")):
         states = split("search-index", "Pages Google keeps, from a sample", "search", items(idx.get("byState")), None, total=idx["sampled"], fold=1)
         out.append(states)
@@ -437,22 +458,25 @@ def tables(raw: dict) -> list[dict]:
     return [t for t in out if t]
 
 
+METHOD = re.compile(r"(?:Native method - )?((?:\[[\w.-]+\] (?:\w+::)*\w+)|(?:[A-Za-z_]\w*\.){2,}[A-Za-z_][\w$]*)")
+
+
 def crashes(raw: dict) -> list[dict]:
     out = []
     for c in rows_of(dig(raw, "health.playCrashes")):
-        where = str(c.get("cause") or c.get("location") or "").split("(")[0].split(" - ")[-1].strip()
-        # A class and method name, never a message: a message can carry what someone typed.
-        where = where if re.fullmatch(r"(\[[\w.]+\] )?[\w.$:]+", where) else None
+        # A method's name, never a message: a message can carry what someone typed.
+        where = METHOD.fullmatch(str(c.get("cause") or "").split("(")[0].strip())
         seen = when(c.get("lastSeen"))
         fix = c.get("fixedIn")
-        out.append({"kind": "Crash" if c.get("type") == "CRASH" else "Freeze", "where": where, "people": num(c.get("users")),
+        out.append({"kind": "Crash" if c.get("type") == "CRASH" else "Freeze", "where": where[1] if where else None, "people": num(c.get("users")),
                     "reports": num(c.get("reports")), "last": seen.date().isoformat() if seen else None,
                     "live": not c.get("stale"), "fix": bool(isinstance(fix, dict) and fix)})
     return sorted(out, key=lambda c: (not c["live"], -(c["people"] or 0)))
 
 
 def public_link(url) -> str | None:
-    return url if isinstance(url, str) and re.match(r"https://[\w.-]+/", url) and "console" not in url else None
+    host = re.match(r"https://([\w.-]+)/", url) if isinstance(url, str) else None
+    return url if host and not re.search(r"console|appstoreconnect|^developer\.", host[1] + url[host.end():]) else None
 
 
 def voices(raw: dict) -> dict:
@@ -516,5 +540,6 @@ def update(root: Path, entry: dict, raw: dict | None, t: dt.datetime) -> tuple[d
     has_files = bool(days or state == "read")
     if has_files:
         files = {f"data/series/{entry['id']}.json": dump_series(entry["id"], pack(days)),
-                 f"data/numbers/{entry['id']}.json": json.dumps(detail(entry, raw, days, t, state), separators=(",", ":"), ensure_ascii=False) + "\n"}
+                 f"data/numbers/{entry['id']}.json": json.dumps(detail(entry, raw, days, t, state), separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n",
+                 "data/numbers/.gitignore": "*\n"}
     return {"state": state, "detail": has_files, "cells": cells(entry, days, raw, state, t.date())}, files

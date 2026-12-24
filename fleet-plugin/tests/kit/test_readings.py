@@ -72,16 +72,19 @@ class Readings(unittest.TestCase):
         raw = reading(days("2026-06-01", [5] * 28),
                       reviews=[{"store": "App Store", "rating": 2, "date": "2026-06-02T00:00:00Z", "title": "Broken", "author": "Pat Q Reviewer",
                                 "device": "Pixel 99", "territory": "NZL", "url": "https://play.google.com/console/u/0/developers/777",
-                                "body": "It stopped. Write me at pat@mail.test or 303-555-0188, or ask @patq"}],
+                                "body": "It stopped. Write me at pat@mail.test or 303-555-0188 or 07911 123456, or ask @patq"}],
                       mentions=[{"source": "Forum", "date": "2026-06-02", "author": "Sam Poster", "excerpt": "Good app", "url": "https://forum.test/t/1"}])
         raw["sources"]["play_reports"] = {"ok": False, "note": "no access for robot@project.test"}
         raw["health"]["playCrashes"] = [{"type": "CRASH", "cause": "java.lang.IllegalStateException: no user pat@mail.test", "users": 3, "lastSeen": "2026-06-20T00:00:00Z",
                                          "url": "https://play.google.com/console/u/0/developers/777"}]
+        raw["sources"]["search_console"] = {"ok": True}
+        raw["health"]["searchConsole"] = {"through": "2026-06-27", "pages": [{"key": "https://a.test/?q=pat%40mail.test", "clicks": 9}, {"key": "https://a.test/films", "clicks": 9}]}
         _, files = readings.update(Path("/nowhere"), APP, raw, NOW)
         text = "".join(files.values())
+        self.assertIn("https://a.test/films", text)
         self.assertIn("It stopped.", text)
         self.assertIn("https://forum.test/t/1", text)
-        for private in ("Pat Q", "Pixel 99", "NZL", "console", "777", "mail.test", "555", "patq", "Sam Poster", "robot"):
+        for private in ("Pat Q", "Pixel 99", "NZL", "console", "777", "mail.test", "555", "07911", "patq", "Sam Poster", "robot"):
             self.assertNotIn(private, text)
 
     # MEASURES (feature): a split never singles out a handful of people, and still adds up
@@ -93,6 +96,22 @@ class Readings(unittest.TestCase):
         _, files = readings.update(Path("/nowhere"), APP, raw, NOW)
         table = next(t for t in json.loads(files["data/numbers/a.json"])["tables"] if t["id"] == "apple-countries")
         self.assertEqual(table["rows"], [["US", 30], ["Everything else", 10]])
+
+    # MEASURES (function): a level is compared with the day the page names
+    # IF RED (3): stop the release; the page would state a figure for a day that had another
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"prior_on": on}` -> `"prior_on": out["from"]}`
+    def test_a_level_names_the_day_it_is_against(self):
+        raw = {"generatedAt": "2026-06-30T17:00:00Z", "history": [{"date": f"2026-06-{d:02}", "appleRating": 1 + d / 10} for d in range(1, 31)]}
+        got = readings.update(Path("/nowhere"), APP, raw, NOW)[0]["cells"]["apple-rating"]
+        self.assertEqual((got["value"], got["prior"], got["prior_on"]), (4, 1.2, "2026-06-02"))
+
+    # MEASURES (function): a figure that is not a number is left out, so the page can still be read
+    # IF RED (3): stop the release; one NaN makes the whole data file unreadable in a browser
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: ` and math.isfinite(v) else None` -> ` else None`
+    def test_not_a_number_is_not_kept(self):
+        self.assertIsNone(readings.num(float("nan")))
+        got = downloads(reading(days("2026-06-01", [5, float("nan"), 7])))
+        self.assertEqual((got["value"], got["days"]), (12, 2))
 
     # MEASURES (feature): an app with no reading gets a row that says so and no empty files
     # IF RED (2): hold the merge; a new fleet would fill with pages that hold nothing
