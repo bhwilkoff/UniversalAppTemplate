@@ -136,7 +136,7 @@ SERIES = [
     {"id": "post-reactions", "name": "Reactions to our posts", "group": "program", "kind": "level", "path": "history",
      "field": "likes", "lag": 2, "snapshot": True},
     {"id": "pages-indexed", "name": "Sampled pages Google keeps, percent", "group": "search", "kind": "level", "path": "history",
-     "field": "pagesIndexed", "lag": 2, "snapshot": True, "scale": 100},
+     "field": "pagesIndexed", "also": "filmPagesIndexed", "lag": 2, "snapshot": True, "scale": 100},
     {"id": "apple-rating", "name": "App Store rating", "group": "reviews", "kind": "level", "path": "history",
      "field": "appleRating", "lag": 2, "snapshot": True, "digits": 1, "positive": True},
     {"id": "play-rating", "name": "Google Play rating", "group": "reviews", "kind": "level", "path": "health.playDaily.ratings",
@@ -315,6 +315,8 @@ def value_of(s: dict, row: dict):
         v = top / under if top is not None and under else None
     else:
         v = num(dig(row, s["field"]))
+        if v is None and s.get("also"):
+            v = num(row.get(s["also"]))
         if v is None and s.get("within") and isinstance(row.get(s["within"]), dict):
             v = 0
     return v if v is None or not s.get("scale") else v * s["scale"]
@@ -662,6 +664,14 @@ def crash_location(text) -> str | None:
     return reason_words or (t if METHOD.fullmatch(t) or SOURCE_FILE.fullmatch(t) else None)
 
 
+QUOTED = re.compile("(?<!\\w)['\"\u2018\u201c].*?['\"\u2019\u201d](?!\\w)")
+
+
+def fix_note(text) -> str | None:
+    """Our own note on a fix, without any message it quotes."""
+    return scrub(QUOTED.sub("[message removed]", str(text or "")), 300) or None
+
+
 def crashes(raw: dict) -> list[dict]:
     out = []
     prod = next((st for st in rows_of(raw.get("stores")) if st.get("store") == "Google Play" and st.get("platform") == "Production"), {})
@@ -685,7 +695,7 @@ def crashes(raw: dict) -> list[dict]:
                "android": str(c.get("api")) if re.fullmatch(r"\d{2}(?:-\d{2})?", str(c.get("api"))) else None,
                "last": seen.date().isoformat() if seen else None, "live": not c.get("stale"), "fix": bool(fix),
                "fix_state": FIX_WORDS[state], "live_build": live,
-               "fix_what": scrub(fix.get("what"), 300) or None, "fix_how": scrub(fix.get("fix"), 300) or None,
+               "fix_what": fix_note(fix.get("what")), "fix_how": fix_note(fix.get("fix")),
                "fix_version": scrub(fix.get("version"), 30) or None, "fix_build": code}
         out.append({k: v for k, v in row.items() if v is not None})
     return sorted(out, key=lambda c: (not c["live"], -(c.get("people") or 0)))
@@ -716,16 +726,15 @@ def network(key) -> str:
 
 
 def posts(raw: dict) -> list[dict]:
-    """Every post we made, newest first, with what each network measured. A deleted post keeps no link."""
+    """Every post still up, newest first, with what each network measured. A deleted one is only counted."""
     out = []
     for p in rows_of(dig(raw, "social.posts")):
         d, url = when(p.get("at")), public_link(p.get("url"))
-        if not d:
+        if not d or p.get("live") is False:
             continue
-        gone = p.get("live") is False
         row = {"where": network(p.get("platform")), "date": d.date().isoformat(), "text": scrub(p.get("title"), 200),
-               "url": None if gone else url, "format": scrub(p.get("format"), 30) or None, "slot": scrub(p.get("slot"), 40) or None,
-               "state": "Deleted" if gone else None if p.get("live") else "Not checked",
+               "url": url, "format": scrub(p.get("format"), 30) or None, "slot": scrub(p.get("slot"), 40) or None,
+               "state": None if p.get("live") else "Not checked",
                **{k: num(p.get(k)) for k in ("likes", "reposts", "replies", "views")}}
         out.append({k: v for k, v in row.items() if v is not None})
     return sorted(out, key=lambda r: r["date"], reverse=True)
@@ -756,7 +765,7 @@ def sitemaps(raw: dict) -> list[dict]:
         if not url or not is_clean(url):
             continue
         row = {"url": url, **{k: int(str(m.get(k) or 0)) if str(m.get(k) or 0).isdigit() else None
-                              for k in ("errors", "warnings", "submitted", "indexed")},
+                              for k in ("errors", "warnings", "submitted")},
                "sent": str(m.get("lastSubmitted") or "")[:10], "read": str(m.get("lastDownloaded") or "")[:10],
                "pending": bool(m.get("isPending"))}
         out.append({k: v for k, v in row.items() if v is not None and v != ""})
@@ -814,8 +823,21 @@ def stores(raw: dict) -> list[dict]:
     return out
 
 
-# Pulse's own line for a finding: the workflow's name, how long it ran, and what was seen.
-FINDING = re.compile(r"(?P<name>.+?)(?: (?P<ran>\d+m), (?P<note>.+)| conclusion=(?P<end>\S+))?")
+# Pulse's line for a finding is the workflow's name, then one of the auditor's own sentences.
+FINDING = re.compile(r"(?P<name>.+?) (?P<why>(?:\d+m, (?:no yield line|nothing reported)|ran \d+m and produced nothing|died at \d+m and SKIPPED"
+                     r"|cancelled after \d+m|nothing to do in \d+m|last completed run was \d+h ago|every recent SCHEDULED run was displaced"
+                     r"|a job was displaced|conclusion=\w+).*)")
+LATER = re.compile(r" . but a manual run on \d{4}-\d{2}-\d{2} SUCCEEDED.*")
+# These two end with a line quoted from the run's log, which can hold anything.
+LOG_QUOTED = re.compile(r"((?:ran \d+m and produced nothing|nothing to do in \d+m)).*")
+
+
+def finding_words(why: str) -> str:
+    later = LATER.search(why)
+    first = why[:later.start()] if later else why
+    first = LOG_QUOTED.sub(r"\1", first)
+    first = re.sub(r"^conclusion=", "ended in ", re.sub(r"^(\d+m, )", r"ran \1", first))
+    return scrub(first[:1].upper() + first[1:] + (later[0] if later else ""), 300)
 
 
 def workflows(entry: dict, raw: dict) -> list[dict] | None:
@@ -824,16 +846,17 @@ def workflows(entry: dict, raw: dict) -> list[dict] | None:
         return None
     out = []
     repo = str(entry.get("repository") or "")
+    repo = repo if re.fullmatch(r"[\w.-]+/[\w.-]+", repo) else ""
     for f in rows_of(dig(raw, "health.workflows")):
         m = FINDING.fullmatch(str(f.get("workflow") or ""))
-        if not m:
-            continue
-        name = scrub(m["name"], 100)
-        said_ = f"Ran {m['ran']}: {m['note']}" if m["ran"] else f"Ended in {m['end']}" if m["end"] else ""
-        url = f"https://github.com/{repo}/actions?query={urllib.parse.quote(f'workflow:\"{name}\"')}" if re.fullmatch(r"[\w.-]+/[\w.-]+", repo) else None
+        # A sentence this file does not know is not passed on.
+        name = scrub(m["name"], 100) if m else "A scheduled workflow"
+        url = f"https://github.com/{repo}/actions" if repo else None
+        if url and m:
+            url += "?query=" + urllib.parse.quote('workflow:"' + name + '"')
         severity = scrub(f.get("severity"), 20)
         out.append({"name": name, "severity": severity.capitalize(), "urgent": severity.upper() in ("BROKEN", "KILLED"),
-                    "text": scrub(said_, 300), **({"url": url} if url else {})})
+                    "text": finding_words(m["why"]) if m else "", **({"url": url} if url else {})})
     return sorted(out, key=lambda r: (not r["urgent"], r["name"]))
 
 

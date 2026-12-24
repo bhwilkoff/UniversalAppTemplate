@@ -137,9 +137,9 @@ class Depth(unittest.TestCase):
         self.assertGreater(len(health), 15)
         self.assertEqual(sorted(({f"health.{k}" for k in health} | top) - named), [])
 
-    # MEASURES (feature): a tally, our posts, and what folks asked for reach the page, with no link to a deleted post and no name
+    # MEASURES (feature): a tally, our posts, and what folks asked for reach the page, without a deleted post or a name
     # IF RED (3): stop the release; the page would lose a number or publish who wrote something
-    # SEEN RED: fleet-plugin/kit/tools/readings.py: `"url": None if gone else url,` -> `"url": url,`
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `if not d or p.get("live") is False:` -> `if not d:`
     def test_tallies_posts_and_requests(self):
         raw = reading(days("2026-06-01", [5] * 28),
                       social={"posts": [{"at": "2026-06-20T00:00:00Z", "platform": "bluesky", "title": "Here", "url": "https://bsky.app/p/1", "likes": 2},
@@ -150,8 +150,7 @@ class Depth(unittest.TestCase):
         _, files = readings.update(Path("/nowhere"), APP, raw, NOW)
         doc = json.loads(files["data/numbers/a.json"])
         self.assertEqual([s["name"] for s in doc["series"] if s["id"] == "tally-rooms-room"], ["Rooms: room"])
-        self.assertEqual({p["text"]: (p.get("url"), p.get("state")) for p in doc["posts"]},
-                         {"Here": ("https://bsky.app/p/1", "Not checked"), "Gone": (None, "Deleted")})
+        self.assertEqual([p["text"] for p in doc["posts"]], ["Here"])
         self.assertEqual(doc["asks"], [{"where": "App Store", "date": "2026-06-20", "text": "Please add subtitles"}])
         self.assertNotIn("Pat Q", files["data/numbers/a.json"])
 
@@ -217,11 +216,19 @@ class Views(unittest.TestCase):
         self.assertIsNone(published(raw)["workflows"])
         raw["sources"]["workflows"] = {"ok": True}
         raw["health"]["workflows"] = [{"severity": "SILENT", "workflow": "Press page 0m, nothing reported"},
-                                      {"severity": "BROKEN", "workflow": "Deploy conclusion=failure"}]
+                                      {"severity": "BROKEN", "workflow": "Deploy ran 42m and produced nothing \u2014 total 0 for key 12345"}]
         got = published(raw)["workflows"]
         self.assertEqual([(w["name"], w["text"], w["urgent"]) for w in got],
-                         [("Deploy", "Ended in failure", True), ("Press page", "Ran 0m: nothing reported", False)])
+                         [("Deploy", "Ran 42m and produced nothing", True), ("Press page", "Ran 0m, nothing reported", False)])
         self.assertEqual(got[0]["url"], "https://github.com/someone/app/actions?query=workflow%3A%22Deploy%22")
+
+    # MEASURES (feature): a fix note is published without the crash message it quotes
+    # IF RED (3): stop the release; a message can carry what someone typed
+    # SEEN RED: fleet-plugin/kit/tools/readings.py: `QUOTED.sub("[message removed]", str(text or ""))` -> `str(text or "")`
+    def test_a_fix_note_keeps_no_quoted_message(self):
+        raw = reading(days("2026-06-01", [5] * 28))
+        raw["health"]["playCrashes"] = [{"type": "CRASH", "id": "abcdef0123", "fixedIn": {"what": "Error 'typed secret' on open, didn't close"}}]
+        self.assertEqual(published(raw)["crashes"][0]["fix_what"], "Error [message removed] on open, didn't close")
 
     # MEASURES (function): a device with no downloads on a day the store answered is a zero, not a gap
     # IF RED (2): hold the merge; a quiet device would read as not read

@@ -289,7 +289,7 @@ function numbersPage({ h, svgEl, link }) {
 
   function sitemapTable(list) {
     if (!list.length) return null;
-    const heads = [["errors", "Errors"], ["warnings", "Warnings"], ["submitted", "Submitted"], ["indexed", "Indexed"]];
+    const heads = [["errors", "Errors"], ["warnings", "Warnings"], ["submitted", "Submitted"]];
     return h("section", {}, h("h2", { text: "Sitemaps" }),
       h("table", { class: "nrows" }, h("thead", {}, h("tr", {}, h("th", { text: "Sitemap" }), heads.map(([, name]) => h("th", { class: "num", text: name })))),
         h("tbody", {}, list.map((m) => h("tr", {}, h("th", { scope: "row" }, link(m.url, pathOf(m.url)),
