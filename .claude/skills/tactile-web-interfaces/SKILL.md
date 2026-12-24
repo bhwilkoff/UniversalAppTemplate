@@ -37,7 +37,7 @@ The first example was well made and in the wrong place. Before building, settle 
 - **Fill it with what is already there.** An empty field asks people to invent content for your widget. Offer what the group has written, to tick.
 - **Check what people were told before showing their words to others.** If a question said only the leader reads the answers, its answers cannot turn up on a shared screen, even unnamed. Offer only words whose writers were told, and say it in the question that collects them.
 - **Name what the group can do that a list cannot.** For the balance: take one reason off for everyone, and watch what it was holding up.
-- **Nobody's hands are moved for them.** When everyone's result arrives, a person part way through keeps their own, with the group's one press away.
+- **Nothing is taken from under a hand.** Results coming in leave a person's own in place, with the group's one press away. What the leader does for everyone (showing the results, taking something off) turns every screen to the group's, once a hand at work has rested for about five seconds, and their own stays one press back. Keep that decision in one small function with no page in it (`heftTurn` in `assets/addon-lib.js`) and test it: patched into the drawing code, it was wrong twice.
 - **Work out the awkward cases on paper first:** one person, thirty people, someone late, a dropped connection, two quick changes before the first is saved, a double press, and the leader and a learner changing the same thing.
 
 ### Then build the plain version first
@@ -160,7 +160,7 @@ Looking at it is necessary and catches the least. In this order:
 6. **A slow computer**: 4 to 6 times CPU throttling, then a real old laptop and a phone. A fast Mac proves nothing here.
 7. **Break it on purpose.** Put the old constants back and see the test fail.
 
-Traps in the harness, each one met while building the example:
+Traps in the harness, each one met while building the examples:
 - Headless Chrome drops presses on the last 90 px or so of a frame of another origin that fills the page. `--window-size` alone does not cure it. Make the page taller than the lowest thing you press. To tell this trap from a real fault, press at several heights in an empty page framed the same way.
 - A press in such a frame can arrive after the driver's call returns. Wait for what it changes.
 - Something animating out is still in the page. Select what is staying (`:not(.is-leaving)`), or focus and clicks land on a thing about to vanish.
