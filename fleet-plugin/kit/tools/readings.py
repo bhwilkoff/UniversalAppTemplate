@@ -497,7 +497,8 @@ def voices(raw: dict) -> dict:
 
 def rates(raw: dict) -> list[dict]:
     out = []
-    for key, name in (("crashRate", "Crash rate"), ("anrRate", "Freeze rate")):
+    for key, name in (("userPerceivedCrashRate", "Crashes people notice"), ("crashRate", "All crashes"),
+                      ("userPerceivedAnrRate", "Freezes people notice"), ("anrRate", "All freezes")):
         v = num(dig(raw, f"health.playVitals.{key}"))
         if v is not None:
             out.append({"name": f"{name}, Android", "percent": round(v * 100, 2), "days": num(dig(raw, f"health.playVitals.{key}Days"))})
