@@ -12,7 +12,7 @@
 // Supabase provides SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY itself.
 // Deploy with verify_jwt off: the caller is a script, not a person.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { callerAllowed } from '../_shared/google-id.js';
 
 const json = { 'Content-Type': 'application/json' };

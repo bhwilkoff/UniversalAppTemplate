@@ -46,7 +46,9 @@ const PAGES = [
   '/exchange/#87d5d9378fa2419387a7389a66c3a1bd',
   '/exchange/#188c2c72029741de9680acebc98cc4d5',
   '/404.html'
-].filter((p) => !ONLY || p.includes(ONLY));
+].filter((p) => !ONLY || p.includes(ONLY))
+  // --shard 2/4 takes every fourth page, so CI can run the parts side by side.
+  .filter((p, i) => { const [n, of] = opt('--shard', '1/1').split('/').map(Number); return i % of === n - 1; });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -130,7 +132,9 @@ async function main() {
       const m = await measure();
       if (m.scrollW > m.W + 1) problems.push(`${w}px resized: the page scrolls sideways (${m.scrollW} wide).`);
       for (const o of m.over) problems.push(`${w}px resized: ${o.el} reaches ${o.left}..${o.right}.`);
-      if (!fresh[w]) continue;
+      // Pictures and lists that arrive when they arrive make sizes differ from
+      // run to run, so CI asks only whether anything overflows.
+      if (!fresh[w] || args.includes('--overflow-only')) continue;
       const f = fresh[w].boxes; const diffs = [];
       for (const k of Object.keys(m.boxes)) {
         if (!f[k]) continue;

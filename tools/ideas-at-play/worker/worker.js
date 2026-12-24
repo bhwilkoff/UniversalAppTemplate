@@ -49,13 +49,16 @@ async function one(slug) {
   return { slug, title, v, share, author: author ? author[1] : null, year: author ? +author[2] : null, about: desc ? desc.trim().slice(0, 300) : null };
 }
 
-async function refresh(env) {
+export async function refresh(env) {
   const state = (await env.IDEAS.get('state', 'json')) || { models: {}, read: null };
   const home = await get(SITE + '/');
   const listed = [...new Set([...home.matchAll(/\/artifacts\/([a-z0-9-]+-[0-9a-f]{6})\b/g)].map(m => m[1]))];
   if (listed.length < 10) return; // a home page that lost its list is not news
   for (const slug of Object.keys(state.models)) if (!listed.includes(slug)) delete state.models[slug];
-  const order = listed.slice().sort((a, b) => ((state.models[a] || {}).checked || 0) - ((state.models[b] || {}).checked || 0));
+  // A model that will not load waits longer each time, so it cannot hold a
+  // place in every run.
+  const due = listed.filter(slug => !((state.models[slug] || {}).next > Date.now()));
+  const order = due.sort((a, b) => ((state.models[a] || {}).checked || 0) - ((state.models[b] || {}).checked || 0));
   for (const slug of order.slice(0, PER_RUN)) {
     const was = state.models[slug];
     try {
@@ -63,8 +66,14 @@ async function refresh(env) {
       if (m) state.models[slug] = Object.assign(m, { checked: Date.now() });
       else if (was) was.checked = Date.now(); else state.models[slug] = { slug, skip: true, checked: Date.now() };
     } catch (e) {
-      // Ideas at Play did not answer for this one: keep what we had, try it next run.
-      if (was) was.checked = (was.checked || 0) + 1;
+      // Ideas at Play did not answer for this one: keep what we had, and try
+      // again after two hours, doubling, up to a week.
+      const kept = was || (state.models[slug] = { slug, skip: true });
+      kept.fails = (kept.fails || 0) + 1;
+      kept.checked = Date.now();
+      kept.next = Date.now() + Math.min(2 * 3600e3 * 2 ** (kept.fails - 1), 7 * 86400e3);
+      kept.why = String(e && e.message || e).slice(0, 200);
+      console.log('[ideas] ' + slug + ' failed ' + kept.fails + ': ' + kept.why);
     }
   }
   state.read = new Date().toISOString().slice(0, 10);

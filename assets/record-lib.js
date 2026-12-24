@@ -158,8 +158,24 @@
     return null;
   }
 
+  // Writes each piece in turn. Once one will not write (a full disk), that
+  // piece and every later one is held in memory, and onFail hears at once.
+  // A piece's bytes count only once they are kept somewhere. What onKept
+  // returns is waited for, so its writes land in order.
+  function pieceKeeper(write, onKept, onFail) {
+    var k = { held: [], error: null, queue: Promise.resolve() };
+    function hold(data) { k.held.push(data); return onKept(data); }
+    k.add = function (data) {
+      k.queue = k.queue.then(function () {
+        if (k.error) return hold(data);
+        return write(data).then(function () { return onKept(data); }, function (err) { k.error = err; onFail(err); return hold(data); });
+      });
+    };
+    return k;
+  }
+
   var lib = {
-    recordUrl: recordUrl, notice: notice, roomNotice: roomNotice, canCapture: canCapture, stopNotice: stopNotice, pickMime: pickMime, extension: extension,
+    pieceKeeper: pieceKeeper, recordUrl: recordUrl, notice: notice, roomNotice: roomNotice, canCapture: canCapture, stopNotice: stopNotice, pickMime: pickMime, extension: extension,
     fileName: fileName, pieceName: pieceName, isPiece: isPiece, duration: duration, size: size,
     driveUrl: driveUrl, fixDuration: fixDuration, driveId: driveId, playUrl: playUrl, checkCapture: checkCapture, MIMES: MIMES
   };

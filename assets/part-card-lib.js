@@ -229,6 +229,20 @@
     return (o.panels ? 'In panels: ' : 'Stage: ') + (w || 'nothing yet');
   }
 
+  // What a cohort leader's card holds under the part (ADDON-DESIGN.md, "A
+  // leader ends the session"): 'end' on the last part, or on any part once
+  // the session is past its time; 'ended' once ended; otherwise nothing.
+  // o: { teaching, known (the database can record it), started (a part is
+  // on), early (more than ten minutes before the session), at, count, over
+  // (past its time), rooms (breakouts running), ended }
+  function endRow(o) {
+    o = o || {};
+    if (!o.teaching) return null;
+    if (o.ended) return 'ended';
+    if (!o.known || !o.started || o.early || o.rooms) return null;
+    return o.over || (o.count > 0 && o.at === o.count - 1) ? 'end' : null;
+  }
+
   // The bar's one button always reads Next, with a small line under it that
   // says what the press does. step: the panel's own next step ({ label,
   // disabled }); ctx: { stops (SlidesLib frames), at (the stop on now) }. A
@@ -400,7 +414,7 @@
   }
 
   var lib = {
-    stepWords: stepWords, stageWords: stageWords, liveStepWords: liveStepWords, kindTitle: kindTitle, liveFacts: liveFacts, liveActions: liveActions, liveBar: liveBar, nextButton: nextButton, everyone: everyone, boardOn: boardOn,
+    stepWords: stepWords, stageWords: stageWords, liveStepWords: liveStepWords, kindTitle: kindTitle, liveFacts: liveFacts, liveActions: liveActions, liveBar: liveBar, nextButton: nextButton, endRow: endRow, everyone: everyone, boardOn: boardOn,
     cardKind: cardKind, kindWord: kindWord, kindHead: kindHead, nowKind: nowKind, actions: actions, runOfShow: runOfShow, answersComing: answersComing, leaveWords: leaveWords,
     openLine: openLine, roomLines: roomLines, beforeRows: beforeRows, recordChip: recordChip, planHref: planHref, toolGroup: toolGroup, groupTools: groupTools,
     sayParagraphs: sayParagraphs, roomsHome: roomsHome, GROUPS: GROUPS

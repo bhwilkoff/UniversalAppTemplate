@@ -78,13 +78,6 @@ test('tidy deletes what the deck dropped, keeps what it uses and what is brand n
   assert.ok(files.has(C + '/' + P + '/new0000003.webp'));
 });
 
-test('forgetCohort clears every part folder before the cohort goes', async () => {
-  const files = new Map([[C + '/' + P + '/a000000001.webp', OLD], [C + '/' + GONE + '/b000000002.png', OLD]]);
-  const db = fakeDb(files, []);
-  assert.equal(await DP.forgetCohort(db, C), 2);
-  assert.equal(files.size, 0);
-});
-
 test('the stage message carries picture links, and the stage keeps only plain names and https links', () => {
   const view = { mode: 'part', part: null };
   const msg = A.stageMessage(view, false, false, null, false, {

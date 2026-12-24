@@ -14,11 +14,13 @@
 // Secrets: REMINDERS_KEY, GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY,
 // GITHUB_APP_INSTALLATION_ID. Deploy with tools/deploy-reminders.sh.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import { createAppAuth } from 'npm:@octokit/auth-app@7';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { createAppAuth } from 'npm:@octokit/auth-app@7.2.2';
 import './reminders-lib.js';
 import { collaboratorRequest, repoName, wantedRole } from './plan.js';
 import { failure, givenUp, pick, waiting } from '../_shared/retry.js';
+import { runCleanup } from '../_shared/cleanup.js';
+import { githubCaller } from '../_shared/github.js';
 
 // deno-lint-ignore no-explicit-any
 const R = (globalThis as any).ReminderLib;
@@ -44,7 +46,10 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const token = await appToken();
   if (!token) return reply(503, { message: 'The GitHub App is not set up.' });
-  const gh = github(token);
+  const gh: GH = githubCaller(token, 'humanshaped-reminders');
+  // What leaving and deleting left to do; a failure here never stops the reminders.
+  const cleanup = dry ? null : await runCleanup({ db, gh, now }).catch((e) => ({ failed: [(e as Error).message], givenUp: [] as string[] }));
+  const cleanupBroke = !!cleanup && cleanup.failed.length + cleanup.givenUp.length > 0;
 
   let cq = db.from('cohorts').select('id, slug, title, schedule, time_zone, github_repo, details').in('status', ['open', 'running']).not('github_repo', 'is', null);
   if (input.only) cq = cq.eq('slug', input.only);
@@ -53,7 +58,7 @@ Deno.serve(async (req) => {
   if (!ids.length) {
     // A survey can still be open after its cohort has finished (below).
     const any = await db.from('surveys').select('id', { count: 'exact', head: true }).not('sent_at', 'is', null).gt('closes_at', now.toISOString());
-    if (!any.count) return reply(200, { sent: [], note: 'No cohorts.' });
+    if (!any.count) return reply(cleanupBroke ? 207 : 200, { sent: [], note: 'No cohorts.', cleanup });
   }
 
   const [members, leaders, threads, stops, sessions, access, roles, feedback, calendars] = await Promise.all([
@@ -205,17 +210,21 @@ Deno.serve(async (req) => {
     const author = ap?.display_name || ap?.github_login || 'A leader';
     const body = R.announcementBody({ body: a.body, author, cohort: c.title, slug: c.slug });
     if (dry) { posted.push({ cohort: c.slug, title: a.title }); continue; }
+    // Claimed before posting, so a save that fails afterwards cannot make
+    // the next run post it again.
+    const claim = await db.from('cohort_announcements').update({ sent_at: now.toISOString() }).eq('id', a.id).is('sent_at', null).select('id');
+    if (claim.error || !claim.data?.length) { if (claim.error) problems.push(`announce ${a.id}: ${claim.error.message}`); continue; }
     const made = await gh('POST', `/repos/${c.github_repo}/issues`, { title: a.title, body });
     if (made.status >= 300) {
       const item = `announce:${a.id}`;
       await failed(item, `GitHub said ${made.status}`);
       const row = failures.get(item);
-      await db.from('cohort_announcements').update({ problem: givenUp(row) ? `GitHub said ${made.status}; not tried again after ${row.tries} tries` : `GitHub said ${made.status}; tried ${row.tries} times` }).eq('id', a.id);
+      await db.from('cohort_announcements').update({ sent_at: null, problem: givenUp(row) ? `GitHub said ${made.status}; not tried again after ${row.tries} tries` : `GitHub said ${made.status}; tried ${row.tries} times` }).eq('id', a.id);
       continue;
     }
     // Pinned when GitHub allows it; an unpinned issue still reaches everyone.
     await gh('POST', '/graphql', { query: 'mutation($id:ID!){pinIssue(input:{issueId:$id}){issue{id}}}', variables: { id: made.body.node_id } });
-    await db.from('cohort_announcements').update({ sent_at: now.toISOString(), issue_url: made.body.html_url, problem: null }).eq('id', a.id);
+    await db.from('cohort_announcements').update({ issue_url: made.body.html_url, problem: null }).eq('id', a.id);
     posted.push({ cohort: c.slug, title: a.title });
     await pause();
   }
@@ -239,11 +248,15 @@ Deno.serve(async (req) => {
     if (dry) { given.push({ to: who, cohort: c.slug }); continue; }
     const t = freshThreads.find((x) => x.user_id === f.learner_id && x.cohort_id === c.id) || null;
     const item = `deliver:${f.learner_id}:${c.id}`;
+    const claim = await db.from('moment_feedback').update({ delivered_at: now.toISOString() }).eq('id', f.id).is('delivered_at', null).select('id');
+    if (claim.error || !claim.data?.length) { if (claim.error) problems.push(`feedback ${f.id}: ${claim.error.message}`); continue; }
     const why = await deliver(db, gh, f.learner_id, who, c, t, body, false, now);
-    if (why) await failed(item, why);
-    else {
+    if (why) {
+      await db.from('moment_feedback').update({ delivered_at: null }).eq('id', f.id);
+      await failed(item, why);
+    } else {
       await cleared(item);
-      await db.from('moment_feedback').update({ delivered_at: now.toISOString(), problem: null }).eq('id', f.id);
+      await db.from('moment_feedback').update({ problem: null }).eq('id', f.id);
       given.push({ to: who, cohort: c.slug });
       if (!t) freshThreads.push(...((await db.from('reminder_threads').select('*').eq('user_id', f.learner_id).eq('cohort_id', c.id)).data || []));
     }
@@ -283,17 +296,26 @@ Deno.serve(async (req) => {
       const body = R.surveyMessage({ login: who, id: s.id, title: s.title, closesAt: s.closes_at, zone: c.time_zone, stage });
       if (dry) { surveyed.push({ to: who, cohort: c.slug, stage, body }); continue; }
       const t = svThreads.data!.find((x) => x.user_id === m.user_id) || null;
+      const claim = await db.from('survey_notices').upsert({ survey_id: s.id, user_id: m.user_id, stage, sent_at: now.toISOString() });
+      if (claim.error) { problems.push(`survey ${s.id}: ${claim.error.message}`); continue; }
       const why = await deliver(db, gh, m.user_id, who, c, t, body, false, now);
-      if (why) { await failed(item, why); continue; }
+      if (why) {
+        const before = lastOf.get(m.user_id);
+        const notice = db.from('survey_notices');
+        await (before == null
+          ? notice.delete().eq('survey_id', s.id).eq('user_id', m.user_id)
+          : notice.update({ stage: before }).eq('survey_id', s.id).eq('user_id', m.user_id));
+        await failed(item, why);
+        continue;
+      }
       await cleared(item);
-      await db.from('survey_notices').upsert({ survey_id: s.id, user_id: m.user_id, stage, sent_at: now.toISOString() });
       surveyed.push({ to: who, cohort: c.slug, stage });
       await pause();
     }
   }
 
   const stopped_trying = [...failures.values()].filter(givenUp).map((r) => `${r.item}: ${r.reason}`);
-  return reply(problems.length ? 207 : 200, { dry, repaired, sent, posted, given, surveyed, problems, stopped_trying });
+  return reply(problems.length || cleanupBroke ? 207 : 200, { dry, repaired, sent, posted, given, surveyed, problems, stopped_trying, cleanup });
 });
 
 // deno-lint-ignore no-explicit-any
@@ -312,9 +334,16 @@ async function deliver(db: any, gh: GH, uid: string, who: string, c: { id: strin
   const stamp: Record<string, string> = { events_seen_at: now.toISOString() };
   if (due) stamp.last_digest_on = R.localDay(now, (c as unknown as { time_zone: string }).time_zone);
   if (t) {
+    // Stamped before posting: if the database will not take it, nothing is
+    // posted, rather than the same message every ten minutes.
+    const mine = () => db.from('reminder_threads');
+    const claim = await mine().update(stamp).eq('user_id', uid).eq('cohort_id', c.id);
+    if (claim.error) return `${who}: ${claim.error.message}`;
     const r = await gh('POST', `/repos/${ORG}/${t.repo}/issues/${t.issue_number}/comments`, { body });
-    if (r.status >= 300) return `${who}: comment ${r.status}`;
-    await db.from('reminder_threads').update(stamp).eq('user_id', uid).eq('cohort_id', c.id);
+    if (r.status >= 300) {
+      await mine().update({ events_seen_at: t.events_seen_at, last_digest_on: t.last_digest_on }).eq('user_id', uid).eq('cohort_id', c.id);
+      return `${who}: comment ${r.status}`;
+    }
     return null;
   }
   if (!(await isMember(gh, who))) return `${who}: not an organization member`;
@@ -323,22 +352,20 @@ async function deliver(db: any, gh: GH, uid: string, who: string, c: { id: strin
   if (made.status >= 300 && made.status !== 422) return `${who}: repository ${made.status}`;
   const add = await gh('PUT', `/repos/${ORG}/${repo}/collaborators/${encodeURIComponent(who)}`, { permission: 'triage' });
   if (add.status >= 300) return `${who}: access ${add.status}`;
-  const issue = await gh('POST', `/repos/${ORG}/${repo}/issues`, { title: R.issueTitle(c.title), body });
+  // A thread made before but never saved is used again, not made twice. One
+  // that another cohort of the same name already has is not that thread.
+  const theirs = await db.from('reminder_threads').select('issue_number').eq('user_id', uid).eq('repo', repo);
+  if (theirs.error) return `${who}: ${theirs.error.message}`;
+  const title = R.issueTitle(c.title);
+  const open = await gh('GET', `/repos/${ORG}/${repo}/issues?state=open&per_page=50`);
+  const found = R.unsavedThread(open.body, title, theirs.data.map((x: { issue_number: number }) => x.issue_number));
+  const issue = found
+    ? { status: (await gh('POST', `/repos/${ORG}/${repo}/issues/${found.number}/comments`, { body })).status, body: found }
+    : await gh('POST', `/repos/${ORG}/${repo}/issues`, { title, body });
   if (issue.status >= 300) return `${who}: issue ${issue.status}`;
   const saved = await db.from('reminder_threads').insert({ user_id: uid, cohort_id: c.id, repo, issue_number: issue.body.number, ...stamp });
   if (saved.error) return `${who}: ${saved.error.message}`;
   return null;
-}
-
-function github(token: string): GH {
-  return async (method, path, body) => {
-    const res = await fetch('https://api.github.com' + path, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'humanshaped-reminders', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    return { status: res.status, body: res.status === 204 ? null : await res.json().catch(() => null) };
-  };
 }
 
 async function appToken(): Promise<string | null> {

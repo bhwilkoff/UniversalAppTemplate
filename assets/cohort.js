@@ -27,6 +27,7 @@
   function link(href, text) { var a = el('a', null, text); a.href = href; return a; }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
   function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
+  function nowhere() { window.UI.gate($('[data-state="error"]'), 'missing'); show('error'); }
   function safe(u) { return /^https:\/\//.test(u || '') ? u : null; }
   function when(iso) {
     return new Date(iso).toLocaleString(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
@@ -103,9 +104,11 @@
         b.disabled = true;
         db.rpc('leave_cohort', { c: cohort.id }).then(function (r) {
           if (r.error) { b.disabled = false; window.UI.say(msg, 'You could not leave just now: ' + r.error.message, 'problem'); return; }
-          db.functions.invoke('cohort-access', { body: { action: 'leave', cohort_id: cohort.id } }).catch(function () {});
           if (window.HS && window.HS.forgetRoles) window.HS.forgetRoles();
-          location.assign('/');
+          // Waited for, because going at once can cancel it. If it fails, the
+          // server's cleanup list takes the GitHub access away.
+          db.functions.invoke('cohort-access', { body: { action: 'leave', cohort_id: cohort.id } })
+            .catch(function () {}).then(function () { location.assign('/'); });
         });
       }
     });
@@ -319,7 +322,7 @@
   }
 
   function load() {
-    if (!slug) return fail('This page needs to know which cohort to show. Open it from your home page.');
+    if (!slug) return nowhere();
     show('loading');
     db.auth.getSession().then(function (s) {
       session = s.data && s.data.session;
@@ -355,7 +358,10 @@
           // Read on its own: before the table exists, this fails quietly and
           // the ready marks simply do not show.
           db.from('share_confirmations').select('share_id, user_id').eq('cohort_id', cohort.id),
-          db.from('teachers').select('*').eq('user_id', me.id).maybeSingle()
+          db.from('teachers').select('*').eq('user_id', me.id).maybeSingle(),
+          // Which sessions a leader ended, so this page stops saying one is
+          // on. Fails quietly before the table has the column.
+          db.from('show_state').select('*').eq('cohort_id', cohort.id)
         ]).then(function (res) {
           var bad = res.slice(0, 7).filter(function (r) { return r.error; })[0];
           if (bad) return fail('This cohort could not be loaded: ' + bad.error.message);
@@ -371,6 +377,8 @@
           partnerIds = lib.partnersOf(me.id, res[2].data);
           noGitHub = !!(mine && mine.profiles && !mine.profiles.github_login);
           drawChip(mine);
+          var shows = (!res[9].error && res[9].data) || [];
+          res[1].data.forEach(function (s) { s.ended = lib.sessionEnded(s, shows.filter(function (x) { return x.session_id === s.id; })[0]); });
           draw(people, mine, res[1].data, res[2].data, res[3].data, res[4].data, res[5].data);
           drawTalk(res[6].data);
           if (window.Announcements) window.Announcements.draw({ db: db, mount: $('[data-announcements]'), cohort: cohort, me: me, leading: teaching });
@@ -635,7 +643,7 @@
     } else if (state === 'invited') {
       var st = el('p'); st.appendChild(window.UI.status('invitation', 'invited')); box.appendChild(st);
       var inv = link('https://github.com/orgs/humanshaped/invitation', 'Accept the invitation'); inv.className = 'btn-primary';
-      inv.target = '_blank'; inv.rel = 'noopener';
+      window.UI.external(inv);
       actions.appendChild(inv);
       actions.appendChild(askButton('Check again'));
       // Once they accept on GitHub, the page notices on its own: it asks
@@ -815,7 +823,7 @@
       var acts = [];
       var live = t.live && s.number === nextNo;
       if (s.number === nextNo && s.mode !== 'own' && safe(s.meet_url)) { var j = window.UI.link('Join the call', s.meet_url, live ? 'btn-primary small' : 'btn-secondary small'); j.target = '_blank'; j.rel = 'noopener'; acts.push(j); }
-      var past = s.starts_at && new Date(s.starts_at) < new Date() && !live;
+      var past = s.ended || (s.starts_at && new Date(s.starts_at) < new Date() && !live);
       var undated = !s.starts_at && cohort.schedule === 'custom';
       if (undated && leading) {
         var p = polls[s.id];

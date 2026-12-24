@@ -84,9 +84,14 @@
   var UNSAVED = 'hs-plan-unsaved';
   // The add-on's way here (?pick=1): the picker is wider than Meet's panel.
   var fromAddon = /[?&]pick=1/.test(location.search);
+  function keepUnsaved() {
+    try { if (plan && fileId) sessionStorage.setItem(UNSAVED, JSON.stringify({ id: fileId, base: base, mine: whole() })); } catch (e) {}
+  }
+  var misses = 0;
+  window.addEventListener('online', function () { if (misses) { clearTimeout(timer); saveNow(); } });
   function reconnect() {
     // What is on screen but not yet in Drive comes back after the trip, merged.
-    try { if (plan && fileId) sessionStorage.setItem(UNSAVED, JSON.stringify({ id: fileId, base: base, mine: whole() })); } catch (e) {}
+    keepUnsaved();
     D.redirect({ hint: drive && drive.user, install: true }, { go: 'drive', drive: { action: 'open', id: fileId, user: drive && drive.user } });
   }
   function showReconnect() {
@@ -170,7 +175,7 @@
         }
       });
     })
-      .then(function (r) { known = r.revision; stale = false; base = r.file; last = JSON.stringify(r.file); savedEdits = Math.max(savedEdits, at); saveState(edits > savedEdits ? 'saving' : 'saved'); if (note) said(note); if (live) live.saved(known); },
+      .then(function (r) { misses = 0; try { sessionStorage.removeItem(UNSAVED); } catch (x) {} known = r.revision; stale = false; base = r.file; last = JSON.stringify(r.file); savedEdits = Math.max(savedEdits, at); saveState(edits > savedEdits ? 'saving' : 'saved'); if (note) said(note); if (live) live.saved(known); },
         function (e) {
           if (e && e.reconnect) return showReconnect();
           saveState('unsaved');
@@ -183,6 +188,13 @@
             return;
           }
           said(e.message, 'problem');
+          // A dropped connection or a Drive server error saves again on its
+          // own, waiting longer each time, and at once when back online. The
+          // unsaved copy is kept, as reconnect() does, in case the tab goes.
+          if (e && (e.name === 'TypeError' || e.status >= 500 || e.status === 429)) {
+            keepUnsaved();
+            clearTimeout(timer); timer = setTimeout(saveNow, Math.min(10000 * Math.pow(2, misses++), 300000));
+          }
         })
       .then(function () { saving = null; if (again) { again = false; saveNow(); } });
   }
@@ -427,7 +439,7 @@
     rail.appendChild(list);
     var add = U.button('', 'plan-add', function () { openAdd(add); });
     add.appendChild(U.icon('plus')); add.appendChild(el('span', null, 'Add a part'));
-    add.setAttribute('aria-haspopup', 'true');
+    add.setAttribute('aria-haspopup', 'menu'); add.setAttribute('aria-expanded', 'false');
     rail.appendChild(add);
     // Past runs: each time the session was run in Meet, as the host's panel
     // kept it in this file (PLAN-DESIGN.md, The file). Only once there is one.
@@ -514,6 +526,10 @@
       menu.appendChild(gs);
     }
     anchor.after(menu);
+    U.roving(menu);
+    anchor.setAttribute('aria-expanded', 'true');
+    var gone = new MutationObserver(function () { if (!menu.isConnected) { anchor.setAttribute('aria-expanded', 'false'); gone.disconnect(); } });
+    gone.observe(anchor.parentNode, { childList: true });
     var first = menu.querySelector('button'); if (first) first.focus();
     function close(e) { if (!menu.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) { menu.remove(); document.removeEventListener('click', close, true); } }
     setTimeout(function () { document.addEventListener('click', close, true); });

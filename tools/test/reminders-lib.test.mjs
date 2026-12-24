@@ -8,6 +8,14 @@ const Z = 'America/Denver';
 const at = (s) => new Date(s);
 const base = { zone: Z, hasItems: true, lastOn: null };
 
+test('a thread made and never saved is found, and one another cohort has is not', () => {
+  const title = R.issueTitle('Fall');
+  const issues = [{ number: 3, title }, { number: 7, title: R.issueTitle('Spring') }, { number: 9, title }];
+  assert.equal(R.unsavedThread(issues, title, [3]).number, 9);
+  assert.equal(R.unsavedThread(issues, title, [3, 9]), null);
+  assert.equal(R.unsavedThread({ message: 'no answer' }, title, []), null);
+});
+
 test('every open item starts with what to do and has a direct link', () => {
   assert.deepEqual(R.line({ kind: 'prep', slug: 'c', session_number: 2, amount: 3 }), { text: 'Answer 3 questions before Week 2', href: '/session/?c=c&s=2' });
   assert.equal(R.line({ kind: 'prep', slug: 'c', session_number: 2, amount: 1 }).text, 'Answer 1 question before Week 2');

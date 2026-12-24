@@ -21,8 +21,8 @@
 //   GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_INSTALLATION_ID
 // Supabase provides SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY itself.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import { createAppAuth } from 'npm:@octokit/auth-app@7';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { createAppAuth } from 'npm:@octokit/auth-app@7.2.2';
 import { ORG, plan, outcome, wantedRole, repoName, collaboratorRequest, roleOutcome, syncStep } from './plan.js';
 import {
   mayProvision, namesFor, stepsFor, repoRequest, teamRequest, teamReadRequest,

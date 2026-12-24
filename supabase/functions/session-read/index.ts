@@ -10,9 +10,9 @@
 //
 // Secrets: REMINDERS_KEY, GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY,
 // GITHUB_APP_INSTALLATION_ID.
-import { createClient } from 'npm:@supabase/supabase-js@2';
-import { createAppAuth } from 'npm:@octokit/auth-app@7';
-import { createRemoteJWKSet, jwtVerify } from 'npm:jose@5';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { createAppAuth } from 'npm:@octokit/auth-app@7.2.2';
+import { createRemoteJWKSet, jwtVerify } from 'npm:jose@5.10.0';
 import { WORKFLOW, WORKFLOW_PATH } from '../_shared/session-read-workflow.js';
 import { ISSUER, AUDIENCE, callerOk, clean, cleanWords, driveId, due, fullName, captionsUrls, hasAsrTrack, captionsFrom, captionsDue, startFailed, MOST_TRIES } from './logic.js';
 

@@ -126,17 +126,7 @@
     });
   }
 
-  // Every picture of a cohort, before the cohort itself is deleted: once it
-  // is gone, nobody teaches it, so nobody could remove them after.
-  function forgetCohort(db, cohortId) {
-    if (!db || !db.storage || !cohortId) return Promise.resolve(0);
-    return db.storage.from(BUCKET).list(cohortId, { limit: 1000 }).then(function (l) {
-      var dirs = ((l && l.data) || []).filter(function (f) { return f && !f.id; }).map(function (f) { return f.name; });
-      return Promise.all(dirs.map(function (d) { return forget(db, cohortId, d); }));
-    }).then(function (ns) { return (ns || []).reduce(function (a, b) { return a + b; }, 0); }, function () { return 0; });
-  }
-
-  var api = { BUCKET: BUCKET, prepare: prepare, upload: upload, tidy: tidy, forget: forget, forgetCohort: forgetCohort, unused: unused, shrink: shrink };
+  var api = { BUCKET: BUCKET, prepare: prepare, upload: upload, tidy: tidy, forget: forget, unused: unused, shrink: shrink };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DeckPictures = api;
 })(typeof window !== 'undefined' ? window : globalThis);

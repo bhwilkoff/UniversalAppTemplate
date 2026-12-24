@@ -48,7 +48,7 @@
   // Every page of a PDF as a picture about 1600 pixels wide.
   function pdfPages(file, onPage) {
     return loadPdfJs().then(function (pdfjs) {
-      return file.arrayBuffer().then(function (buf) { return pdfjs.getDocument({ data: buf }).promise; });
+      return file.arrayBuffer().then(function (buf) { return pdfjs.getDocument({ data: buf, isEvalSupported: false }).promise; });
     }).then(function (doc) {
       var n = Math.min(doc.numPages, P.MAX_PAGES), out = [], i = 1;
       function next() {

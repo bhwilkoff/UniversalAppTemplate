@@ -358,13 +358,13 @@
   });
   $('[data-made-copy]').addEventListener('click', function (e) {
     var text = e.target.dataset.mails;
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { e.target.textContent = 'Copied'; setTimeout(function () { e.target.textContent = 'Copy their addresses'; }, 2000); });
+    if (navigator.clipboard) { var mails = e.target; navigator.clipboard.writeText(text).then(function () { window.UI.copied(mails, 'Addresses copied'); }); }
   });
 
   $('[data-detail-zone]').addEventListener('change', function (e) { zone = e.target.value; picked = null; $('[data-who]').replaceChildren(); drawHost(); drawGrid(); drawMake(false); });
   $('[data-copy-share]').addEventListener('click', function (e) {
     var input = $('[data-share-link]');
-    if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(function () { e.target.textContent = 'Copied'; setTimeout(function () { e.target.textContent = 'Copy the link'; }, 2000); }, function () { input.select(); });
+    if (navigator.clipboard) { var share = e.target; navigator.clipboard.writeText(input.value).then(function () { window.UI.copied(share); }, function () { input.select(); }); }
     else input.select();
   });
   $('[data-toggle-open]').addEventListener('click', function () {

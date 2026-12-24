@@ -16,7 +16,7 @@
 //
 // Supabase provides SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY itself.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 import { convert } from './convert.js';
 
 const ALLOWED_ORIGINS = ['https://humanshaped.org', 'https://www.humanshaped.org'];

@@ -16,8 +16,8 @@
     "stamp": "20261214q0wa"
   },
   "assets/addon.js": {
-    "hash": "4473990c6346",
-    "stamp": "20261214izqr"
+    "hash": "b85bfee03574",
+    "stamp": "202612241f5i"
   },
   "assets/admin-lib.js": {
     "hash": "1af109fac1e3",
@@ -36,8 +36,8 @@
     "stamp": "20261022j"
   },
   "assets/announcements.js": {
-    "hash": "b377d5750523",
-    "stamp": "20261112b"
+    "hash": "600c520ab225",
+    "stamp": "20261223qneb"
   },
   "assets/apple-touch-icon.png": {
     "hash": "b0a846bc4014",
@@ -72,8 +72,8 @@
     "stamp": "20261022a"
   },
   "assets/board-pages.js": {
-    "hash": "6c916a287710",
-    "stamp": "20261211q1"
+    "hash": "ba4091829a7a",
+    "stamp": "202612231fof"
   },
   "assets/board-room.js": {
     "hash": "de069c4b4d8f",
@@ -92,8 +92,8 @@
     "stamp": "20261124i"
   },
   "assets/board.js": {
-    "hash": "e3de73ef1b69",
-    "stamp": "20261210d"
+    "hash": "8bed1f402f4b",
+    "stamp": "2026122312to"
   },
   "assets/breakouts-lib.js": {
     "hash": "613f8aa0f606",
@@ -112,16 +112,16 @@
     "stamp": "20261209za"
   },
   "assets/card.js": {
-    "hash": "7de75d59c889",
-    "stamp": "20261208e"
+    "hash": "6a5eed0985a5",
+    "stamp": "20261223tiia"
   },
   "assets/chat-lib.js": {
     "hash": "d0d0da18f3b8",
     "stamp": "20261208e"
   },
   "assets/chat-view.js": {
-    "hash": "b15a1cc48038",
-    "stamp": "20261204id"
+    "hash": "94d124a36b52",
+    "stamp": "2026122315ah"
   },
   "assets/class-channel.js": {
     "hash": "58dc9ca4cbd0",
@@ -148,8 +148,8 @@
     "stamp": "20261208e"
   },
   "assets/cohort-lib.js": {
-    "hash": "41cc258e2e24",
-    "stamp": "20261214i98d"
+    "hash": "0e1cf2f029d1",
+    "stamp": "202612243wyz"
   },
   "assets/cohort-nav.js": {
     "hash": "51d671763f28",
@@ -164,8 +164,8 @@
     "stamp": "20261022y"
   },
   "assets/cohort.js": {
-    "hash": "cdf670f28b92",
-    "stamp": "202612141l5a"
+    "hash": "8d8cffbf4424",
+    "stamp": "20261224139w"
   },
   "assets/cohorts.js": {
     "hash": "46971b0879c8",
@@ -200,12 +200,12 @@
     "stamp": "20261107a"
   },
   "assets/deck-pictures.js": {
-    "hash": "c2922955efcb",
-    "stamp": "20261127a"
+    "hash": "571522f852a9",
+    "stamp": "20261223o5ud"
   },
   "assets/delete-flow.js": {
-    "hash": "d06395f48fac",
-    "stamp": "20261215a"
+    "hash": "171994b16e3a",
+    "stamp": "202612236eql"
   },
   "assets/delete-lib.js": {
     "hash": "c5a7854fb657",
@@ -216,8 +216,8 @@
     "stamp": "20261130j"
   },
   "assets/discussions.js": {
-    "hash": "ca3692ffd9f1",
-    "stamp": "20261208e"
+    "hash": "b320ae570c77",
+    "stamp": "202612231dp9"
   },
   "assets/exchange-drive.js": {
     "hash": "14cf1937af36",
@@ -240,8 +240,8 @@
     "stamp": "20261022a"
   },
   "assets/exchange.js": {
-    "hash": "f916b502471a",
-    "stamp": "202612141x42"
+    "hash": "0588a47f483f",
+    "stamp": "202612231j9w"
   },
   "assets/favicon.svg": {
     "hash": "3ea553cb9d3c",
@@ -344,12 +344,12 @@
     "stamp": "20261208"
   },
   "assets/open-room.js": {
-    "hash": "fd1f959c1fee",
-    "stamp": "202612141y8d"
+    "hash": "8f246a426289",
+    "stamp": "2026122313pt"
   },
   "assets/panel-controls.js": {
-    "hash": "e639755107e2",
-    "stamp": "202612141rvn"
+    "hash": "683ef09ff1d8",
+    "stamp": "20261224sxa6"
   },
   "assets/panel-frame.js": {
     "hash": "88d7e382d790",
@@ -360,8 +360,8 @@
     "stamp": "20261214wclt"
   },
   "assets/part-card-lib.js": {
-    "hash": "0165da88c09f",
-    "stamp": "20261214dynw"
+    "hash": "c8862e70227b",
+    "stamp": "202612241jmz"
   },
   "assets/part-card.js": {
     "hash": "96d38c3de857",
@@ -388,8 +388,8 @@
     "stamp": "20261209e1g"
   },
   "assets/plan.js": {
-    "hash": "e3e2d02708e7",
-    "stamp": "202612141r8a"
+    "hash": "4a2bd1ea1473",
+    "stamp": "20261223kkvi"
   },
   "assets/platform.js": {
     "hash": "a239ac702861",
@@ -400,8 +400,8 @@
     "stamp": "20261203c"
   },
   "assets/pptx-import.js": {
-    "hash": "de64ff8cd6c6",
-    "stamp": "20261211q1"
+    "hash": "9f1c53f22640",
+    "stamp": "20261223185b"
   },
   "assets/prework-lib.js": {
     "hash": "99b2f848e3a9",
@@ -436,8 +436,8 @@
     "stamp": "20261022j"
   },
   "assets/question-view.js": {
-    "hash": "8b60c005c47d",
-    "stamp": "20261212u2"
+    "hash": "6ea89ff2f102",
+    "stamp": "20261223upc7"
   },
   "assets/quiz-lib.js": {
     "hash": "7d2cb0683e0a",
@@ -456,16 +456,16 @@
     "stamp": "20261107a"
   },
   "assets/record-lib.js": {
-    "hash": "680c611f2e9a",
-    "stamp": "20261204rr"
+    "hash": "4eb8517cc68d",
+    "stamp": "20261223lub8"
   },
   "assets/record.js": {
-    "hash": "5b763afb49be",
-    "stamp": "20261204rr"
+    "hash": "04e9d02c1933",
+    "stamp": "202612231d2s"
   },
   "assets/reminders-lib.js": {
-    "hash": "a4b0df20b74f",
-    "stamp": "2026121419p1"
+    "hash": "1414478f3854",
+    "stamp": "202612235kkd"
   },
   "assets/render.js": {
     "hash": "258555f6b421",
@@ -488,8 +488,8 @@
     "stamp": "20261212m1"
   },
   "assets/room-page.js": {
-    "hash": "a22d24beb94d",
-    "stamp": "2026121318zx"
+    "hash": "98a692a1ca41",
+    "stamp": "2026122316cs"
   },
   "assets/room-posts-lib.js": {
     "hash": "da4b23158d62",
@@ -568,8 +568,8 @@
     "stamp": "20261111i"
   },
   "assets/session.js": {
-    "hash": "08142a39488d",
-    "stamp": "2026121428p2"
+    "hash": "c379053b55a2",
+    "stamp": "202612241i8i"
   },
   "assets/share.js": {
     "hash": "bdd8af5fe017",
@@ -584,16 +584,16 @@
     "stamp": "20261005c"
   },
   "assets/show-builder.js": {
-    "hash": "5f9bd0ad6715",
-    "stamp": "20261214qj0a"
+    "hash": "e051cb0d3525",
+    "stamp": "202612231q8n"
   },
   "assets/show-lib.js": {
     "hash": "f8b38e4d67af",
     "stamp": "202612141x07"
   },
   "assets/show-run.js": {
-    "hash": "9bd9a6e29a15",
-    "stamp": "20261208b"
+    "hash": "78cb966afd95",
+    "stamp": "20261224xil8"
   },
   "assets/show-view-lib.js": {
     "hash": "9fa07d4f127a",
@@ -608,8 +608,8 @@
     "stamp": "20261208a"
   },
   "assets/showcase.js": {
-    "hash": "afc8f22fd4d6",
-    "stamp": "20261022j"
+    "hash": "f56ac58eee81",
+    "stamp": "202612231w3e"
   },
   "assets/signals-lib.js": {
     "hash": "ffb1132e09e9",
@@ -620,12 +620,12 @@
     "stamp": "20261210p1"
   },
   "assets/site.css": {
-    "hash": "2f324acc4df3",
-    "stamp": "20261214d3fk"
+    "hash": "7f601371ce89",
+    "stamp": "20261223zcbd"
   },
   "assets/site.js": {
-    "hash": "34136cb229a8",
-    "stamp": "20261214eg66"
+    "hash": "f1d2745cc8af",
+    "stamp": "202612231v3h"
   },
   "assets/slide-editor.js": {
     "hash": "a6c42c82ecaf",
@@ -664,12 +664,12 @@
     "stamp": "20261215a"
   },
   "assets/teach-cohort-form.js": {
-    "hash": "11b8c1fe0ea7",
-    "stamp": "202612144x0m"
+    "hash": "000b4335fea1",
+    "stamp": "20261223ftit"
   },
   "assets/teach-cohort.js": {
-    "hash": "34fa7e940d52",
-    "stamp": "20261214ep6q"
+    "hash": "c5ad250e1320",
+    "stamp": "202612231iuj"
   },
   "assets/teach-feedback.js": {
     "hash": "1eaeaf655f90",
@@ -712,8 +712,8 @@
     "stamp": "20261214lqe5"
   },
   "assets/teach-times-poll.js": {
-    "hash": "ae6f4b095051",
-    "stamp": "202612141ced"
+    "hash": "2f2f61351304",
+    "stamp": "20261223d3bg"
   },
   "assets/teach-times.js": {
     "hash": "a46b64e7d966",
@@ -740,12 +740,12 @@
     "stamp": "202612141s18"
   },
   "assets/times.js": {
-    "hash": "b9e0a7a25596",
-    "stamp": "202612141fko"
+    "hash": "ed1f539e52e2",
+    "stamp": "202612231tsj"
   },
   "assets/ui.js": {
-    "hash": "5c75d9296ee3",
-    "stamp": "20261217pnk6"
+    "hash": "91ec16b0e5ea",
+    "stamp": "2026122314hk"
   },
   "assets/vendor/deck-kit.js": {
     "hash": "809670261a0a",

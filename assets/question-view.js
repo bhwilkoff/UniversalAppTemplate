@@ -592,6 +592,43 @@
   //   o: { svg or url (and alt), mine: [{ x, y }], all: [{ x, y }], max,
   //        onChange(dots) to let this person place theirs }
   // Returns { el, set(mine, all) }.
+  // What the picture shows, in words: its alt text, or a slide's own text.
+  // A picture with the img role hides what is inside it, so the label says it.
+  function pictureWords(o) {
+    if (o.alt) return String(o.alt);
+    var out = [], re = /<(title|desc|text)\b[^>]*>([\s\S]*?)<\/\1>/g, m;
+    while ((m = re.exec(o.svg || ''))) { var t = m[2].replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim(); if (t) out.push(t); }
+    return out.join(' ').slice(0, 400);
+  }
+  function describe(o, said, fallback) {
+    var words = pictureWords(o);
+    return [words ? words.replace(/[.\s]*$/, '.') : '', said || fallback].filter(Boolean).join(' ');
+  }
+  // The keyboard's way to answer on a picture: arrows move a ring (Shift for
+  // larger steps), and Enter or Space acts where it is.
+  function keyRing(box, pic, host, o) {
+    var at = { x: 0.5, y: 0.5 }, ring = el('span', 'dot-ring');
+    var heard = el('span', 'visually-hidden'); heard.setAttribute('role', 'status');
+    box.appendChild(heard);
+    function place() { ring.style.left = (at.x * 100) + '%'; ring.style.top = (at.y * 100) + '%'; }
+    function tell() { heard.textContent = 'Across ' + Math.round(at.x * 100) + ', down ' + Math.round(at.y * 100) + '.'; }
+    pic.setAttribute('tabindex', '0');
+    pic.addEventListener('focus', function () { if (pic.matches && !pic.matches(':focus-visible')) return; place(); host.appendChild(ring); });
+    pic.addEventListener('blur', function () { ring.remove(); if (o.leave) o.leave(); });
+    pic.addEventListener('keydown', function (ev) {
+      var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+      if (d) {
+        ev.preventDefault();
+        var step = ev.shiftKey ? 0.1 : 0.02;
+        at = { x: Math.min(1, Math.max(0, at.x + d[0] * step)), y: Math.min(1, Math.max(0, at.y + d[1] * step)) };
+        place(); host.appendChild(ring); tell();
+        if (o.move) o.move(at);
+      } else if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault(); host.appendChild(ring); o.act(at);
+      } else if ((ev.key === 'Backspace' || ev.key === 'Delete') && o.undo) { ev.preventDefault(); o.undo(); }
+      else if (ev.key === 'Escape' && o.leave) { ev.preventDefault(); o.leave(); }
+    });
+  }
   function dotField(o) {
     o = o || {};
     var max = L.dotCount(o.max);
@@ -623,9 +660,16 @@
       all.forEach(function (d) { layer.appendChild(dot(d, 'dot')); });
       mine.forEach(function (d) { layer.appendChild(dot(d, 'dot is-mine')); });
       var said = mine.length ? (mine.length === 1 ? 'Your dot is placed.' : 'Your ' + mine.length + ' dots are placed.') : '';
-      pic.setAttribute('aria-label', [all.length ? L.counted(all.length, 'dot', 'dots') + ' on the picture, with no names.' : '', said].filter(Boolean).join(' ') || 'The picture to put a dot on');
+      var state = [all.length ? L.counted(all.length, 'dot', 'dots') + ' on the picture, with no names.' : '', said].filter(Boolean).join(' ');
+      pic.setAttribute('aria-label', describe(o, state, 'The picture to put a dot on') + (o.onChange ? ' Arrow keys move, and Enter places a dot.' : ''));
     };
-    pic.setAttribute('role', 'img');
+    // application lets the arrow keys reach the page from a screen reader.
+    pic.setAttribute('role', o.onChange ? 'application' : 'img');
+    // The ring has its own layer: drawing the dots empties theirs.
+    var rings = el('div', 'dot-layer');
+    pic.appendChild(rings);
+    if (o.onChange) keyRing(box, pic, rings, { act: function (at) { put(at, pic.getBoundingClientRect()); },
+      undo: function () { if (!mine.length) return; mine = mine.slice(0, -1); draw(); o.onChange(mine.slice()); } });
     function put(d, r) {
       if (mine.length < max) mine = mine.concat([d]);
       else {
@@ -732,9 +776,10 @@
       mine.forEach(function (m) { stroke(m.pts, true); });
       if (live && live.length) stroke(live.length > 1 ? live : [live[0], [live[0][0] + 0.002, live[0][1]]], true);
       var said = mine.length ? (mine.length === 1 ? 'Your mark is drawn.' : 'Your ' + mine.length + ' marks are drawn.') : '';
-      pic.setAttribute('aria-label', [all.length ? L.counted(all.length, 'mark', 'marks') + ' on the picture, with no names.' : '', said].filter(Boolean).join(' ') || 'The picture to draw on');
+      var state = [all.length ? L.counted(all.length, 'mark', 'marks') + ' on the picture, with no names.' : '', said].filter(Boolean).join(' ');
+      pic.setAttribute('aria-label', describe(o, state, 'The picture to draw on') + (o.onChange ? ' Press Enter to start a line, move with the arrow keys, and press Enter to finish it.' : ''));
     };
-    pic.setAttribute('role', 'img');
+    pic.setAttribute('role', o.onChange ? 'application' : 'img');
     if (o.onChange) {
       var at = function (ev) {
         var r = pic.getBoundingClientRect();
@@ -772,6 +817,14 @@
         o.onChange(mine.map(function (m) { return { pts: m.pts.slice() }; }));
       };
       pic.addEventListener('pointerup', function (ev) { if (touch && ev.pointerId !== pointer) return; finish(); });
+      var rings = el('div', 'dot-layer');
+      pic.appendChild(rings);
+      keyRing(box, pic, rings, {
+        act: function (p) { if (live) return finish(); live = L.markPoint([], [p.x, p.y]); draw(); },
+        move: function (p) { if (live) { live = L.markPoint(live, [p.x, p.y]); draw(); } },
+        leave: function () { finish(); },
+        undo: function () { if (live || !mine.length) return; mine = mine.slice(0, -1); draw(); o.onChange(mine.map(function (m) { return { pts: m.pts.slice() }; })); }
+      });
       // A touch the browser took for a scroll or a system gesture saves nothing.
       pic.addEventListener('pointercancel', touch ? function (ev) { if (ev.pointerId !== pointer || !live) return; live = null; box.classList.remove('is-drawing'); draw(); } : finish);
       if (touch) {

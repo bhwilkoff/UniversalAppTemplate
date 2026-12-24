@@ -20,6 +20,7 @@
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function show(state) { root.querySelectorAll('.account-state').forEach(function (s) { s.hidden = s.getAttribute('data-state') !== state; }); }
   function fail(m) { $('[data-error-text]').textContent = m; show('error'); }
+  function nowhere() { window.UI.gate($('[data-state="error"]'), 'missing'); show('error'); }
   function safe(u) { return /^https:\/\//.test(u || '') ? u : null; }
   function link(text, href, cls, external) {
     var a = el('a', cls || null, text); a.href = href;
@@ -42,7 +43,7 @@
   var bringReady = Promise.resolve(null);
 
   function load() {
-    if (!slug) return fail('This page needs to know which session to show. Open it from your cohort’s Sessions.');
+    if (!slug) return nowhere();
     show('loading');
     db.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) return show('signed-out');
@@ -76,21 +77,25 @@
           // its hour (found in the loop's live test: running over, the page
           // said Finished and took away Join the call).
           var ends = session.starts_at ? Date.parse(session.starts_at) + cohort.session_minutes * 60000 : null;
-          if (live || ends == null || ends > Date.now() || ends < Date.now() - 3 * 3600000) return draw(cohort, sessions, session, live, leading);
-          return db.from('show_state').select('current_scene, updated_at').eq('session_id', session.id).maybeSingle().then(function (st) {
+          // A leader who ended it has the last word, before its hour is out
+          // or after.
+          var begun = session.starts_at && Date.parse(session.starts_at) - 10 * 60000 <= Date.now();
+          if (ends != null && (!begun || ends < Date.now() - 3 * 3600000)) return draw(cohort, sessions, session, live, leading);
+          return db.from('show_state').select('*').eq('session_id', session.id).maybeSingle().then(function (st) {
             var row = st && st.data;
-            var running = !!(row && row.current_scene && Date.parse(row.updated_at) > Date.now() - 45 * 60000);
-            draw(cohort, sessions, session, running, leading);
-          }, function () { draw(cohort, sessions, session, false, leading); });
+            if (lib.sessionEnded(session, row)) return draw(cohort, sessions, session, false, leading, true);
+            var running = ends != null && ends < Date.now() && !!(row && row.current_scene && Date.parse(row.updated_at) > Date.now() - 45 * 60000);
+            draw(cohort, sessions, session, live || running, leading);
+          }, function () { draw(cohort, sessions, session, live, leading); });
         });
       });
     }).catch(function (err) { fail('This could not load: ' + (err && err.message ? err.message : 'no details') + '.'); });
   }
 
-  function draw(cohort, sessions, session, live, leading) {
+  function draw(cohort, sessions, session, live, leading, ended) {
     K.cohort = cohort;
     var ends = session.starts_at ? Date.parse(session.starts_at) + cohort.session_minutes * 60000 : null;
-    var finished = !live && ends != null && ends < Date.now();
+    var finished = !!ended || (!live && ends != null && ends < Date.now());
     document.title = lib.sessionTitle(session, cohort) + ', ' + cohort.title + ' | Human Shaped';
     $('[data-title]').textContent = lib.sessionTitle(session, cohort);
 
@@ -749,7 +754,7 @@
     ul.hidden = !reads.length;
     reads.forEach(function (r) {
       var li = el('li');
-      if (r.url && safe(r.url)) { var a = el('a', null, r.title); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; li.appendChild(a); }
+      if (r.url && safe(r.url)) { var a = el('a', null, r.title); a.href = r.url; li.appendChild(window.UI.external(a)); }
       else li.appendChild(el('span', null, r.title));
       if (r.note) li.appendChild(el('p', 'small', r.note));
       ul.appendChild(li);

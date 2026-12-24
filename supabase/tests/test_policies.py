@@ -2438,6 +2438,24 @@ def main():
     check("a teacher's agent cannot start a show", not attempt(ben_agent, start, (ro1, roc, "arrive")))
     check("a teacher's agent cannot end the show",
           attempt(ben_agent, "delete from public.show_state where session_id = %s returning session_id", (r1,)) and last_rows == [])
+    # Ending the session (migration 20261226040000).
+    ben = as_user("ben")
+    ended = "update public.show_state set ended_at = '2000-01-01' where session_id = %s returning ended_at > now() - interval '1 minute'"
+    check("a teacher ends the session, at the database's own time, not the one the page sends",
+          attempt(ben, ended, (r1,)) and last_rows == [(True,)])
+    check("a clock or a pin leaves it ended",
+          attempt(ben, "update public.show_state set scene_started_at = now(), stage = 'welcome' where session_id = %s returning ended_at is not null", (r1,)) and last_rows == [(True,)])
+    check("moving the show starts it again",
+          attempt(ben, "update public.show_state set current_scene = 'check' where session_id = %s returning ended_at", (r1,)) and last_rows == [(None,)])
+    attempt(ben, ended, (r1,))
+    check("so does moving a slide",
+          attempt(ben, "update public.show_state set slide = slide + 1 where session_id = %s returning ended_at", (r1,)) and last_rows == [(None,)])
+    attempt(ben, ended, (r1,))
+    check("a teacher takes the end back",
+          attempt(ben, "update public.show_state set ended_at = null where session_id = %s returning ended_at", (r1,)) and last_rows == [(None,)])
+    bea = as_user("bea")
+    check("a learner cannot end the session",
+          attempt(bea, "update public.show_state set ended_at = now() where session_id = %s returning session_id", (r1,)) and last_rows == [])
     ben = as_user("ben")
     attempt(ben, start, (ro1, roc, "arrive"))
     ben.execute("update public.cohorts set status = 'finished' where id = %s", (rc,))
@@ -4956,7 +4974,7 @@ def main():
 
     # The list: every table that points at a person is moved or left behind on purpose.
     MOVED = sorted(f"{t}.{c}" for t, c in re.findall(r"\['(\w+)', '(\w+)'\]", (ROOT / "migrations" / "20261218010000_session_polls.sql").read_text()))
-    LEFT = ['app_hides.hidden_by', 'boards.created_by', 'boards.updated_by', 'breakout_setups.updated_by', 'builder_app_hides.hidden_by', 'call_runs.set_by', 'cohort_announcements.author_id', 'cohort_teachers.user_id', 'cohorts.calendar_owner', 'cohorts.created_by', 'course_imports.created_by', 'credentials.issued_by', 'credentials.user_id', 'exchanges.created_by', 'github_access.user_id', 'live_checks.created_by', 'live_requests.going_by', 'live_room_state.presenter', 'live_room_state.updated_by', 'live_signals.created_by', 'open_item_dismissals.user_id', 'questions.owner_id', 'recognitions.given_by', 'recognitions.user_id', 'repo_roles.set_by', 'repo_roles.user_id', 'role_changes.actor', 'role_changes.subject', 'room_posts.user_id', 'room_recordings.created_by', 'room_sends.created_by', 'scene_decks.updated_by', 'scene_notes.updated_by', 'scenes.created_by', 'session_notes.saved_by', 'setup_requests.requested_by', 'show_state.updated_by', 'surveys.created_by', 'teacher_notes.author_id', 'teacher_requests.decided_by', 'teacher_requests.user_id', 'teachers.invited_by', 'teachers.user_id', 'time_poll_answers.joined_by', 'time_polls.created_by', 'workbook_answers.updated_by']
+    LEFT = ['app_hides.hidden_by', 'boards.created_by', 'boards.updated_by', 'breakout_setups.updated_by', 'builder_app_hides.hidden_by', 'calendar_cancellations.owner', 'call_runs.set_by', 'cohort_announcements.author_id', 'cohort_teachers.user_id', 'cohorts.calendar_owner', 'cohorts.created_by', 'course_imports.created_by', 'credentials.issued_by', 'credentials.user_id', 'exchanges.created_by', 'github_access.user_id', 'live_checks.created_by', 'live_requests.going_by', 'live_room_state.presenter', 'live_room_state.updated_by', 'live_signals.created_by', 'open_item_dismissals.user_id', 'questions.owner_id', 'recognitions.given_by', 'recognitions.user_id', 'repo_roles.set_by', 'repo_roles.user_id', 'role_changes.actor', 'role_changes.subject', 'room_posts.user_id', 'room_recordings.created_by', 'room_sends.created_by', 'scene_decks.updated_by', 'scene_notes.updated_by', 'scenes.created_by', 'session_notes.saved_by', 'setup_requests.requested_by', 'show_state.updated_by', 'surveys.created_by', 'teacher_notes.author_id', 'teacher_requests.decided_by', 'teacher_requests.user_id', 'teachers.invited_by', 'teachers.user_id', 'time_poll_answers.joined_by', 'time_polls.created_by', 'workbook_answers.updated_by']
     as_system()
     msx("""select cl.relname || '.' || a.attname
                     from pg_constraint con join pg_class cl on cl.oid = con.conrelid join pg_namespace n on n.oid = cl.relnamespace
@@ -5851,6 +5869,139 @@ def main():
     check("the leader still can",
           attempt(as_user("di"), "select public.run_in_call('prv-priv-prv', %s)", (s1,)))
     as_system()
+
+    # What leaving and deleting leave to do outside the database (20261226020000).
+    def jobs(kind):
+        su.execute("reset role")
+        su.execute("select payload from public.cleanup_jobs where kind = %s order by id", (kind,))
+        return [r[0] for r in su.fetchall()]
+
+    lee, lou = str(uuid.uuid4()), str(uuid.uuid4())
+    for uid, login in ((lee, "lee-gh"), (lou, "lou-gh")):
+        su.execute("reset role")
+        su.execute("insert into auth.users (id, raw_app_meta_data) values (%s, '{}')", (uid,))
+        su.execute("update public.profiles set github_login = %s where id = %s", (login, uid))
+    people["lee"], people["lou"] = lee, lou
+    su.execute("reset role")
+    su.execute("insert into public.teachers (user_id) values (%s) on conflict do nothing", (lou,))
+    su.execute("insert into public.cohorts (slug, title, created_by, status, github_repo, github_team, calendar_by, calendar_owner) values ('tidy', 'Tidy', %s, 'running', 'humanshaped/tidy', 'tidy', 'leader', %s) returning id", (lou, lou))
+    tidy = su.fetchone()[0]
+    su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (tidy, lou))
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (tidy, lee))
+    su.execute("insert into public.github_access (cohort_id, user_id, state) values (%s, %s, 'member'), (%s, %s, 'member')", (tidy, lee, tidy, lou))
+    su.execute("delete from public.cleanup_jobs")
+    attempt(as_user("lee"), "select public.leave_cohort(%s)", (tidy,))
+    left = jobs("github-access")
+    check("leaving writes down the GitHub access to take away",
+          [(j["login"], j["team"], j["repo"]) for j in left] == [("lee-gh", "tidy", "humanshaped/tidy")])
+    check("nobody signed in reads that list",
+          not attempt(as_user("lou"), "select * from public.cleanup_jobs") or last_rows == [])
+
+    su.execute("reset role")
+    su.execute("delete from public.cleanup_jobs")
+    su.execute("update public.enrollments set status = 'enrolled' where cohort_id = %s and user_id = %s", (tidy, lee))
+    su.execute("insert into public.reminder_threads (user_id, cohort_id, repo, issue_number) values (%s, %s, 'reminders-lee-gh', 1)", (lee, tidy))
+    check("an account is deleted", attempt(as_user("lee"), "select public.delete_my_account()"))
+    repos = sorted(j["repo"] for j in jobs("github-access") if j["login"] == "lee-gh")
+    check("and its cohort and reminders access is still written down", repos == ["humanshaped/reminders-lee-gh", "humanshaped/tidy"])
+
+    su.execute("reset role")
+    su.execute("insert into public.sessions (cohort_id, number, starts_at, title, calendar_event_id) values (%s, 1, now() + interval '2 days', 'One', 'ev-one'), (%s, 2, now() + interval '9 days', 'Two', 'ev-two') returning id", (tidy, tidy))
+    one, two = [r[0] for r in su.fetchall()]
+    su.execute("delete from public.cleanup_jobs")
+    check("a leader deletes a session on their calendar", attempt(as_user("lou"), "select public.delete_session(%s)", (one,)))
+    l = as_user("lou"); l.execute("select event_id from public.my_calendar_work(%s) where want = 'cancel'", (tidy,))
+    check("and its event is still theirs to cancel", l.fetchall() == [("ev-one",)])
+    check("they say it is cancelled", attempt(as_user("lou"), "select public.my_calendar_done(%s, null, null, 'cancel', null, true)", (one,)))
+    l = as_user("lou"); l.execute("select count(*) from public.my_calendar_work(%s) where want = 'cancel'", (tidy,))
+    check("and it is not asked for again", l.fetchall() == [(0,)])
+
+    su.execute("reset role")
+    su.execute("update public.cohorts set calendar_by = 'meet' where id = %s", (tidy,))
+    check("the cohort is deleted", attempt(as_user("lou"), "select public.delete_cohort(%s)", (tidy,)))
+    check("its repository is queued to be archived", jobs("github-archive") == [{"repo": "humanshaped/tidy"}])
+    check("and its files to be removed", sorted(j["bucket"] for j in jobs("files")) == ["board-files", "deck-pictures", "workbook-files"])
+    su.execute("select event_id from public.calendar_work(100) where want = 'cancel' and slug = 'tidy'")
+    check("meet@'s script is still told to cancel the event", su.fetchall() == [("ev-two",)])
+    su.execute("select public.calendar_cancelled(%s)", (two,))
+    su.execute("select count(*) from public.calendar_work(100) where slug = 'tidy'")
+    check("and not again once it has", su.fetchone() == (0,))
+
+    # A deleted cohort's events go with a calendar its leader keeps, and never
+    # with one meet@ keeps (20261226030000).
+    made = {}
+    for slug, by in (("mine-gone", "leader"), ("mine-kept", "leader"), ("meets", "meet")):
+        su.execute("insert into public.cohorts (slug, title, created_by, status, calendar_by, calendar_owner) values (%s, 'Mine', %s, 'running', %s, %s) returning id", (slug, lou, by, lou))
+        made[slug] = su.fetchone()[0]
+        su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (made[slug], lou))
+    su.execute("insert into public.sessions (cohort_id, number, starts_at, title, calendar_event_id) values (%s, 1, now() + interval '3 days', 'Gone', 'ev-gone')", (made["mine-gone"],))
+    check("a leader deletes a cohort on their own calendar", attempt(as_user("lou"), "select public.delete_cohort(%s)", (made["mine-gone"],)))
+    l = as_user("lou"); l.execute("select event_id from public.my_calendar_work(%s)", (made["mine-kept"],))
+    check("its event is theirs to cancel from another cohort they keep", l.fetchall() == [("ev-gone",)])
+    l = as_user("lou"); l.execute("select slug from public.my_open_items() where kind = 'calendar' and slug in ('mine-kept', 'meets')")
+    check("and it does not wait on a cohort meet@ keeps", l.fetchall() == [("mine-kept",)])
+    # Functions and tables that hold learner data and had no test.
+    def refused(cur, sql, args=()):
+        return not attempt(cur, sql, args)
+
+    abe, liv, oto = (str(uuid.uuid4()) for _ in range(3))
+    for uid in (abe, liv, oto):
+        su.execute("reset role")
+        su.execute("insert into auth.users (id, raw_app_meta_data) values (%s, '{}')", (uid,))
+    people.update(abe=abe, liv=liv, oto=oto)
+    su.execute("reset role")
+    su.execute("insert into public.teachers (user_id, can_admin) values (%s, true), (%s, false)", (abe, liv))
+    su.execute("insert into public.cohorts (slug, title, created_by, status) values ('gaps', 'Gaps', %s, 'running') returning id", (liv,))
+    gc = su.fetchone()[0]
+    su.execute("insert into public.cohort_teachers (cohort_id, user_id) values (%s, %s) on conflict do nothing", (gc, liv))
+    su.execute("insert into public.enrollments (cohort_id, user_id) values (%s, %s)", (gc, oto))
+
+    check("an admin reads a person's record", attempt(as_user("abe"), "select public.admin_person(%s)", (oto,)))
+    for who, cur in (("a learner", as_user("oto")), ("a leader who is no admin", as_user("liv")), ("an admin's agent", as_agent("abe")), ("a visitor", as_user(None))):
+        check(who + " cannot read a person's record", refused(cur, "select public.admin_person(%s)", (oto,)))
+
+    su.execute("reset role")
+    su.execute("insert into public.groups (cohort_id, name, breakout) values (%s, 'B1', true) returning id", (gc,))
+    room = su.fetchone()[0]
+    check("a learner cannot place someone in a room", refused(as_user("oto"), "select public.place_in_breakout(%s, %s)", (room, oto)))
+    check("a leader cannot place a stranger", refused(as_user("liv"), "select public.place_in_breakout(%s, %s)", (room, abe)))
+    check("a leader places a learner", attempt(as_user("liv"), "select public.place_in_breakout(%s, %s)", (room, oto)))
+
+    su.execute("reset role")
+    su.execute("insert into public.surveys (cohort_id, title, questions, sent_at, closes_at) values (%s, 'S', '[{\"id\": \"a\", \"kind\": \"open\", \"prompt\": \"Why?\"}]'::jsonb, now() - interval '9 days', now() - interval '2 days') returning id", (gc,))
+    sv = su.fetchone()[0]
+    check("a learner cannot reopen a survey", refused(as_user("oto"), "select public.reopen_survey(%s)", (sv,)))
+    check("a leader reopens it", attempt(as_user("liv"), "select public.reopen_survey(%s)", (sv,)))
+
+    su.execute("reset role")
+    su.execute("update public.cohorts set calendar_by = 'leader' where id = %s", (gc,))
+    su.execute("insert into public.sessions (cohort_id, number, starts_at, title) values (%s, 1, now() + interval '2 days', 'One') returning id", (gc,))
+    gs = su.fetchone()[0]
+    work = "select session_id from public.my_calendar_work(%s)"
+    v = as_user("liv"); v.execute(work, (gc,))
+    check("a leader is given the calendar work", v.fetchall() == [(gs,)])
+    o = as_user("oto"); o.execute(work, (gc,))
+    check("a learner is given none of it", o.fetchall() == [])
+    done = "select public.my_calendar_done(%s, 'ev', null, 'x')"
+    check("a learner cannot report calendar work done", refused(as_user("oto"), done, (gs,)))
+    check("a leader can", attempt(as_user("liv"), done, (gs,)))
+
+    attempt(as_user("oto"), "select public.note_addon_opened()")
+    o = as_user("oto"); o.execute("select user_id::text from public.addon_opens")
+    check("a learner sees only that they opened the add-on", o.fetchall() == [(oto,)])
+    x = as_user("abe"); x.execute("select count(*) from public.addon_opens where user_id = %s", (oto,))
+    check("someone outside the cohort does not", x.fetchall() == [(0,)])
+
+    for fn in ("reminder_open_items", "reminder_leader_items", "reminder_calendar_due"):
+        check("only the server calls " + fn,
+              refused(as_user("liv"), "select * from public.%s()" % fn) and refused(as_user(None), "select * from public.%s()" % fn))
+    su.execute("reset role")
+    su.execute("insert into public.job_failures (job, item, tries, reason) values ('reminders', 'deliver:made-up', 1, 'made up')")
+    check("nobody signed in reads job failures",
+          not attempt(as_user("liv"), "select * from public.job_failures") or last_rows == [])
+    check("a person stops their own reminders", attempt(as_user("oto"), "insert into public.reminder_choices (user_id, stopped) values (%s, true)", (oto,)))
+    x = as_user("liv"); x.execute("select count(*) from public.reminder_choices where user_id = %s", (oto,))
+    check("and nobody else reads it", x.fetchall() == [(0,)])
 
     conn.rollback()
     conn.close()

@@ -82,7 +82,7 @@
     // The session and the panel
     'Save': 'floppy-disk', 'Sign out': 'sign-out', 'The session’s page': 'arrow-up-right', 'Open on the Plan page': 'arrow-up-right', 'Run another session': 'arrows-clockwise',
     'Back to the schedule': 'arrow-u-up-left', 'Find a session shared with you': 'folder-open', 'Invite everyone in Zoom': 'paper-plane-right', 'Copy link for browser guests': 'link', 'Open it again': 'arrow-square-out', 'Sign in': 'sign-in',
-    'Take over as leader': 'user-focus', 'Make leader': 'user-focus', 'End the session': 'stop-circle', 'Yes, end it and erase everything': 'trash-simple', 'Yes, end it and keep the record': 'stop-circle',
+    'Take over as leader': 'user-focus', 'Make leader': 'user-focus', 'End the session': 'stop-circle', 'Yes, end it': 'stop-circle', 'Carry on': 'arrow-u-up-left', 'Yes, end it and erase everything': 'trash-simple', 'Yes, end it and keep the record': 'stop-circle',
     'Keep it': 'check', 'Edit the slides': 'pencil-simple', 'Give this week its own run of show': 'plus', 'Open the thread on GitHub': 'arrow-up-right',
     'Connect GitHub': 'github', 'Connect GitHub first': 'github', 'Open the class chat': 'chat-circle-text', 'Reply': 'paper-plane-right',
     'Bookmark this moment': 'bookmark-simple', 'Show me around': 'question', 'More': 'dots-three-vertical', 'Try again': 'arrows-clockwise',
@@ -376,6 +376,7 @@
         if (it.off) { r.disabled = true; r.setAttribute('aria-disabled', 'true'); }
         g.appendChild(r);
       });
+      if (window.UI && window.UI.roving) window.UI.roving(g);
       return g;
     };
     // One filled button in view (rule 12): the highest rank stays filled and

@@ -174,7 +174,7 @@
   function pdf(file, o) {
     if (!o.upload) return Promise.reject(new Error('A PDF needs Google Drive to keep its pages.'));
     return loadPdfJs().then(function (lib) {
-      return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; });
+      return file.arrayBuffer().then(function (buf) { return lib.getDocument({ isEvalSupported: false, data: buf }).promise; });
     }).then(function (doc) {
       // Pages render one after another; up to four go to Drive at once.
       var n = Math.min(doc.numPages, MOST_PAGES), out = [], texts = [], i = 1, flying = [], done = 0;
