@@ -11,6 +11,7 @@ import json
 import os
 import pathlib
 import re
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -31,11 +32,12 @@ def ago(minutes):
 def run(**over):
     base = {"conclusion": "failure", "id": 1, "name": "Apple build", "run_number": 7, "html_url": "u", "workflow_id": 9,
             "run_attempt": 1, "event": "push", "head_branch": "main", "path": "a.yml",
-            "created_at": ago(120), "updated_at": ago(90)}
+            "head_sha": "old", "created_at": ago(120), "updated_at": ago(90)}
     return {**base, **over}
 
 
-def sweep(failed, job, newer=(), sweeps=(), passed=(), only="", after=None, slept=None, pulls=()):
+def sweep(failed, job, newer=(), recorded=(), passed=(), only="", after=None, slept=None, pulls=(),
+          head="old", outputs=None):
     """Run the sweep; return (exit code, what was re-run, what was printed)."""
     posted, looks = [], []
 
@@ -52,8 +54,15 @@ def sweep(failed, job, newer=(), sweeps=(), passed=(), only="", after=None, slep
             return {"workflow_runs": [run(id=8)] if only else [failed]}
         if "/jobs?" in path:
             return {"jobs": [job]}
-        if R.SWEEP_FILE in path:
-            return {"workflow_runs": list(sweeps)}
+        if "/actions/artifacts?" in path:
+            return {"total_count": int(any(path.split("name=")[1].split("&")[0] == f"gave-up-{i}"
+                                           for i in recorded))}
+        if "/branches/" in path:
+            if head is None:
+                raise RuntimeError("gh api failed: Branch not found (HTTP 404)")
+            return {"commit": {"sha": head}}
+        if "/git/ref/tags/" in path:
+            raise RuntimeError("gh api failed: Not Found (HTTP 404)")
         if "?status=success" in path:   # passed: (branch, run) pairs
             return {"workflow_runs": [r for b, r in passed
                                       if "&branch=" not in path or path.endswith(f"&branch={b}")]}
@@ -72,7 +81,13 @@ def sweep(failed, job, newer=(), sweeps=(), passed=(), only="", after=None, slep
             mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r"}), \
             contextlib.redirect_stdout(out):
         os.environ.pop("GITHUB_STEP_SUMMARY", None)
-        code = R.main()
+        os.environ.pop("GITHUB_OUTPUT", None)
+        with tempfile.NamedTemporaryFile("r+") as handed:
+            if outputs is not None:
+                os.environ["GITHUB_OUTPUT"] = handed.name
+            code = R.main()
+            if outputs is not None:
+                outputs.append(handed.read())
     return code, posted, out.getvalue()
 
 
@@ -105,13 +120,33 @@ class Sweep(unittest.TestCase):
         self.assertEqual((code, posted), (1, []))
         self.assertIn("::error::Gave up on Apple build #7", out)
 
-    # MEASURES (function): one give-up sends one failure, not one every half hour
-    # IF RED (2): fix the report check; the owner would be mailed all day
-    # SEEN RED: tools/retry_infra_failures.py: `if not already_reported(repo, run)]` -> `]`
+    # MEASURES (function): one give-up sends one failure, even after someone runs it again
+    # IF RED (2): fix the record; the owner would be mailed at every later firing
+    # SEEN RED: tools/retry_infra_failures.py: `if not recorded(repo, run)]` -> `]`
     def test_a_give_up_is_reported_once(self):
-        code, _, out = sweep(run(run_attempt=4), NEVER, sweeps=[{"created_at": ago(30)}])
-        self.assertEqual(code, 0)
-        self.assertIn("GAVE UP after 4 attempts", out)
+        for attempt in (4, 6):
+            code, _, out = sweep(run(run_attempt=attempt, updated_at=ago(1)), NEVER, recorded=[1])
+            self.assertEqual(code, 0)
+            self.assertIn(f"GAVE UP after {attempt} attempts", out)
+
+    # MEASURES (function): a give-up is written down, so the next firing knows it was heard
+    # IF RED (2): fix the hand-over to the record job; every firing would report it again
+    # SEEN RED: tools/retry_infra_failures.py: `handed.write(f"gave_up=` -> `handed.write(f"lost=`
+    def test_a_give_up_is_handed_on_to_be_recorded(self):
+        outputs = []
+        sweep(run(run_attempt=4), NEVER, outputs=outputs)
+        self.assertEqual(outputs, ["gave_up=[1]\n"])
+
+    # MEASURES (function): work for a branch that has since moved or gone is not called a failure
+    # IF RED (2): fix the moved check; the owner would be mailed about code nobody has
+    # SEEN RED: tools/retry_infra_failures.py: `if moved_on(repo, run) or closed(repo, run):` -> `if False:`
+    def test_a_give_up_on_old_code_is_not_reported(self):
+        last = run(run_attempt=4, head_branch="fix/x")
+        for head in ("new", None):
+            self.assertEqual(sweep(last, NEVER, head=head)[0], 0)
+        pr = run(run_attempt=4, event="pull_request", head_branch="fix/x")
+        self.assertEqual(sweep(pr, NEVER, pulls=["closed"])[0], 0)
+        self.assertEqual(sweep(pr, NEVER, pulls=["open"])[0], 1)
 
     # MEASURES (function): tries are spread out further each time, so one bad hour does not spend them all
     # IF RED (2): fix the spacing
