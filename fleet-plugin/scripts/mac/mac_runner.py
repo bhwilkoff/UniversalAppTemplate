@@ -512,21 +512,22 @@ def wanted(info, jobs, hosted=()):
 
 # ---------------------------------------------------------------- queued GitHub jobs
 
-def workflow_refusal(text, pythons):
+def workflow_refusal(text, pythons, called=False):
     """Why a queued GitHub job from this workflow file may not be taken, or None. A file that
     cannot be judged is left to GitHub."""
     code = "\n".join(line for line in text.splitlines() if not line.strip().startswith("#"))
     if not code.strip():
         return "its workflow cannot be read"
-    if re.search(r"secrets\s*(\.(?!GITHUB_TOKEN\b)|\[|:\s*inherit)|^\s*environment:", code, re.M):
+    if re.search(r"\bsecrets\b(?!\.GITHUB_TOKEN\b)|^\s*environment:", code, re.M | re.I):
         return "it reads a secret"
-    if re.search(r"simctl|simulator", code, re.I):
+    if not called and re.search(r"simctl|simulator", code, re.I):   # shared workflows only mention them
         return "it uses a simulator"
-    if any(int(minutes) > JOB_LIMIT / 60 for minutes in re.findall(r"timeout-minutes:\s*(\d+)", code)):
+    limits = re.findall(r"timeout-minutes:[ \t]*([^\n#]*)", code)
+    if any(not v.strip().isdigit() or int(v) > JOB_LIMIT / 60 for v in limits):
         return "it may run longer than a job may here"
     if "actions/setup-python" in code:
         # a version that is not here is installed with sudo, after removing the one that is
-        asked = re.findall(r"python-version:\s*['\"]?([0-9.]+)", code)
+        asked = [v.strip().strip("'\"") for v in re.findall(r"python-version:[ \t]*([^\n#]*)", code)]
         if not asked or any(not any(have == a or have.startswith(a + ".") for have in pythons) for a in asked):
             return "it needs a Python that is not on this Mac"
     return None
@@ -542,11 +543,18 @@ def not_taken(github, repo, info, owner, settings):
         return "a workflow never taken"
     if str(info["id"]) in read_json(GAVE_UP, {}):
         return "it was tried here already"
-    path = (info.get("path") or "").split("@")[0]
-    found = github("GET", f"/repos/{repo}/contents/{path}?ref={info.get('head_sha')}", missing={})
-    text = base64.b64decode(found.get("content", "")).decode("utf-8", "replace")
     pythons = [p.name for p in (ROOT / "tools" / "Python").glob("*")]
-    return workflow_refusal(text, pythons)
+    files = [(repo, (info.get("path") or "").split("@")[0], info.get("head_sha"), False)]
+    for used in info.get("referenced_workflows") or []:     # the shared workflows this run calls
+        owner_name, name_, rest = used["path"].split("/", 2)
+        files.append((f"{owner_name}/{name_}", rest.split("@")[0], used.get("sha"), True))
+    for where, path, sha, called in files:
+        found = github("GET", f"/repos/{where}/contents/{path}?ref={sha}", missing={})
+        text = base64.b64decode(found.get("content", "")).decode("utf-8", "replace")
+        no = workflow_refusal(text, pythons, called)
+        if no:
+            return no
+    return None
 
 
 def takeable(github, repo, label, owner, settings):
@@ -554,9 +562,13 @@ def takeable(github, repo, label, owner, settings):
     that may come, and whether every job now waiting for the label is one of them)."""
     ids, safe, runs = [], True, []
     for state in ("in_progress", "queued"):
-        runs += github("GET", f"/repos/{repo}/actions/runs?status={state}&per_page=50")["workflow_runs"]
+        page = github("GET", f"/repos/{repo}/actions/runs?status={state}&per_page=50")
+        runs += page["workflow_runs"]
+        safe = safe and page.get("total_count", 0) <= len(page["workflow_runs"])   # unseen is unsafe
     for info in runs:
-        jobs = github("GET", f"/repos/{repo}/actions/runs/{info['id']}/jobs?per_page=50")["jobs"]
+        page = github("GET", f"/repos/{repo}/actions/runs/{info['id']}/jobs?per_page=50")
+        jobs = page["jobs"]
+        safe = safe and page.get("total_count", 0) <= len(jobs)
         waits = any(j["status"] == "queued" and label in j.get("labels", []) for j in jobs)
         if not_taken(github, repo, info, owner, settings) is None:
             ids.append(info["id"])
@@ -570,18 +582,28 @@ def give_up(run_id):
 
 
 def rerun_refused(github):
-    """A job turned away at the door failed without running: once its run ends, run it again."""
+    """A job turned away at the door failed without running: once its run ends, run it again.
+    Only the owner's own; five tries, then it is reported and dropped."""
     owed = read_json(REFUSED, {})
-    for run_id, repo in list(owed.items()):
+    for run_id, entry in list(owed.items()):
+        repo, owner, tries = entry
         path = f"/repos/{repo}/actions/runs/{run_id}"
-        github.cache.pop(path, None)
-        if github("GET", path, missing={"status": "completed"}).get("status") != "completed":
-            continue
         try:
-            github("POST", path + "/rerun-failed-jobs", missing={})
-            say("ran the refused job again on GitHub:", repo, run_id)
+            github.cache.pop(path, None)
+            info = github("GET", path, missing={})
+            if info and info.get("status") != "completed":
+                continue
+            if info and refusal(info, owner, repo) is None:
+                if github("POST", path + "/rerun-failed-jobs", missing=False) is False:
+                    say("could not run the refused job again:", repo, run_id)
+                else:
+                    say("ran the refused job again on GitHub:", repo, run_id)
         except RuntimeError as error:
             say("could not run it again:", error)
+            if tries < 4:
+                owed[run_id] = [repo, owner, tries + 1]
+                write_json(REFUSED, owed)
+                continue
         del owed[run_id]
         write_json(REFUSED, owed)
 
@@ -665,8 +687,12 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
             now = time.time()
             if hosted and not ran and now - looked > POLL:     # runs queued since are judged too
                 looked = now
-                allowed = sorted(set(allowed) | set(takeable(github, repo, label, owner, read_json(CONFIG, {}))[0]))
-                write_json(EXPECT, {"repo": repo, "run_ids": allowed, "owner": owner})
+                try:
+                    more = takeable(github, repo, label, owner, read_json(CONFIG, {}))[0]
+                    allowed = sorted(set(allowed) | set(more))
+                    write_json(EXPECT, {"repo": repo, "run_ids": allowed, "owner": owner})
+                except (RuntimeError, OSError) as error:       # a job may have just started
+                    say("could not look again:", error)
             came = read_json(ASSIGNED, {}).get("run_id")
             if came and came != run_id:
                 claimed = read_json(CLAIMED, {})
@@ -694,6 +720,10 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
                 say("over the time limit; sending it to GitHub")
                 interrupted = True
             if interrupted:
+                for _ in range(10):                      # let the hook say which run this is
+                    if not (hosted and ran) or ASSIGNED.exists():
+                        break
+                    time.sleep(1)
                 break
             time.sleep(3)
         for line in out.read_text(errors="replace").splitlines():
@@ -701,8 +731,9 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
                 say("runner:", line.strip())
                 ran = True
     except BaseException:                            # told to quit: the next start owes it a rerun
-        if ran:
-            write_json(RERUN, {**read_json(RERUN, {}), str(run_id): repo})
+        came = read_json(ASSIGNED, {}).get("run_id")
+        if ran or came or (out.exists() and "Running job:" in out.read_text(errors="replace")):
+            write_json(RERUN, {**read_json(RERUN, {}), str(came or run_id): repo})
         raise
     finally:
         if process:
@@ -719,12 +750,10 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
     run_id = door.get("run_id") or run_id
     if door.get("refused"):
         say("refused at the door", repo, door["refused"], door.get("why"))
+        write_json(REFUSED, {**read_json(REFUSED, {}), str(door["refused"]): [repo, owner, 0]})
         give_up(door["refused"])
-        path = f"/repos/{repo}/actions/runs/{door['refused']}"
-        if refusal(github("GET", path, missing={}), owner, repo) is None:     # only the owner's own
-            write_json(REFUSED, {**read_json(REFUSED, {}), str(door["refused"]): repo})
         return False
-    if interrupted:
+    if interrupted and (ran or not hosted):          # a queued job that never came is left alone
         if hosted:
             give_up(run_id)
         send_to_github(github, repo, run_id)
@@ -743,7 +772,8 @@ def send_to_github(github, repo, run_id):
     path = f"/repos/{repo}/actions/runs/{run_id}"
     write_json(RERUN, {**read_json(RERUN, {}), str(run_id): repo})   # kept until it is done
     github.cache.pop(path, None)
-    if github("GET", path).get("conclusion") == "success":
+    info = github("GET", path, missing={})
+    if not info or info.get("conclusion") == "success":      # deleted, or nothing to redo
         forget_rerun(run_id)
         return
     withdraw(github, [repo])
@@ -761,11 +791,32 @@ def send_to_github(github, repo, run_id):
         say("could not run it again:", error)
 
 
+TRIES = {}                                          # run id: (failed reruns, not before)
+
+
+def rerun_owed(github):
+    """Each owed rerun on its own, backing off; after five refusals it is reported and dropped."""
+    for run_id, repo in read_json(RERUN, {}).items():
+        failed, after = TRIES.get(run_id, (0, 0))
+        if time.time() < after:
+            continue
+        try:
+            send_to_github(github, repo, int(run_id))
+        except RuntimeError as error:
+            say("could not send to GitHub:", repo, run_id, error)
+        if run_id not in read_json(RERUN, {}):
+            TRIES.pop(run_id, None)
+        elif failed >= 4:
+            say("giving up on the rerun; run it again by hand:", f"https://github.com/{repo}/actions/runs/{run_id}")
+            forget_rerun(run_id)
+        else:
+            TRIES[run_id] = (failed + 1, time.time() + 60 * 2 ** failed)
+
+
 def sweep(github, repos=()):
     """A job routed here that this Mac will not now serve is run again on GitHub. A run is
     remembered until it finishes, because its build may not be queued yet."""
-    for run_id, repo in read_json(RERUN, {}).items():
-        send_to_github(github, repo, int(run_id))
+    rerun_owed(github)
     for repo, info in stranded(github, repos):       # such as "re-run failed jobs" on an old label
         send_to_github(github, repo, info["id"])
     claimed = read_json(CLAIMED, {})
@@ -846,8 +897,7 @@ def daemon():
                     offered = False
                 write_json(STATE, {"pid": os.getpid(), "phase": "waiting: " + why})
             else:
-                for run_id, repo in read_json(RERUN, {}).items():
-                    send_to_github(github, repo, int(run_id))
+                rerun_owed(github)
                 sweep_finished(github)
                 offer(github, repos, renewed)
                 offered = True
@@ -879,8 +929,9 @@ def daemon():
                     withdraw(github, repos)          # busy: others go straight to GitHub
                     renewed.clear()
                     offered = False
-                    if not serve(github, owner, repo, info, label, asked, install_runner(github), runs):
-                        cooling[key] = time.time() + COOL_OFF
+                    cooling[key] = time.time() + COOL_OFF     # stands if it fails or nothing comes
+                    if serve(github, owner, repo, info, label, asked, install_runner(github), runs):
+                        del cooling[key]
                     break
         except Exception as error:                   # one bad answer never ends the daemon
             say("error:", type(error).__name__, error)
@@ -1025,7 +1076,8 @@ def turn_off(args):
         print("A run routed here is still going; the background program leaves once it is safe.")
         return 0
     sweep(github, repos)
-    if not (read_json(CLAIMED, {}) or read_json(RERUN, {})):
+    rerun_refused(github)
+    if not (read_json(CLAIMED, {}) or read_json(RERUN, {}) or read_json(REFUSED, {})):
         PLIST.unlink(missing_ok=True)
         if loaded():
             run("launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}")
@@ -1038,7 +1090,7 @@ def status(_args):
     config, state = read_json(CONFIG, {}), read_json(STATE, {})
     print("On" if ON.exists() else "Off")
     if ON.exists() and not alive(state):
-        print("  Starting." if loaded() else "  The background program is not running. Run `mac-runner on` again.")
+        print("  Starting." if loaded() and time.time() - ON.stat().st_mtime < 60 else "  The background program is not running. Run `mac-runner on` again.")
     elif alive(state):
         print("  " + state.get("phase", "starting"))
         if state.get("url"):

@@ -203,7 +203,9 @@ class TheWrongJobNeverComes(unittest.TestCase):
     def test_workflows_left_to_github(self):
         py = "uses: actions/setup-python@v5\nwith:\n  python-version: '{}'"
         for text in ("run: x ${{ secrets.KEY }}", "secrets: inherit", "  environment: store", "run: xcrun simctl list",
-                     py.format("3.11"), "timeout-minutes: 240", ""):
+                     py.format("3.11"), "timeout-minutes: 240", "",
+                     "timeout-minutes: ${{ inputs.t }}", "x: ${{ toJSON(secrets) }}", "secrets: 'inherit'",
+                     py.format("3.12") + "\n  python-version: ${{ matrix.p }}"):
             self.assertTrue(m.workflow_refusal(text, ["3.12.11"]), text)
         for text in ("run: x ${{ secrets.GITHUB_TOKEN }}", py.format("3.12")):
             self.assertIsNone(m.workflow_refusal(text, ["3.12.11"]), text)
