@@ -195,6 +195,34 @@ class TheSetupIsRemembered(unittest.TestCase):
             self.assertTrue(m.command_refusal("xcodebuild", args))
 
 
+class TheWrongJobNeverComes(unittest.TestCase):
+    # MEASURES (function): a queued job that reads a secret, needs a simulator, or a missing Python is left to GitHub
+    # IF RED (3): stop the release; a signing job or its secrets could reach the owner's Mac
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `        return "it reads a secret"` -> `        pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_workflows_left_to_github(self):
+        py = "uses: actions/setup-python@v5\nwith:\n  python-version: '{}'"
+        for text in ("run: x ${{ secrets.KEY }}", "secrets: inherit", "  environment: store", "run: xcrun simctl list",
+                     py.format("3.11"), ""):
+            self.assertTrue(m.workflow_refusal(text, ["3.12.11"]), text)
+        for text in ("run: x ${{ secrets.GITHUB_TOKEN }}", py.format("3.12")):
+            self.assertIsNone(m.workflow_refusal(text, ["3.12.11"]), text)
+
+    # MEASURES (function): no runner is offered while a job it must not have waits for the same label
+    # IF RED (2): hold; GitHub would hand that job to the Mac, which would kill it
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `            safe = False` -> `            pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_a_waiting_refused_job_stops_the_offer(self):
+        def github(method, path, body=None, missing=None):
+            if "/jobs" in path:
+                return {"jobs": [{"status": "queued", "labels": ["xcode-27"]}]}
+            return {"workflow_runs": [run_info(id=1, name="Tests"), run_info(id=2, name="App Store build")]
+                    if "queued" in path else []}
+        with mock.patch.object(m, "workflow_refusal", return_value=None), \
+                mock.patch.object(m, "GAVE_UP", Path("/nonexistent")):
+            self.assertEqual(m.takeable(github, REPO, "xcode-27", OWNER, {}), ([1], False))
+
+
 class WhenTheMacIsNeeded(unittest.TestCase):
     # MEASURES (function): no job starts on battery, short of memory or disk, or with the Mac loaded
     # IF RED (2): hold; a job would start while the owner needs the Mac

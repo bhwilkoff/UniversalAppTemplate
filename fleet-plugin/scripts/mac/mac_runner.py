@@ -21,6 +21,7 @@ made for one run, and a job-started hook that refuses anything else. Nothing her
 Credentials come from `gh auth token` and are never written by this file.
 """
 import argparse
+import base64
 import datetime
 import hashlib
 import json
@@ -52,6 +53,9 @@ CLAIMED = ROOT / "claimed.json"     # runs that were routed here and have not fi
 RERUN = ROOT / "rerun.json"         # runs still owed a rerun on GitHub
 STATE = ROOT / "state.json"
 EXPECT = ROOT / "expect.json"       # what the one job may be; read by the hook
+ASSIGNED = ROOT / "assigned.json"   # which run the hook let in, or turned away
+REFUSED = ROOT / "refused.json"     # runs whose job was turned away, owed a rerun of that job
+GAVE_UP = ROOT / "gave-up.json"     # queued GitHub jobs not to take again
 LOG = ROOT / "mac-runner.log"
 LABEL = "org.humanshaped.mac-runner"
 PLIST = HOME / "Library" / "LaunchAgents" / (LABEL + ".plist")
@@ -76,6 +80,7 @@ BUILD_JOBS = 2
 HOSTED = ("xcode-27", "macos-latest", "macos-26")   # with `on --hosted`, queued jobs for these run here
 NEVER = re.compile(r"app ?store|play (store|release)|release|submit|fleet plugin", re.I)
                                     # store builds sign with secrets; the fleet tests send real signals
+COOL_OFF = 15 * 60                  # a queued job that never arrived is left alone this long
 UNHEALTHY_WAIT = 300                # then jobs already routed here are sent to GitHub
 
 
@@ -291,6 +296,8 @@ def shim(tool, args):
 def hook():
     event = read_json(os.environ.get("GITHUB_EVENT_PATH", ""), {})
     why = hook_refusal(os.environ, read_json(EXPECT, None), event)
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    write_json(ASSIGNED, {"refused" if why else "run_id": int(run_id) if run_id.isdigit() else None, "why": why})
     if why:
         # A failed hook still lets `if: always()` steps run, so the runner itself is stopped.
         print(f"::error::mac-runner refused this job: {why}", flush=True)
@@ -317,12 +324,16 @@ def write_shims():
     SHIMS.mkdir(parents=True, exist_ok=True)
     me = BIN / "mac_runner.py"
     for tool in ("xcodebuild", "xcrun", "brew", "security", "sudo", "open"):
-        path = SHIMS / tool
-        path.write_text(f'#!/bin/sh\nexec "{python}" -I "{me}" shim {tool} "$@"\n')
-        path.chmod(0o755)
-    path = BIN / "job-started.sh"
-    path.write_text(f'#!/bin/sh\nexec "{python}" -I "{me}" hook\n')
-    path.chmod(0o755)
+        script(SHIMS / tool, f'#!/bin/sh\nexec "{python}" -I "{me}" shim {tool} "$@"\n')
+    script(BIN / "job-started.sh", f'#!/bin/sh\nexec "{python}" -I "{me}" hook\n')
+
+
+def script(path, text):
+    """Swapped whole: a running job may be about to call it."""
+    fresh = path.with_name(path.name + ".new")
+    fresh.write_text(text)
+    fresh.chmod(0o755)
+    fresh.replace(path)
 
 
 # ---------------------------------------------------------------- installing
@@ -499,6 +510,80 @@ def wanted(info, jobs, hosted=()):
     return None
 
 
+# ---------------------------------------------------------------- queued GitHub jobs
+
+def workflow_refusal(text, pythons):
+    """Why a queued GitHub job from this workflow file may not be taken, or None. A file that
+    cannot be judged is left to GitHub."""
+    code = "\n".join(line for line in text.splitlines() if not line.strip().startswith("#"))
+    if not code.strip():
+        return "its workflow cannot be read"
+    if re.search(r"secrets\s*(\.(?!GITHUB_TOKEN\b)|\[|:\s*inherit)|^\s*environment:", code, re.M):
+        return "it reads a secret"
+    if re.search(r"simctl|simulator", code, re.I):
+        return "it uses a simulator"
+    if "actions/setup-python" in code:
+        # a version that is not here is installed with sudo, after removing the one that is
+        asked = re.findall(r"python-version:\s*['\"]?([0-9.]+)", code)
+        if not asked or any(not any(have == a or have.startswith(a + ".") for have in pythons) for a in asked):
+            return "it needs a Python that is not on this Mac"
+    return None
+
+
+def not_taken(github, repo, info, owner, settings):
+    """Why this run's queued GitHub jobs may not come here, or None."""
+    name = info.get("name") or ""
+    no = refusal(info, owner, repo)
+    if no:
+        return no
+    if NEVER.search(name) or name in settings.get("skip", ()):
+        return "a workflow never taken"
+    if str(info["id"]) in read_json(GAVE_UP, {}):
+        return "it was tried here already"
+    path = (info.get("path") or "").split("@")[0]
+    found = github("GET", f"/repos/{repo}/contents/{path}?ref={info.get('head_sha')}", missing={})
+    text = base64.b64decode(found.get("content", "")).decode("utf-8", "replace")
+    pythons = [p.name for p in (ROOT / "tools" / "Python").glob("*")]
+    return workflow_refusal(text, pythons)
+
+
+def takeable(github, repo, label, owner, settings):
+    """GitHub gives a runner labeled `xcode-27` any queued job with that label. So: (the runs
+    that may come, and whether every job now waiting for the label is one of them)."""
+    ids, safe, runs = [], True, []
+    for state in ("in_progress", "queued"):
+        runs += github("GET", f"/repos/{repo}/actions/runs?status={state}&per_page=50")["workflow_runs"]
+    for info in runs:
+        jobs = github("GET", f"/repos/{repo}/actions/runs/{info['id']}/jobs?per_page=50")["jobs"]
+        waits = any(j["status"] == "queued" and label in j.get("labels", []) for j in jobs)
+        if not_taken(github, repo, info, owner, settings) is None:
+            ids.append(info["id"])
+        elif waits:
+            safe = False
+    return ids, safe
+
+
+def give_up(run_id):
+    write_json(GAVE_UP, {**read_json(GAVE_UP, {}), str(run_id): int(time.time())})
+
+
+def rerun_refused(github):
+    """A job turned away at the door failed without running: once its run ends, run it again."""
+    owed = read_json(REFUSED, {})
+    for run_id, repo in list(owed.items()):
+        path = f"/repos/{repo}/actions/runs/{run_id}"
+        github.cache.pop(path, None)
+        if github("GET", path, missing={"status": "completed"}).get("status") != "completed":
+            continue
+        try:
+            github("POST", path + "/rerun-failed-jobs", missing={})
+            say("ran the refused job again on GitHub:", repo, run_id)
+        except RuntimeError as error:
+            say("could not run it again:", error)
+        del owed[run_id]
+        write_json(REFUSED, owed)
+
+
 # ---------------------------------------------------------------- one job
 
 def job_environment():
@@ -531,11 +616,15 @@ def stop_group(process):
 
 def serve(github, owner, repo, info, label, asked, archive, runs=()):
     """Register a runner for one job, answer the router, and wait for the job to end."""
+    hosted = not label.startswith(PREFIX)
+    allowed = list(runs) or [info["id"]]
+    write_json(STATE, {"pid": os.getpid(), "phase": "waiting for the job"})   # `on` leaves it alone
+    ASSIGNED.unlink(missing_ok=True)
     shutil.rmtree(ROOT / "work", ignore_errors=True)
     JOB.mkdir(parents=True)
     with tarfile.open(archive) as tar:
         tar.extractall(JOB, filter="tar")
-    write_json(EXPECT, {"repo": repo, "run_ids": list(runs) or [info["id"]], "owner": owner})
+    write_json(EXPECT, {"repo": repo, "run_ids": allowed, "owner": owner})
     write_json(CLAIMED, {**read_json(CLAIMED, {}), str(info["id"]): repo})
     jit = github("POST", f"/repos/{repo}/actions/runners/generate-jitconfig",
                  {"name": PREFIX + secrets.token_hex(4), "runner_group_id": 1, "labels": [label], "work_folder": "_work"})
@@ -550,13 +639,14 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
     out = JOB.parent / "runner.log"
     ref = f"mac-runner/claim-{label}"
     ran = interrupted = False
+    run_id = info["id"]                              # until the hook says which run really came
     process = None
     try:
         with open(out, "w") as sink:
             process = subprocess.Popen(["/bin/bash", str(JOB / "run.sh")], cwd=JOB, env=env, stdout=sink,
                                        stderr=subprocess.STDOUT, start_new_session=True)
         subprocess.Popen(["caffeinate", "-i", "-w", str(process.pid)])     # no idle sleep during a job
-        started = last = time.time()
+        started = last = looked = time.time()
         answered = False
         state = {"pid": os.getpid(), "repo": repo, "run_id": info["id"], "label": label, "workflow": info.get("name"),
                  "url": info.get("html_url"), "since": int(started), "runner_pid": process.pid}
@@ -571,6 +661,19 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
                 ran = True
                 write_json(STATE, {**state, "phase": "running a job"})
             now = time.time()
+            if hosted and not ran and now - looked > POLL:     # runs queued since are judged too
+                looked = now
+                allowed = sorted(set(allowed) | set(takeable(github, repo, label, owner, read_json(CONFIG, {}))[0]))
+                write_json(EXPECT, {"repo": repo, "run_ids": allowed, "owner": owner})
+            came = read_json(ASSIGNED, {}).get("run_id")
+            if came and came != run_id:
+                claimed = read_json(CLAIMED, {})
+                claimed.pop(str(run_id), None)
+                write_json(CLAIMED, {**claimed, str(came): repo})
+                run_id = came
+                state.update(run_id=came, workflow=f"run {came}",
+                             url=f"https://github.com/{repo}/actions/runs/{came}")
+                write_json(STATE, {**state, "phase": "running a job"})
             if now - last > 120:
                 say("the Mac slept during the job")
                 interrupted = True
@@ -585,13 +688,20 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
             if not ran and (now - started > CLAIM_WAIT or not ON.exists()):
                 say("no job came; withdrawing the runner")
                 break
-            if interrupted or now - started > JOB_LIMIT:
+            if now - started > JOB_LIMIT:
+                say("over the time limit; sending it to GitHub")
+                interrupted = True
+            if interrupted:
                 break
             time.sleep(3)
         for line in out.read_text(errors="replace").splitlines():
             if "Running job" in line or "completed with result" in line:
                 say("runner:", line.strip())
                 ran = True
+    except BaseException:                            # told to quit: the next start owes it a rerun
+        if ran:
+            write_json(RERUN, {**read_json(RERUN, {}), str(run_id): repo})
+        raise
     finally:
         if process:
             stop_group(process)
@@ -603,8 +713,19 @@ def serve(github, owner, repo, info, label, asked, archive, runs=()):
         EXPECT.unlink(missing_ok=True)
         shutil.rmtree(ROOT / "work", ignore_errors=True)
         write_json(STATE, {"pid": os.getpid(), "phase": "idle"})
+    door = read_json(ASSIGNED, {})
+    run_id = door.get("run_id") or run_id
+    if door.get("refused"):
+        say("refused at the door", repo, door["refused"], door.get("why"))
+        give_up(door["refused"])
+        path = f"/repos/{repo}/actions/runs/{door['refused']}"
+        if refusal(github("GET", path, missing={}), owner, repo) is None:     # only the owner's own
+            write_json(REFUSED, {**read_json(REFUSED, {}), str(door["refused"]): repo})
+        return False
     if interrupted:
-        send_to_github(github, repo, info["id"])
+        if hosted:
+            give_up(run_id)
+        send_to_github(github, repo, run_id)
     return ran
 
 
@@ -689,19 +810,20 @@ def tidy_up():
 def daemon():
     config = read_json(CONFIG, {})
     owner, repos = config["owner"], config["repos"]
-    github, renewed, served, reason = GitHub(), {}, set(), None
+    github, renewed, served, reason, cooling = GitHub(), {}, set(), None, {}
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     say("started for", ", ".join(repos))
     offered, since = True, None
     me = Path(__file__).resolve()
     started_as = digest(me)
     tidy_up()
-    while ON.exists() or read_json(CLAIMED, {}) or read_json(RERUN, {}):
+    while ON.exists() or read_json(CLAIMED, {}) or read_json(RERUN, {}) or read_json(REFUSED, {}):
         if digest(me) not in (started_as, ""):       # between jobs only: `serve` blocks this loop
             say("updated; restarting")
             os.execv(sys.executable, [sys.executable, "-u", str(me), "daemon"])
         try:
             repos = read_json(CONFIG, config)["repos"]     # `on --repo` takes effect without a restart
+            rerun_refused(github)
             if not ON.exists():                      # off: only see that nothing is left waiting
                 withdraw(github, repos)
                 write_json(STATE, {"pid": os.getpid(), "phase": "off, watching a run that was routed here"})
@@ -744,12 +866,19 @@ def daemon():
                         continue
                     if label.startswith(PREFIX) and asked and key in served:
                         continue
+                    runs = ()
+                    if not label.startswith(PREFIX):
+                        if time.time() < cooling.get(key, 0) or not_taken(github, repo, info, owner, settings):
+                            continue
+                        runs, safe = takeable(github, repo, label, owner, settings)
+                        if not safe:                 # GitHub could hand this runner a job it must not have
+                            continue
                     served.add(key)
                     withdraw(github, repos)          # busy: others go straight to GitHub
                     renewed.clear()
                     offered = False
-                    serve(github, owner, repo, info, label, asked, install_runner(github),
-                          [i["id"] for r, i, _, _ in found if r == repo and not refusal(i, owner, repo)])
+                    if not serve(github, owner, repo, info, label, asked, install_runner(github), runs):
+                        cooling[key] = time.time() + COOL_OFF
                     break
         except Exception as error:                   # one bad answer never ends the daemon
             say("error:", type(error).__name__, error)
@@ -823,7 +952,7 @@ def described(config):
     repos = ", ".join(config.get("repos") or []) or "none yet"
     lines = [f"Repositories: {repos}" + ("" if config.get("named", True) else " (all that opt in)"),
              "Queued GitHub Mac jobs: " + ("taken here too" if config.get("hosted") else "left to GitHub"),
-             "Tests: " + ("ALLOWED. A job may open an app on your screen, take focus, and play sound. "
+             "App tests (xcodebuild test): " + ("ALLOWED. A job may open an app on your screen, take focus, and play sound. "
                           "`mac-runner on --no-tests` stops that." if config.get("tests") else "not allowed")]
     if config.get("skip"):
         lines.append("Never takes: " + ", ".join(config["skip"]))
@@ -859,7 +988,7 @@ def turn_on(args):
     BLOCKED.unlink(missing_ok=True)                  # the owner has had a chance to allow it
     ON.touch()
     write_plist()
-    if not running:
+    if not (running or holding(read_json(STATE, {}))):   # one may have started meanwhile
         start_daemon()
     why = unhealthy(measure())
     print("On.")
