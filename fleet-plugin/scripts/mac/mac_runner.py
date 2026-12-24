@@ -522,6 +522,8 @@ def workflow_refusal(text, pythons):
         return "it reads a secret"
     if re.search(r"simctl|simulator", code, re.I):
         return "it uses a simulator"
+    if any(int(minutes) > JOB_LIMIT / 60 for minutes in re.findall(r"timeout-minutes:\s*(\d+)", code)):
+        return "it may run longer than a job may here"
     if "actions/setup-python" in code:
         # a version that is not here is installed with sudo, after removing the one that is
         asked = re.findall(r"python-version:\s*['\"]?([0-9.]+)", code)
