@@ -184,7 +184,7 @@ class TheSetupIsRemembered(unittest.TestCase):
 
     # MEASURES (function): turning tests off refuses them, even for a job already on the Mac
     # IF RED (2): hold; an app could still open on the owner's screen after they said no
-    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `and not read_json(CONFIG, {}).get("tests")` -> `and False`
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `if not read_json(CONFIG, {}).get("tests"):` -> `if False:`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
     def test_tests_follow_the_setting(self):
         args = ["test", "-destination", "platform=macOS"]
