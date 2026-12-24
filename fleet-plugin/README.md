@@ -3,8 +3,11 @@
 What has to happen the same way in every repository on a machine. Installed once, at user scope:
 
 ```
+claude plugin marketplace add bhwilkoff/universal-app-skills#v1
 claude plugin install fleet@universal-app-skills
 ```
+
+The first line is needed once on a machine that has never added the marketplace; without it the install says no marketplace by that name has been added. A copy of the template already names it in `.claude/settings.json`.
 
 | Piece | What it does |
 |---|---|
