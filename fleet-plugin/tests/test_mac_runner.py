@@ -279,7 +279,7 @@ class Routing(unittest.TestCase):
 
     # MEASURES (function): a workflow that opts a job in to the Mac holds no simulator, test, signing, or secret
     # IF RED (3): stop the merge; such a job must stay on GitHub's Macs
-    # SEEN RED: .github/workflows/reusable-apple-check.yml: `CODE_SIGNING_ALLOWED=NO 2>&1` -> `CODE_SIGNING_ALLOWED=NO "${{ secrets.KEY }}" 2>&1`
+    # SEEN RED: .github/workflows/reusable-apple-check.yml: `CODE_SIGNING_ALLOWED=NO < /dev/null` -> `CODE_SIGNING_ALLOWED=NO "${{ secrets.KEY }}" < /dev/null`
     # SOURCE RULE: the rule is about what a workflow file says
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
     def test_opted_in_workflows_need_no_simulator_or_secret(self):
