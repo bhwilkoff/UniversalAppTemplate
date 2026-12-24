@@ -198,13 +198,26 @@ class Submissions(Ship):
 
     # MEASURES (function): another app reached through a variable is not shipped on this app's record
     # IF RED (2): hold; the wrong app could be released
-    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `argv = [shell.expand(w, os.environ) for w in argv]` -> `pass`
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `argv = [shell.expand(w, env) for w in argv]` -> `pass`
     def test_a_folder_named_by_a_variable_is_the_one_judged(self):
         self.reply()
         other = self.repo("Other", "4.0")
         self.env["OTHER_APP"] = str(other)
         for command in (f"cd $OTHER_APP && {SUBMIT}", f"D={other}; cd $D && {SUBMIT}"):
             self.assertIn("Other 4.0", self.denied(command) or "", command)
+
+    # MEASURES (function): a value the line gives a variable is never replaced by the session's old one
+    # IF RED (2): hold; an unapproved app or version could be released
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `env = session_env(command)` -> `env = dict(os.environ)`
+    def test_a_stale_session_variable_ships_nothing(self):
+        self.reply()
+        other = self.repo("Other", "4.0")
+        self.env.update(PWD=str(self.app), VERSION="1.2.3", D=str(self.app))
+        for command in (f'cd {other} && python3 "$PWD/tools/asc_release.py" ship --submit',
+                        "for VERSION in 9.9; do python3 tools/asc_release.py ship --version $VERSION --submit; done",
+                        'read VERSION < next.txt; python3 tools/asc_release.py ship --version "$VERSION" --submit'):
+            self.assertIsNotNone(self.denied(command), command)
+        self.assertIsNotNone(self.denied(f"for D in {other}; do cd $D && {SUBMIT}; done", cwd=other))
 
     # MEASURES (function): the owner's guards-off file turns this guard off
     # IF RED (3): hold; the owner could not get past a wrong refusal

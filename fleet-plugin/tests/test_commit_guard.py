@@ -63,11 +63,12 @@ class CommitGuard(unittest.TestCase):
 
     # MEASURES (function): a folder the guard cannot know is said to be unchecked, and nothing else is judged in its place
     # IF RED (3): pull the plugin release; the guard crashes or judges the wrong repository
-    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `if not folder or not os.path.isdir(folder):` -> `if False:`
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `if not folder or not os.path.isdir(folder) or not os.access(folder, os.X_OK):` -> `if False:`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
     def test_a_folder_that_cannot_be_known_is_not_checked_and_does_not_crash(self):
         self.git("add", "app.test.js")
-        for command in ("cd $NOT_SET/app && git commit -m x", 'git -C "$NOT_SET" add . && git -C "$NOT_SET" commit -m x',
+        (self.root.parent / "locked").mkdir(mode=0)
+        for command in (f"cd {self.root.parent}/locked && git commit -m x", "cd $NOT_SET/app && git commit -m x", 'git -C "$NOT_SET" add . && git -C "$NOT_SET" commit -m x',
                         "W=$(mktemp -d); cd $W && git commit -m x", "cd `mktemp -d` && git commit -m x",
                         "mkdir new && cd new && git commit -m x", "cd $NOT_SET && cd sub && git commit -m x",
                         "git commit -m x $NOT_SET"):
@@ -77,6 +78,18 @@ class CommitGuard(unittest.TestCase):
         self.assertFalse((self.state / "guard-errors.log").exists(), "the guard crashed")
         for command in (f"cd $NOT_SET; git commit -m x; cd {self.root} && git commit -m x", "git add -A $NOT_SET; git commit -m x"):
             self.assertIn("deny", self.guard(command), command)
+
+    # MEASURES (function): a comment, a loop's own variable, or `-i` does not change what is judged
+    # IF RED (2): hold the plugin release; an empty test would pass, or a commit would be refused for another repository
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `env = {**session_env(command), "PWD": cwd or ""}` -> `env = {**os.environ, "PWD": cwd or ""}`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
+    def test_comments_rebound_names_and_include(self):
+        self.git("add", "app.test.js")
+        for command in ("git commit -m x # don't skip", "git commit -i -m x $NOT_SET", 'git commit -m "a # b" # it\'s done'):
+            self.assertIn("checks nothing", self.guard(command), command)
+        for command in ("for D in a b; do cd $D && git commit -m x; done", "read -r D < f; cd $D && git commit -m x",
+                        "f() { local D=/nowhere; cd $D && git commit -m x; }", ". ./env.sh; cd $D && git commit -m x"):
+            self.assertNotIn("deny", self.guard(command, cwd=self.root.parent, D=str(self.root)), command)
 
     # MEASURES (function): a commit is held for the tests in it, not for a draft lying in the folder
     # IF RED (3): pull the plugin release; an unfinished test would stop every other commit

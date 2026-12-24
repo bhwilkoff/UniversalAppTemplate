@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 import device_guard as shell  # noqa: E402  the plugin's one shell reader
+from commit_guard import session_env  # noqa: E402
 
 LIMIT = 2 * 3600            # what Claude Code itself allows a background command in a session nobody watches
 UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -254,7 +255,7 @@ def problem(command: str, cwd: str = "", depth: int = 0, env: dict | None = None
         if wait and wait > LIMIT:
             return "long", f"this loop can wait {spoken(wait)}"
     raw = shell.segments(text)
-    env = variables(raw, os.environ if env is None else env)
+    env = variables(raw, session_env(command) if env is None else env)
     segs = [deadline(s) for s in raw]
     stops = any(w and (os.path.basename(w[0]) in ("pkill", "killall", "trap") or
                        (os.path.basename(w[0]) == "kill" and "-0" not in w)) for w, _ in segs)

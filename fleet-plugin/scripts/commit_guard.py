@@ -32,12 +32,30 @@ def expand(word, env):
     return re.sub(r"\$\{?([A-Za-z_]\w*)\}?", lambda m: env.get(m[1], m[0]), word)
 
 
+# A comment, or a quoted string, which may hold a `#`.
+COMMENT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?<![^\s;&|()])#[^\n]*""", re.S)
+BINDS = re.compile(r"\b(?:for|select|read|local|declare|typeset|readonly|unset|mapfile|readarray|getopts|printf[ \t]+-v)\b([^;&|<>\n]*)")
+SOURCES = re.compile(r"(?:^|[;&|({\n]|\bthen|\bdo)\s*(?:source|eval|\.)\s")
+
+
+def session_env(command):
+    """What of the session's environment still holds inside this line. A name the line rebinds by
+    other than an assignment is left out, as are `PWD` and `OLDPWD`, which move with `cd`; after
+    `source` or `eval` any name may have changed."""
+    if SOURCES.search(command):
+        return {}
+    bound = {"PWD", "OLDPWD"}
+    for rest in BINDS.findall(command):
+        bound.update(re.findall(r"(?<!\S)([A-Za-z_]\w*)(?![^\s=])", rest))
+    return {k: v for k, v in os.environ.items() if k not in bound}
+
+
 def commands(text, env=None):
     """The simple commands in a shell line, as words. Quoted text stays one word, so it is never a command.
     With `env`, variables it holds or the line sets are filled in, and `env` follows the line."""
-    env = {} if env is None else env
+    filling, env = env is not None, {} if env is None else env
     text = re.sub(r"\\\n", " ", HEREDOC.sub(r"\3", text))
-    text = re.sub(r"^[ \t]*#.*$", "", text, flags=re.M)
+    text = COMMENT.sub(lambda m: m[1] or "", text)
     lex = shlex.shlex(text, posix=True, punctuation_chars=";&|()\n")
     lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
     out = [[]]
@@ -64,7 +82,7 @@ def commands(text, env=None):
         if kept[0] == "export":
             env.update(local)
             env.update({k: expand(v, env) for k, eq, v in (w.partition("=") for w in kept[1:]) if eq})
-        yield [expand(w, env) for w in kept]
+        yield [expand(w, env) for w in kept] if filling else kept
 
 
 def enter(cwd, to):
@@ -73,7 +91,7 @@ def enter(cwd, to):
     folder = os.path.expanduser(to)
     if not os.path.isabs(folder):
         folder = os.path.join(cwd, folder) if cwd else ""
-    if not folder or not os.path.isdir(folder):
+    if not folder or not os.path.isdir(folder) or not os.access(folder, os.X_OK):
         return None
     return folder
 
@@ -177,7 +195,7 @@ def main(data):
     if common.guards_off():
         return
     cwd, adds, unchecked = enter(os.getcwd(), data.get("cwd") or "."), [], False
-    env = {**os.environ, "PWD": cwd or ""}
+    env = {**session_env(command), "PWD": cwd or ""}
     for words in commands(command, env):
         if words[0] == "cd":
             to = next((w for w in words[1:] if w == "-" or not w.startswith("-")), None)
@@ -209,7 +227,7 @@ def main(data):
             continue
         known = readable(paths, folder)
         unchecked |= known != paths
-        if paths and not known:     # what it commits cannot be read, and the index is not it
+        if paths and not known and not flags & {"-i", "--include"}:    # the index alone is not what it commits
             continue
         why = refused(root, adds, flags, folder, known)
         if why:

@@ -151,7 +151,7 @@ class RepoBench(Guard):
 
     # MEASURES (function): a repository reached through a variable keeps its own never-touch devices
     # IF RED (2): hold; a command could reach a device that repository forbids
-    # SEEN RED: fleet-plugin/scripts/device_guard.py: `to = expand(next((a for a in args if a != "--"), "~"), os.environ)` -> `to = next((a for a in args if a != "--"), "~")`
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `to = expand(next((a for a in args if a != "--"), "~"), session_env(command))` -> `to = next((a for a in args if a != "--"), "~")`
     def test_a_repository_named_by_a_variable_has_its_bench_read(self):
         (self.tmp / "app" / "tools").mkdir(parents=True)
         (self.tmp / "app" / "tools" / "bench.json").write_text(json.dumps(
@@ -162,6 +162,18 @@ class RepoBench(Guard):
         reason = decision(self.script("device_guard.py", {"session_id": "s1", "tool_name": "Bash", "cwd": str(away),
                           "tool_input": {"command": "cd $APP_REPO && adb -s REPOSERIAL99 shell ls"}}))[0]
         self.assertIn("never touched", reason or "")
+
+    # MEASURES (function): `$PWD` is the folder the line moved to, not the one the session began in
+    # IF RED (2): hold; a command could reach a device that repository forbids
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `session_env(command))` -> `os.environ)`
+    def test_pwd_follows_the_line(self):
+        (self.tmp / "app" / "tools").mkdir(parents=True)
+        (self.tmp / "app" / "tools" / "bench.json").write_text(json.dumps(
+            {"devices": {"kid": {"platform": "androidtv", "serial": "REPOSERIAL99", "never": True}}}))
+        self.env["PWD"] = str(self.tmp)
+        for move in ("cd $PWD", "cd $PWD/tools"):
+            reason = self.denied(f"cd {self.tmp}/app && {move} && adb -s REPOSERIAL99 shell ls")
+            self.assertIn("never touched", reason or "", move)
 
     def test_one_device_under_two_names_is_one_lease(self):
         self.repo(android={"platform": "android", "serial": SERIAL})

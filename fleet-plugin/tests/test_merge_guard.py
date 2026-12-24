@@ -96,5 +96,17 @@ class Merge(Case):
         self.assertIn("sha=abc12345", (self.tmp / "merged").read_text())
 
 
+class Variables(Case):
+    # MEASURES (function): a merge by its REST address is seen when the number is in a variable
+    # IF RED (2): hold; a pull request could be merged before its checks finish
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `if filling else kept` -> `if True else kept`
+    def test_a_variable_holding_a_path_does_not_hide_a_merge(self):
+        for command in ('N="$(gh pr list --json number -q .[0].number)"; gh api -X PUT repos/o/r/pulls/$N/merge',
+                        'U=https://github.com/o/r/pull/7; N=${U##*/}; gh api -X PUT "repos/o/r/pulls/$N/merge"',
+                        "N=a/b; gh api -X PUT repos/o/r/pulls/$N/merge"):
+            out = self.script("merge_guard.py", {"tool_name": "Bash", "tool_input": {"command": command}})
+            self.assertIn('"deny"', out, command)
+
+
 if __name__ == "__main__":
     unittest.main()
