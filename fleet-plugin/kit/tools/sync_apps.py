@@ -486,6 +486,7 @@ def read_pull(repo: str, number: int, gh: str) -> dict:
         "comments": [{"authorAssociation": c.get("author_association"), "body": c.get("body")} for c in comments],
         "commits": [{"committedDate": ((c.get("commit") or {}).get("committer") or {}).get("date")} for c in commits],
         "head_ref": pr["head"]["ref"],
+        "head_sha": sha,
     }
 
 
@@ -521,7 +522,9 @@ def merge_ready(entries: list[dict], gh: str, out=print) -> int:
                 merged = False
                 for attempt in (1, 2):
                     try:
-                        ghrest.api(f"repos/{repo}/pulls/{n}/merge", gh=gh, method="PUT", body={"merge_method": "squash"})
+                        # Only the commit whose files and checks were just read: GitHub refuses a newer one.
+                        ghrest.api(f"repos/{repo}/pulls/{n}/merge", gh=gh, method="PUT",
+                                   body={"merge_method": "squash", "sha": pr["head_sha"]})
                         merged = True
                         break
                     except ghrest.GhError as err:

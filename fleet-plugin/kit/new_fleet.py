@@ -121,6 +121,13 @@ def public_repositories(login: str) -> list[dict]:
             for x in json.loads(r.stdout) if x.get("isPrivate") is False and not x.get("isArchived")]
 
 
+def from_template(repo: str) -> bool:
+    """Made from the template with GitHub's "Use this template", or carrying its sync manifest."""
+    made = (api(f"repos/{repo}") or {}).get("template_repository") or {}
+    return str(made.get("full_name", "")).lower() == TEMPLATE.lower() or \
+        api(f"repos/{repo}/contents/tools/template_sync.json") is not None
+
+
 def app_id(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "app"
 
@@ -137,7 +144,10 @@ def manifest(repo: str, apps: list[dict]) -> dict:
     for a in apps:
         name = a["repository"].split("/")[1]
         out.append({"id": app_id(name), "name": name.replace("-", " "), "kind": "app", "repository": a["repository"],
-                    "branch": a["branch"], "platforms": [], "active": True, "local_dir": name})
+                    "branch": a["branch"], "platforms": [], "active": True, "local_dir": name,
+                    # A repository that was not made from the template keeps its own shape: the sync
+                    # updates shared files it already has and never adds the template's.
+                    **({} if a.get("from_template") else {"sync": {"add_new_files": False}})})
     return {"name": "Fleet", "template": TEMPLATE, "fleet_repository": repo, "apps": out,
             "week": {"reset_weekday": "wednesday", "reset_time": "05:00", "time_zone": time_zone()},
             "owner_words": ["you", "the owner"]}
@@ -315,7 +325,7 @@ def create(login: str, apps: list[str], repo: str | None, folder: Path | None, y
     if not written_for(folder, repo, chosen):
         if folder.exists() and any(folder.iterdir()):
             raise Stop(f"{folder} already has files. Name another with --folder.")
-        write_fleet(folder, repo, chosen)
+        write_fleet(folder, repo, [{**a, "from_template": from_template(a["repository"])} for a in chosen])
     if there is None:
         run(["gh", "repo", "create", repo, "--public", "--description", "My fleet of apps"])
     try:
