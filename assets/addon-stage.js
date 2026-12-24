@@ -858,11 +858,14 @@
       places: v.choices, each: v.each, editing: !!v.answerable, enter: v.gathered > 0 || together,
       onChange: function (m) {
         stonesHand = Date.now(); stonesTold = null;
-        stonesPending = { id: v.id, mine: m, at: Date.now(), over: JSON.stringify(stonesSeen.mine && stonesSeen.mine.spent || []), sent: stonesSent };
         clearTimeout(stonesTimer);
+        var full = count(m) === v.each;
         function send(all) { stonesDue = null; stonesSent = JSON.stringify(all); act({ a: 'answer', id: v.id, spent: all }); }
-        // One taken back right away: the full answer before it is still the last one.
-        if (count(m) === v.each) { stonesDue = m; stonesTimer = setTimeout(function () { send(m); }, 500); } else if (stonesDue) send(stonesDue);
+        // One taken back right away: the full answer before it is still the last one, and goes first.
+        if (!full && stonesDue && stonesDue.id === v.id) send(stonesDue.mine);
+        stonesPending = { id: v.id, mine: m, at: Date.now(), over: JSON.stringify(stonesSeen.mine && stonesSeen.mine.spent || []), sent: stonesSent };
+        stonesDue = full ? { id: v.id, mine: m } : null;
+        if (full) stonesTimer = setTimeout(function () { send(m); }, 500);
       }
     }));
     box.replaceChildren(stonesApi.el, stonesButton);
