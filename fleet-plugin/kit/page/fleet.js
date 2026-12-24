@@ -71,7 +71,7 @@ function pulseLines(p) {
   const rv = p.reviews;
   if (rv) {
     out.push(rv.new
-      ? `${plural(rv.new, "new review", "new reviews")} in ${rv.days} days; the lowest is ${plural(rv.lowest.rating, "star", "stars")} on ${rv.lowest.store}: ${rv.lowest.text}`
+      ? `${plural(rv.new, "new review", "new reviews")} in ${rv.days} days; the lowest is ${plural(rv.lowest.rating, "star", "stars")} on ${rv.lowest.store}.`
       : `No new reviews in ${rv.days} days.`);
   }
   const v = p.vitals;
@@ -667,7 +667,7 @@ function featuresFor(app) {
   const par = n.parity && n.parity.planned ? n.parity.planned : [];
   const reviews = [];
   const lo = app.pulse_data && app.pulse_data.reviews && app.pulse_data.reviews.lowest;
-  if (lo && lo.rating <= 3) reviews.push({ text: `${plural(lo.rating, "star", "stars")} on ${lo.store}: ${lo.text}`, source: { label: "Pulse", url: app.pulse || null } });
+  if (lo && lo.rating <= 3) reviews.push({ text: `${plural(lo.rating, "star", "stars")} on ${lo.store}`, source: { label: "Pulse", url: app.pulse || null } });
   const issues = (app.issues || []).map((i) => ({ text: i.title, quoted: true, source: { label: `Issue #${i.number}`, url: i.url }, created_at: i.created_at, opened_by: i.opened_by }));
   return { parity: par, questions: n.questions || [], reviews, issues, declined: n.declined || 0, underWay: (n.parity && n.parity.under_way) || 0 };
 }

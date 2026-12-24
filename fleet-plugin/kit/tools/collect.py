@@ -342,8 +342,8 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
         if not d:
             continue
         age = (t - d).days
+        # No words: data/fleet.json is committed, and a deleted review must not stay in its history.
         row = {"store": str(v.get("store") or ""), "rating": int(v["rating"]), "date": iso(d),
-               "text": readings.scrub(v.get("body") or v.get("title"), 90),
                "responded": bool(v.get("responded"))}
         if age <= NEW_REVIEW_DAYS:
             recent.append(row)
@@ -390,7 +390,14 @@ def summarize_pulse(raw, page_url: str | None, t: dt.datetime) -> dict:
         if not c.get("stale") and crash_kind(c) == "repo":
             add("decide", f"A crash fix is in the repository but not released ({_clip((c.get('fixedIn') or {}).get('what') or '', 70)}).", "fix-unreleased")
     for r in sorted(low_open, key=lambda r: r["date"], reverse=True):
-        add("decide", f"{r['rating']} stars on {r['store']}, not replied to: {_clip(r['text'], 70)}", "review-low")
+        add("decide", f"{r['rating']} stars on {r['store']}, not replied to.", "review-low")
+    for c in crashes:
+        if not c.get("stale") and crash_kind(c) == "review":
+            add("watch", f"A crash fix is in review ({_clip((c.get('fixedIn') or {}).get('what') or '', 70)}).", "fix-review")
+    perf = health.get("applePerf") if isinstance(health.get("applePerf"), dict) else {}
+    for t in (perf.get("regressions") or [])[:3]:
+        if isinstance(t, str):
+            add("decide", f"Apple reports a regression: {readings.scrub(t, 120)}", "apple-regression")
     for s in stores:
         if s["class"] == "stop":
             add("decide", f"{s['store']}, {s['platform']}: {state_words(s['state'])}.", "store-rejected")

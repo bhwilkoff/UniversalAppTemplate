@@ -165,5 +165,16 @@ class Depth(unittest.TestCase):
         self.assertEqual(readings.too_big("{}", {"data/numbers/a.json": "{}"}, page=Path("/nowhere")), [])
 
 
+class Committed(unittest.TestCase):
+    # MEASURES (feature): no review's words reach data/fleet.json, which is committed
+    # IF RED (1): hold the merge; a deleted review would stay in the repository's history
+    # SEEN RED: fleet-plugin/kit/tools/collect.py: put `"text": v.get("body"),` back into the review row
+    def test_the_committed_summary_has_no_review_words(self):
+        import collect
+        got = collect.summarize_pulse({"reviews": [{"store": "App Store", "rating": 1, "date": "2026-06-30", "body": "Words a person wrote"}]}, None, NOW)
+        self.assertEqual([n["rule"] for n in got["needs"]], ["review-low"])
+        self.assertNotIn("Words a person", json.dumps(got))
+
+
 if __name__ == "__main__":
     unittest.main()

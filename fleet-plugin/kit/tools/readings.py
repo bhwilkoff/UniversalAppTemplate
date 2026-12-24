@@ -244,7 +244,7 @@ def tally_series(raw, stored: dict | None = None) -> list[dict]:
                         "reader": "counter_tallies", "path": f"health.tallies.{name}.daily", "field": kind}
     for sid in stored or {}:
         if sid.startswith("tally-") and sid not in out:
-            out[sid] = {"id": sid, "name": sid[6:].replace("-", " ").capitalize(), "group": "use", "kind": "sum", "lag": 2, "reader": "counter_tallies"}
+            out[sid] = {"id": sid, "name": sid[6:].replace("-", " ").capitalize(), "group": "use", "kind": "sum", "lag": 2, "sparse": True, "reader": "counter_tallies"}
     return list(out.values())
 
 
@@ -541,7 +541,9 @@ def tables(raw: dict) -> list[dict]:
         visits = str(r.get("Visits") or "").replace(",", "")
         if r.get("Roku Model") and visits.isdigit():
             models[str(r["Roku Model"])] = models.get(str(r["Roku Model"]), 0) + int(visits)
-    out.append(split("roku-models", "Roku visits by model", "use", list(models.items()), None))
+    # The collector keeps 40 rows of each Roku table, so a full one is the largest part, not the whole.
+    out.append(split("roku-models", "Roku visits by model", "use", list(models.items()), None,
+                     cut=len(rows_of(dig(seen if isinstance(seen, dict) else {}, "Viewership Summary.tables.viewership_details"))) >= 40))
     since_titles = str(titles.get("since") or "")[:10]
     for key, tid, name in (("topPlayed", "titles-played", "Played most on the website"), ("topOpened", "titles-opened", "Opened most on the website")):
         # A name is the app's own to give: a row without one is an internal id and is left out.
@@ -624,8 +626,8 @@ def posts(raw: dict) -> list[dict]:
 
 
 def not_indexed(raw: dict) -> list[dict]:
-    """Sampled pages Google has not indexed, each with what Google says about it."""
-    return [{"text": scrub(r.get("state"), 80), "url": url} for r in rows_of(dig(raw, "health.searchIndex.examples"))
+    """Sampled pages Google has not indexed, each with what Google says about it. Faults come first."""
+    return [{"text": scrub(r.get("state"), 80), "url": url} for r in rows_of(dig(raw, "health.searchIndex.faults")) + rows_of(dig(raw, "health.searchIndex.examples"))
             if (url := public_link(r.get("url"))) and is_clean(url)]
 
 
@@ -665,6 +667,34 @@ def going_well(entry: dict, all_days: dict, raw: dict, today: dt.date) -> list[s
         if is_day(since) and 0 <= (today - dt.date.fromisoformat(since)).days <= FRESH_DAYS and re.search(r"LIVE|READY FOR SALE|COMPLETED", state) \
                 and not re.search(r"\bNOT\b", state) and re.match(r"\d+\.\d+", version):      # a commit is a web deploy, not a release
             out.append(f"Version {scrub(version, 30)} went live on {scrub(st.get('store'), 30)}, {scrub(st.get('platform'), 30)}.")
+    gone = sum(1 for c in rows_of(dig(raw, "health.playCrashes")) if c.get("stale"))
+    if gone:
+        out.append(f"{gone} {'kind of crash' if gone == 1 else 'kinds of crash'} not seen on the live build.")
+    indexed = [(str(r.get("date"))[:10], v) for r in rows_of(raw.get("history")) if (v := num(r.get("pagesIndexed"))) is not None and is_day(str(r.get("date"))[:10])]
+    if len(indexed) > 1:
+        week = (dt.date.fromisoformat(indexed[-1][0]) - dt.timedelta(days=7)).isoformat()
+        back = next((v for d, v in reversed(indexed[:-1]) if d <= week), indexed[0][1])
+        if indexed[-1][1] - back >= 0.05:
+            out.append(f"Google has indexed {indexed[-1][1]:.0%} of sampled pages, up from {back:.0%}.")
+    sc = dig(raw, "health.searchConsole")
+    if isinstance(sc, dict) and num((sc.get("prev28") or {}).get("impressions")):
+        fresh = sorted((q for q in rows_of(sc.get("queries")) if (num(q.get("position")) or 99) <= 10 and not q.get("prevImpressions")
+                        and num(q.get("impressions")) and is_clean(str(q.get("key")))), key=lambda q: -(num(q.get("clicks")) or 0))
+        if fresh:
+            out.append(f"{len(fresh)} {'search' if len(fresh) == 1 else 'searches'} newly in the top 10, led by \u201c{scrub(fresh[0]['key'], 80)}\u201d.")
+    out += [f"Apple reports better: {scrub(t, 120)}" for t in (dig(raw, "health.applePerf.improving") or [])[:3] if isinstance(t, str)]
+    return out
+
+
+def fell(entry: dict, all_days: dict, raw: dict, today: dt.date) -> list[str]:
+    """Use that dropped by 30% or more against the 28 days before."""
+    out = []
+    for s in defs(entry, all_days, raw):
+        if s["group"] != "use" or s["kind"] != "sum" or s.get("better") == "down" or not all_days.get(s["id"]):
+            continue
+        m = measure(s, all_days, today)
+        if m and not m.get("late") and (m.get("prior") or 0) >= 10 and m["value"] <= m["prior"] * 0.7:
+            out.append(f"{s['name']} fell to {m['value']:,.0f} in 28 days, from {m['prior']:,.0f}.")
     return out
 
 
@@ -723,7 +753,8 @@ def detail(entry: dict, raw: dict | None, all_days: dict, t: dt.datetime, state:
         gen = when(raw.get("generatedAt"))
         out |= {"read_at": gen.isoformat().replace("+00:00", "Z") if gen else None, "tables": tables(raw), "crashes": crashes(raw), "rates": rates(raw), "figures": figures(raw),
                 **voices(raw), "posts": posts(raw), "asks": said(raw, "asks"), "loves": said(raw, "loves"),
-                "issues": issues(raw), "not_indexed": not_indexed(raw), "well": going_well(entry, all_days, raw, t.date()), "sources": sources(raw, entry)}
+                "issues": issues(raw), "not_indexed": not_indexed(raw), "well": going_well(entry, all_days, raw, t.date()),
+                "fell": fell(entry, all_days, raw, t.date()), "sources": sources(raw, entry)}
     return out
 
 

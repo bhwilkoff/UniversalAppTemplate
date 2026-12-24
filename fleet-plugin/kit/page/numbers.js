@@ -265,7 +265,7 @@ function numbersPage({ h, svgEl, link }) {
 
   const issueList = (list) => (list.length ? h("section", {}, h("h2", { text: "Open issues" }), long(list, (i) => h("li", {}, link(i.url, i.text)))) : null);
 
-  const figureList = (list) => (list.length ? h("ul", { class: "nlist" }, list.map((f) => h("li", {}, h("strong", { text: `${figure(f.value, Number.isInteger(f.value) ? 0 : 2)}${f.unit}` }), ` ${f.name}`))) : null);
+  const figureList = (list) => (list.length ? h("ul", { class: "nlist" }, list.map((f) => h("li", {}, h("strong", { text: `${Number(f.value).toLocaleString("en-US", { maximumFractionDigits: 3 })}${f.unit}` }), ` ${f.name}`))) : null);
 
   const notIndexed = (list) => (list.length ? h("section", {}, h("h2", { text: "Not in Google yet" }), long(list, (r) => h("li", {}, link(r.url, r.url.replace(/^https:\/\/[^/]+/, "") || "/"), h("span", { class: "nsub block", text: r.text })))) : null);
 
@@ -278,7 +278,7 @@ function numbersPage({ h, svgEl, link }) {
       .map(([title, l]) => h("section", {}, h("h2", { text: title }), h("ul", { class: "nlist" }, l.map((text) => h("li", { text }))))));
     draw([]);
     // What folks asked for comes from the published file, never data/fleet.json, so a deleted review is not kept.
-    load(app.id).then(({ doc }) => draw(doc.well || [], (doc.asks || []).slice(0, 3).map((a) => `Asked for: ${a.text}`))).catch(() => {});
+    load(app.id).then(({ doc }) => draw(doc.well || [], [...(doc.fell || []), ...(doc.asks || []).slice(0, 3).map((a) => `Asked for: ${a.text}`)])).catch(() => {});
     return el;
   }
 
