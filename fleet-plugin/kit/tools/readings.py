@@ -71,6 +71,18 @@ SERIES = [
      "field": "Viewers", "reader": "roku_engagement", "lag": 7},
     {"id": "roku-minutes", "name": "Roku minutes watched", "group": "use", "kind": "sum", "path": "health.rokuEngagement.daily",
      "field": "Total Minutes Streamed", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-visitors", "name": "Roku visitors a day", "group": "use", "kind": "level", "path": "health.rokuEngagement.byReport.App Engagement.daily",
+     "field": "Visitors", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-visits", "name": "Roku visits", "group": "use", "kind": "sum", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Visits", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-streams", "name": "Roku streams", "group": "use", "kind": "sum", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Streams", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-hours", "name": "Roku hours streamed", "group": "use", "kind": "sum", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Total Hours Streamed", "reader": "roku_engagement", "lag": 7},
+    {"id": "roku-stream-length", "name": "Roku minutes in an average stream", "group": "use", "kind": "level", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Average Stream Duration (Minutes)", "reader": "roku_engagement", "lag": 7, "digits": 1},
+    {"id": "roku-rebuffers", "name": "Roku rebuffers per hour streamed", "group": "stability", "kind": "level", "path": "health.rokuEngagement.byReport.Viewership Summary.daily",
+     "field": "Rebuffers per Streaming Hour", "reader": "roku_engagement", "lag": 7, "digits": 2, "better": "down"},
     {"id": "search-clicks", "name": "Search clicks", "group": "search", "kind": "sum", "path": "health.searchConsole.daily",
      "field": "clicks", "reader": "search_console", "lag": 4, "note": "Google Search only."},
     {"id": "search-impressions", "name": "Times shown in search", "group": "search", "kind": "sum", "path": "health.searchConsole.daily",
@@ -511,6 +523,19 @@ def tables(raw: dict) -> list[dict]:
                              ("byVersion", "play-builds", "Google Play installs by app build"),
                              ("byLanguage", "play-languages", "Google Play installs by language")):
         out.append(split(tid, name, "downloads", items(pl.get(field)), [None, pl.get("asOf")], cut=True))
+    per_device = ap.get("perDevice") if isinstance(ap.get("perDevice"), dict) else {}
+    for device, part in per_device.items():
+        if isinstance(part, dict):
+            for field, word, kind in (("byCountry", "country", "country"), ("byVersion", "version", "count")):
+                out.append(split(f"apple-{slug(device)}-{word}", f"{scrub(device, 20)} downloads by {word}", "downloads", items(part.get(field)), apple_days, kind,
+                                 num(part.get("units"))))
+    seen = dig(raw, "health.rokuEngagement.byReport")
+    models: dict[str, float] = {}
+    for r in rows_of(dig(seen if isinstance(seen, dict) else {}, "Viewership Summary.tables.viewership_details")):
+        visits = str(r.get("Visits") or "").replace(",", "")
+        if r.get("Roku Model") and visits.isdigit():
+            models[str(r["Roku Model"])] = models.get(str(r["Roku Model"]), 0) + int(visits)
+    out.append(split("roku-models", "Roku visits by model", "use", list(models.items()), None))
     since_titles = str(titles.get("since") or "")[:10]
     for key, tid, name in (("topPlayed", "titles-played", "Played most on the website"), ("topOpened", "titles-opened", "Opened most on the website")):
         # A name is the app's own to give: a row without one is an internal id and is left out.
@@ -592,6 +617,12 @@ def posts(raw: dict) -> list[dict]:
     return sorted(out, key=lambda r: r["date"], reverse=True)[:POSTS_MAX]
 
 
+def not_indexed(raw: dict) -> list[dict]:
+    """Sampled pages Google has not indexed, each with what Google says about it."""
+    return [{"text": scrub(r.get("state"), 80), "url": url} for r in rows_of(dig(raw, "health.searchIndex.examples"))
+            if (url := public_link(r.get("url"))) and is_clean(url)]
+
+
 def said(raw: dict, key: str) -> list[dict]:
     """A sentence someone wrote that asks for something, or praises: where and when, never who."""
     out = []
@@ -626,7 +657,9 @@ def going_well(entry: dict, all_days: dict, raw: dict, today: dt.date) -> list[s
         state = str(st.get("state") or "").upper().replace("_", " ")
         if is_day(since) and 0 <= (today - dt.date.fromisoformat(since)).days <= FRESH_DAYS and re.search(r"LIVE|READY FOR SALE|COMPLETED", state) \
                 and not re.search(r"\bNOT\b", state):
-            out.append(f"{scrub(st.get('version'), 30) or 'A new version'} went live on {scrub(st.get('store'), 30)}, {scrub(st.get('platform'), 30)}.")
+            version = str(st.get("version") or "")
+            version = f"Version {scrub(version, 30)}" if re.match(r"\d+\.\d+", version) else "A new version"
+            out.append(f"{version} went live on {scrub(st.get('store'), 30)}, {scrub(st.get('platform'), 30)}.")
     return out
 
 
@@ -638,6 +671,18 @@ def rates(raw: dict) -> list[dict]:
         if v is not None:
             out.append({"name": f"{name}, Android", "percent": round(v * 100, 2), "days": num(dig(raw, f"health.playVitals.{key}Days"))})
     return out
+
+
+ROKU_FIGURES = (("Channel Crashes as % of Total Devices Streaming", "Roku devices streaming that saw a crash", "%"),
+                ("Channel Crashes per Streaming Hour", "Roku crashes per hour streamed", ""),
+                ("Buffering as % of Total Streaming Time", "Roku time spent buffering", "%"),
+                ("Average Video Start Time (Seconds)", "Seconds for a Roku video to start", ""),
+                ("Average Bitrate (Megabits)", "Roku megabits a second", ""))
+
+
+def figures(raw: dict) -> list[dict]:
+    return [{"name": name, "value": round(v, 3), "unit": unit} for key, name, unit in ROKU_FIGURES
+            if (v := num((dig(raw, "health.rokuEngagement.headline") or {}).get(key))) is not None]
 
 
 def sources(raw: dict, entry: dict) -> list[dict]:
@@ -660,9 +705,9 @@ def detail(entry: dict, raw: dict | None, all_days: dict, t: dt.datetime, state:
                                  | {"spans": {str(n or "all"): measure(s, all_days, t.date(), n) for n in RANGES}})
     if raw:
         gen = when(raw.get("generatedAt"))
-        out |= {"read_at": gen.isoformat().replace("+00:00", "Z") if gen else None, "tables": tables(raw), "crashes": crashes(raw), "rates": rates(raw),
+        out |= {"read_at": gen.isoformat().replace("+00:00", "Z") if gen else None, "tables": tables(raw), "crashes": crashes(raw), "rates": rates(raw), "figures": figures(raw),
                 **voices(raw), "posts": posts(raw), "asks": said(raw, "asks"), "loves": said(raw, "loves"),
-                "issues": issues(raw), "well": going_well(entry, all_days, raw, t.date()), "sources": sources(raw, entry)}
+                "issues": issues(raw), "not_indexed": not_indexed(raw), "well": going_well(entry, all_days, raw, t.date()), "sources": sources(raw, entry)}
     return out
 
 

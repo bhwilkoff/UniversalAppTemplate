@@ -93,7 +93,7 @@ function linePath(points, x, y) {
 function groupsOf(doc) {
   const t = doc.tables || [];
   const has = (g) => doc.series.some((s) => s.group === g) || t.some((x) => x.group === g)
-    || (g === "stability" && ((doc.crashes || []).length || (doc.rates || []).length)) || (g === "reviews" && ["reviews", "asks", "loves"].some((k) => (doc[k] || []).length))
+    || (g === "stability" && ((doc.crashes || []).length || (doc.rates || []).length || (doc.figures || []).length)) || (g === "reviews" && ["reviews", "asks", "loves"].some((k) => (doc[k] || []).length))
     || (g === "social" && ["mentions", "posts", "issues"].some((k) => (doc[k] || []).length));
   return [...doc.groups.filter((g) => has(g.id)), ...((doc.sources || []).length ? [{ id: "sources", name: "Sources" }] : [])];
 }
@@ -265,6 +265,10 @@ function numbersPage({ h, svgEl, link }) {
 
   const issueList = (list) => (list.length ? h("section", {}, h("h2", { text: "Open issues" }), long(list, (i) => h("li", {}, link(i.url, i.text)))) : null);
 
+  const figureList = (list) => (list.length ? h("ul", { class: "nlist" }, list.map((f) => h("li", {}, h("strong", { text: `${figure(f.value, Number.isInteger(f.value) ? 0 : 2)}${f.unit}` }), ` ${f.name}`))) : null);
+
+  const notIndexed = (list) => (list.length ? h("section", {}, h("h2", { text: "Not in Google yet" }), long(list, (r) => h("li", {}, link(r.url, r.url.replace(/^https:\/\/[^/]+/, "") || "/"), h("span", { class: "nsub block", text: r.text })))) : null);
+
   /* Pulse's two lists, at the top of an app's page. What needs attention came with the fleet's own data. */
   function signals(app) {
     const el = h("div", { class: "nsignals" });
@@ -345,10 +349,11 @@ function numbersPage({ h, svgEl, link }) {
       if (!group) { el.replaceChildren(h("p", { class: "muted", text: "Nothing here yet." })); return; }
       el.replaceChildren(...[h("h2", { text: group.name }), old,
         part === "stability" && (doc.rates || []).length ? h("ul", { class: "nlist" }, doc.rates.map((r) => h("li", {}, h("strong", { text: `${figure(r.percent, 2)}%` }), ` ${r.name}${r.days ? `, over ${r.days} days` : ""}`))) : null,
+        part === "stability" ? figureList(doc.figures || []) : null,
         list.length ? rangePicker(redraw) : null,
         list.length ? h("div", { class: "nblocks" }, list.map((s) => block(app, s, series[s.id]))) : null,
         splits.length ? h("div", { class: "nsplits" }, splits.map(table)) : null,
-        part === "stability" ? crashList(doc.crashes || []) : null,
+        part === "stability" ? crashList(doc.crashes || []) : part === "search" ? notIndexed(doc.not_indexed || []) : null,
         ...(part === "reviews" ? [saidList("What folks asked for", doc.asks || []), saidList("Praise", doc.loves || []), reviewList(doc.reviews || [])] : []),
         ...(part === "social" ? [mentionList(doc.mentions || []), postList(doc.posts || []), issueList(doc.issues || [])] : [])].filter(Boolean));
     };
