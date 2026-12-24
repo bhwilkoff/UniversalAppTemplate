@@ -88,6 +88,24 @@ test('twelve long ideas still move, and any two that everyone tied end up side b
   }
 });
 
+test('once most have answered, one more answer seldom sends the ideas across the stage', () => {
+  let seed = 11, far = 0, answers = 0; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let c = 0; c < 6; c += 1) {
+    const by = {}, kin = TWELVE.map(() => Math.floor(rnd() * 4)); let was = null;
+    for (let k = 1; k <= 30; k += 1) {
+      for (let q = 0; q < 4; q += 1) {
+        const i = 1 + Math.floor(rnd() * 12), j = 1 + Math.floor(rnd() * 12);
+        if (i === j || (kin[i - 1] !== kin[j - 1] && rnd() < 0.8)) continue;
+        const key = Math.min(i, j) + '-' + Math.max(i, j); by[key] = Math.min(k, (by[key] || 0) + 1);
+      }
+      const now = TL.layout(TWELVE, Object.keys(by).sort().map((x) => x.split('-').map(Number).concat(by[x])), k).at;
+      if (k > 10) { answers += 1; if (now.filter((p, i) => Math.hypot(p.x - was[i].x, p.y - was[i].y) > 150).length >= 4) far += 1; }
+      was = now;
+    }
+  }
+  assert.ok(far / answers < 0.15, far + ' of ' + answers + ' answers moved four or more ideas far');
+});
+
 test('ideas everyone tied end up nearer than they began, and nearer than ones a few people tied', () => {
   const gap = (ties) => { const ps = TL.layout(TWELVE, ties, 10).at; return TL.apart(ps[0], ps[11]).gap; };
   const none = gap([]), few = gap([[1, 12, 2]]), all = gap([[1, 12, 10]]);
@@ -144,6 +162,9 @@ test('a stage shows what the hand has until it is saved, and gives way to an ans
   assert.equal(who(held(), [], 7001), 'saved', 'an answer that never saved is not shown as if it had');
   assert.equal(who(held({ mine: [], whole: false }), [[1, 2]], 60000), 'hand', 'what is not an answer yet stays as long as it takes');
   assert.equal(who(held({ mine: [], whole: false }), [[2, 4]], 60000), 'other');
+  assert.equal(who(held({ over: '[[1,3]]' }), []), 'hand', 'a read that came back empty takes nothing from the hand');
+  const said = ['[[1,2]]', '[[1,2],[3,4]]'];
+  assert.equal(who(held({ said }), [[1, 2], [3, 4]]), 'saved'); assert.equal(who(held({ said, mine: [], whole: false, over: '[[1,2],[3,4]]' }), [[1, 2]]), 'other', 'once caught up, the same answer again was sent from the panel');
   assert.equal(A.handOr(held(), 'another question', [], 1500), 'saved'); assert.equal(A.handOr(null, 'k', [], 1500), 'saved');
 });
 

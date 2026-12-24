@@ -424,12 +424,13 @@
   // everything this stage has sent for the question }. saved: what is saved now.
   // -> 'hand' to go on showing the hand's, 'other' when the person has answered
   // somewhere else since, or 'saved'. Something this stage sent, coming back
-  // late, is not an answer from somewhere else.
+  // late, is not an answer from somewhere else, and neither is an empty one: nobody can send that.
   function handOr(held, id, saved, now) {
     if (!held || held.id !== id) return 'saved';
     var is = JSON.stringify(saved);
-    if (is === JSON.stringify(held.mine)) return 'saved';
-    if (is !== held.over && held.said.indexOf(is) < 0) return 'other';
+    // All caught up: what was sent before is no longer on its way back.
+    if (is === JSON.stringify(held.mine)) { held.said.length = 0; return 'saved'; }
+    if (is !== '[]' && is !== held.over && held.said.indexOf(is) < 0) return 'other';
     return !held.whole || now - held.at < 6000 ? 'hand' : 'saved';
   }
   function stageView(state) {

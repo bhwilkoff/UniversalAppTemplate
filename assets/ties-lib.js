@@ -72,14 +72,16 @@
     return Object.keys(pull).reduce(function (sum, k) { var t = k.split('-'); return sum + pull[k] * Math.max(0, apart(ps[t[0] - 1], ps[t[1] - 1]).gap - wanted(pull[k])); }, 0);
   }
   // Trade two seats at a time while it brings tied ideas nearer. Every seat has room for any idea.
+  // Seats near where they began cost less, so one more answer does not send half the stage across it.
   function traded(home, pull) {
-    var ps = home.map(function (p) { return Object.assign({}, p); }), least = slack(ps, pull);
+    var ps = home.map(function (p) { return Object.assign({}, p); }), least = cost();
+    function cost() { return slack(ps, pull) + 0.05 * ps.reduce(function (sum, p, k) { return sum + Math.hypot(p.x - home[k].x, p.y - home[k].y); }, 0); }
     function trade(a, b) { var x = a.x, y = a.y; a.x = b.x; a.y = b.y; b.x = x; b.y = y; }
     for (var turn = 0; turn < 40; turn++) {
       var best = null;
       for (var i = 0; i < ps.length; i++) for (var j = i + 1; j < ps.length; j++) {
         trade(ps[i], ps[j]);
-        var now = slack(ps, pull); if (now < least - 1) { least = now; best = [i, j]; }
+        var now = cost(); if (now < least - 1) { least = now; best = [i, j]; }
         trade(ps[i], ps[j]);
       }
       if (!best) break;
