@@ -319,6 +319,12 @@ nobody rediscovers an exclusion.
   steps in a cloud session, the digest on its schedule, and a check that keeps
   personal addresses off the public page.
 
+- **2026-12-24**, humanshaped.org's practice balance (`/practice/weigh/` on
+  the `site` branch): a learner weighs one feature's reasons by hand. It
+  became the `tactile-web-interfaces` skill. Left behind on purpose: the page
+  itself and its words. Not yet observed when this was written: an old
+  laptop, a real phone, and the panel in a real call.
+
 ## The upstreaming rule
 
 When a session in any app repo produces a template-worthy lesson: (1) fix
