@@ -69,21 +69,58 @@ ALLOWED = [
 
 STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 COMMENT_START = ("//", "///", "*", "<!--", "#")
-# A script is read whole: it has three quotes, and a template literal spans
-# lines. Comments and regex literals are matched only so that a quote inside
-# one does not open a string.
-JS_TOKEN = re.compile(
-    r"""(?P<skip>//[^\n]*|/\*.*?\*/|(?:(?<=[(,=:\[!&|?{};])|(?<=return))[ \t]*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/)"""
-    r"""|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`""", re.S)
+# A script is read whole: it has three quotes, a template literal spans lines,
+# and `${ }` inside one holds code that may hold more strings. Comments and
+# regex literals are matched only so that a quote inside one opens nothing.
+JS_CODE = re.compile(
+    r"""(?P<skip>//[^\n]*|/\*.*?\*/)"""
+    r"""|(?P<text>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')"""
+    r"""|(?P<mark>[`{}/])""", re.S)
+JS_CHUNK = re.compile(r"(?:[^`\\$]|\\.|\$(?!\{))*", re.S)    # template text
+JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/")
+# A slash after one of these (or at the start) opens a regex, not a division.
+JS_BEFORE_REGEX = re.compile(r"(?:^|[-(,=:\[!&|?{};+*%<>~^]|\b(?:return|typeof|case))\s*\Z")
+
+
+def script_strings(src):
+    """(offset, text) for every string and every run of template text."""
+    open_braces = []                    # True where the brace is a `${`
+    pos, in_template = 0, False
+    while pos < len(src):
+        if in_template:
+            chunk = JS_CHUNK.match(src, pos)
+            yield pos, chunk.group(0)
+            pos = chunk.end()
+            if src.startswith("${", pos):
+                open_braces.append(True)
+                pos += 2
+            else:
+                pos += 1
+            in_template = False
+            continue
+        m = JS_CODE.search(src, pos)
+        if not m:
+            return
+        pos = m.end()
+        mark = m.group("mark")
+        if m.group("text"):
+            yield m.start(), m.group("text")
+        elif mark == "`":
+            in_template = True
+        elif mark == "{":
+            open_braces.append(False)
+        elif mark == "}":
+            in_template = bool(open_braces) and open_braces.pop()
+        elif mark == "/" and JS_BEFORE_REGEX.search(src[max(0, m.start() - 40):m.start()]):
+            regex = JS_REGEX.match(src, m.start())
+            pos = regex.end() if regex else pos
 
 
 def script_literals(src):
     lines = src.split("\n")
-    for m in JS_TOKEN.finditer(src):
-        if m.group("skip"):
-            continue
-        first = src.count("\n", 0, m.start()) + 1
-        for i, part in enumerate(m.group(0).split("\n"), first):
+    for start, text in script_strings(src):
+        first = src.count("\n", 0, start) + 1
+        for i, part in enumerate(text.split("\n"), first):
             yield i, part, lines[i - 1]
 
 
@@ -138,12 +175,15 @@ def main():
         return 1
     planted = ("// don't read the colour\n"
                "a('the colour'); b(\"a behaviour\"); s.replace(/'/g, '')\n"
-               "c(`one\n${x} programme`)  // a theatre")
+               "c(`one\n${x} programme`)  // a theatre\n"
+               "d(`a ${y ? `the licence` : ''} ${z.map(v => `<li>${v} whilst</li>`)}`)\n"
+               "e = s => /'/.test(s); f('catalogue')")
     with tempfile.TemporaryDirectory() as tmp:
         script = pathlib.Path(tmp, "planted.js")
         script.write_text(planted)
         read = [(i, w) for i, text, _ in literals(script) for w in WORD.findall(text)]
-    if read != [(2, "colour"), (2, "behaviour"), (4, "programme")]:
+    if read != [(2, "colour"), (2, "behaviour"), (4, "programme"),
+                (5, "licence"), (5, "whilst"), (6, "catalogue")]:
         print(f"FAIL: control — a script's strings in all three quotes, and only "
               f"its strings, must be read: {read}")
         return 1

@@ -59,7 +59,7 @@ def extension_configs(text: str) -> set:
     for body in re.findall(r"isa = PBXNativeTarget;(.*?)\n\t\t\};", text, re.S):
         kind = re.search(r'productType = "([^"]+)";', body)
         owner = re.search(r"buildConfigurationList = (\w+)", body)
-        if kind and owner and kind.group(1).endswith(("app-extension", "extensionkit-extension")):
+        if kind and owner and re.search(r"app-extension|extensionkit-extension", kind.group(1)):
             out.update(re.findall(r"(\w+) /\*", lists.get(owner.group(1), "")))
     return out
 
@@ -120,6 +120,8 @@ def project(app, extension, kind="com.apple.product-type.extensionkit-extension"
 newer, chosen = f"{MAX_MAJOR + 8}.0", f"{MAX_MAJOR}.0"
 check("control: an app extension's higher floor is not the app's floor",
       floors(project(chosen, newer)) == [float(MAX_MAJOR)])
+check("control: an iMessage extension's higher floor is not the app's floor",
+      floors(project(chosen, newer, "com.apple.product-type.app-extension.messages")) == [float(MAX_MAJOR)])
 check("control: an app above the floor is refused whatever its extension says",
       not ok(floors(project(newer, chosen))))
 check("control: a second target that is not an extension is still held",
