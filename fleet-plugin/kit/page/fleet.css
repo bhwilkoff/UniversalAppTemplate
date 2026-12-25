@@ -128,6 +128,22 @@ table.surf td:nth-child(2) { white-space: nowrap; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .summary { margin: 20px 0 0; font-size: 16px; }
 .mark { flex: none; vertical-align: -2px; }
+.failed { border: 0; margin: 8px 0 0; }
+.failed summary { padding: 0; font-weight: 400; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.fline::after { content: " \203A"; color: var(--muted); }
+.failed[open] .fline::after { content: " \2304"; }
+.fchart { display: block; width: 280px; max-width: 100%; }
+.fbars { display: block; width: 100%; height: auto; }
+.fbar { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.fbar.over { fill: var(--error); stroke: var(--error); }
+.fdot { fill: var(--text); }
+.ftarget { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; }
+.failed h3 { margin: 12px 0 0; }
+.failed table.nrows { max-width: 560px; margin: 4px 0; }
+.failed table.nrows .num { width: 76px; white-space: normal; }
+.failed p { padding: 0; }
+.failed .fover { margin: 12px 0 0; }
+.block { display: block; }
 .go { display: inline-block; font-size: 13px; font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; text-decoration: none; }
 .go:hover { background: var(--surface-alt); }
 

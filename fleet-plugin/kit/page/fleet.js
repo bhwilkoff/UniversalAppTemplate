@@ -330,6 +330,51 @@ function rolloutsBehind(app, data) {
 /* Differences kept on purpose (fleet.json "accepted"). An entry names an app and a rule, and,
    when it lists items, only those items are hidden: a new one beside them still shows. An
    entry whose items no longer appear is reported as no longer needed. */
+/* ------------------------------------------------------------ failed runs */
+
+const FAILED_TARGET = 5;
+const addDays = (date, n) => new Date(Date.parse(date + "T12:00:00Z") + n * DAY).toISOString().slice(0, 10);
+
+/* Failed runs a day (tools/failed_runs.py), for the 14 days ending yesterday by the reader's clock in the
+   fleet's time zone. A day nobody read is null, never 0. Ours is what the target counts. */
+function failedRuns(data, now = new Date()) {
+  const f = data.failed_runs || {};
+  const tz = (data.week_config && data.week_config.time_zone) || TZ;
+  const today = new Date(now).toLocaleDateString("en-CA", { timeZone: tz });
+  const target = f.target == null ? FAILED_TARGET : f.target;
+  const byDate = Object.fromEntries((f.days || []).map((d) => [d.date, d]));
+  const day = (date) => byDate[date] || { date, ours: null, not_started: null };
+  const bars = [];
+  for (let n = 14; n >= 1; n--) {
+    const d = day(addDays(today, -n));
+    bars.push({ date: d.date, ours: d.ours, over: d.ours != null && d.ours > target });
+  }
+  const yesterday = day(addDays(today, -1));
+  /* Read before yesterday ended: its number is for part of the day, and says until when. */
+  const part = f.read_at && yesterday.ours != null && new Date(f.read_at).toLocaleDateString("en-CA", { timeZone: tz }) <= yesterday.date;
+  return { target, yesterday, today: day(today), bars, asOf: part ? fmtTime(f.read_at, tz) : null,
+    unclassified: f.unclassified || 0, unreadJobs: f.unread_jobs || 0 };
+}
+
+const failedRunsUrl = (repo) => `https://github.com/${repo}/actions?query=is%3Afailure`;
+
+function failedRunsSentence(f) {
+  const got = f.yesterday.ours;
+  return `Failed runs yesterday: ${got == null ? "Not measured" : got}${f.asOf ? `, as of ${f.asOf}` : ""}. Target: ${f.target} or fewer.`;
+}
+
+/* One item when yesterday's failures of ours are over the target; it clears itself. A day with a gap
+   still counts what was read: that much is already true. */
+function failedRunsAttention(data, now = new Date()) {
+  const f = failedRuns(data, now), y = f.yesterday;
+  const got = y.ours == null ? y.at_least : y.ours;
+  if (got == null || got <= f.target) return [];
+  // With a repository unread, which one failed most is not known.
+  const most = y.ours == null ? null : (y.repositories || []).filter((r) => r.ours).sort((a, b) => b.ours - a.ours)[0];
+  return [{ app: most ? most.app : "fleet", name: "Fleet", rule: "failed-runs", severity: "medium",
+    message: `${y.ours == null ? "At least " : ""}${plural(got, "failed run", "failed runs")} yesterday, over the target of ${f.target}.${most ? ` Most: ${most.name}, ${most.top}.` : ""}` }];
+}
+
 function evaluate(data, now, thresholds) {
   const out = [], seen = [];
   const accepted = data.accepted || [];
@@ -360,7 +405,7 @@ function evaluate(data, now, thresholds) {
       out.push({ app: app.id, name: app.name, rule: rule.id, scope: rule.scope || "product", severity: rule.severity, message, items: list });
     }
   }
-  const extra = [...pullAttention(data), ...pulseAttention(data), ...upstreamAttention(data)]
+  const extra = [...pullAttention(data), ...pulseAttention(data), ...upstreamAttention(data), ...failedRunsAttention(data, now)]
     .map((i) => ({ scope: i.rule === "skills-newer-in-app" ? "fleet" : "product", ...i }));
   out.push(...extra);
   const order = { high: 0, decide: 1, medium: 2, low: 3, watch: 4 };
@@ -789,7 +834,7 @@ const OFFER = {
 };
 const offersKit = (data) => Boolean(data && data.offer_kit === true);
 
-if (typeof module !== "undefined") module.exports = { OFFER, offersKit, pathwayRows, STANDARDS, STATE_WORDS, KIND_GROUPS, CARD_LIMIT, standardOf, gridRows, standardCounts, timeWords, forYouCards, groupCards, fleetSummary, surfaceFacts, unannouncedRelease, rolloutsBehind, currentWeek, usageThisWeek, candidates, nextFor, needsYou, dueOrder, dueScore, DUE, barScale, promptFor, featuresFor, acceptedReport, evaluate, fmtTime, fmtDay, fmtDayTime, shortDay, nothingKnown, storesLine, pulseLines, takesPlugins, syncLine, upstreamSummary, pullSummary, TIER_NAMES, RULES, THRESHOLDS, attention, staleness, versionLike, versionTag, commitCount, storeLinks, platformName };
+if (typeof module !== "undefined") module.exports = { failedRuns, failedRunsSentence, failedRunsUrl, OFFER, offersKit, pathwayRows, STANDARDS, STATE_WORDS, KIND_GROUPS, CARD_LIMIT, standardOf, gridRows, standardCounts, timeWords, forYouCards, groupCards, fleetSummary, surfaceFacts, unannouncedRelease, rolloutsBehind, currentWeek, usageThisWeek, candidates, nextFor, needsYou, dueOrder, dueScore, DUE, barScale, promptFor, featuresFor, acceptedReport, evaluate, fmtTime, fmtDay, fmtDayTime, shortDay, nothingKnown, storesLine, pulseLines, takesPlugins, syncLine, upstreamSummary, pullSummary, TIER_NAMES, RULES, THRESHOLDS, attention, staleness, versionLike, versionTag, commitCount, storeLinks, platformName };
 
 /* ------------------------------------------------------------------ page */
 
@@ -1137,9 +1182,53 @@ if (typeof document !== "undefined") (function () {
     return h("p", { class: "summary" }, `${plural(s.apps, "app", "apps")}. `, s.of ? `${s.met} of ${s.of} standards met. ` : "", `${wait} `, h("span", { class: "muted", text: when }));
   }
 
+  /* One line and a bar a day; choosing it opens yesterday and today by repository. */
+  function failedBlock() {
+    const f = failedRuns(data);
+    const counted = f.bars.filter((b) => b.ours != null);
+    const top = Math.max(f.target * 1.5, 1, ...counted.map((b) => b.ours));
+    const W = 280, H = 44, HEAD = 8, slot = W / f.bars.length, bw = slot - 4;
+    const says = (b) => `${shortDay(b.date)}: ${b.ours == null ? "not measured" : `${b.ours}${b.over ? ", over the target" : ""}`}`;
+    const label = `Failed runs a day. ${f.bars.map(says).join("; ")}.`;
+    const tip = (text) => svgEl("title", {}, document.createTextNode(text));
+    const svg = svgEl("svg", { class: "fbars", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label },
+      ...f.bars.map((b, i) => {
+        const x = i * slot + 2;
+        /* A day that was not read draws nothing: a gap, not a zero. */
+        if (b.ours == null) return svgEl("g", { class: "fgap" }, tip(says(b)), svgEl("rect", { x, y: 0, width: bw, height: H, fill: "transparent" }));
+        const bh = Math.max(2, Math.round((b.ours / top) * (H - HEAD)));
+        return svgEl("g", {}, tip(says(b)), svgEl("rect", { x, y: 0, width: bw, height: H, fill: "transparent" }),
+          svgEl("rect", { x: x + 0.75, y: H - bh + 0.75, width: bw - 1.5, height: Math.max(bh - 1.5, 0.5), class: b.over ? "fbar over" : "fbar" }),
+          /* The dot marks a day over the target without color, even when it is over by one. */
+          b.over ? svgEl("circle", { cx: x + bw / 2, cy: H - bh - 4.5, r: 2.5, class: "fdot" }) : null);
+      }),
+      svgEl("line", { class: "ftarget", x1: 0, x2: W, y1: H - (f.target / top) * (H - HEAD), y2: H - (f.target / top) * (H - HEAD) }));
+    return h("details", { class: "failed" },
+      h("summary", {}, h("span", { class: "fline", text: failedRunsSentence(f) }),
+        h("span", { class: "fchart" }, svg,
+          h("span", { class: "nends", "aria-hidden": "true" }, h("span", { text: shortDay(f.bars[0].date) }), h("span", { text: shortDay(f.bars[f.bars.length - 1].date) })))),
+      failedRunsAttention(data).map((i) => h("p", { class: "fover", text: i.message })),
+      failedDay("Yesterday", f.yesterday), failedDay("Today so far", f.today),
+      f.unclassified ? h("p", { class: "muted small", text: `${plural(f.unclassified, "older run was", "older runs were")} not classified.` }) : null,
+      f.unreadJobs ? h("p", { class: "muted small", text: `${plural(f.unreadJobs, "run's job", "runs' jobs")} could not be read.` }) : null);
+  }
+
+  function failedDay(title, day) {
+    const rows = (day.repositories || []).filter((r) => r.ours == null || r.ours || r.not_started);
+    const cell = (n) => h("td", { class: n == null ? "muted" : "num", text: n == null ? "Not measured" : String(n) });
+    return h("div", {}, h("h3", { text: `${title}, ${shortDay(day.date)}` }),
+      !day.repositories ? h("p", { class: "muted small", text: "Not measured." })
+        : !rows.length ? h("p", { class: "muted small", text: "No failed runs." })
+          : h("table", { class: "nrows" },
+            h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Repository" }), h("th", { scope: "col", class: "num", text: "Ours" }),
+              h("th", { scope: "col", class: "num", text: "GitHub never started" }))),
+            h("tbody", {}, rows.map((r) => h("tr", {}, h("th", { scope: "row" }, link(failedRunsUrl(r.repository), r.name),
+              r.top ? h("span", { class: "muted small block", text: r.top }) : null), cell(r.ours), cell(r.not_started))))));
+  }
+
   function viewFleet() {
     if (!data.apps.length) return h("p", { class: "muted", text: "No apps in fleet.json." });
-    return h("div", { class: "fleet" }, summaryLine(),
+    return h("div", { class: "fleet" }, summaryLine(), failedBlock(),
       h("section", {}, h("h2", { text: "Every app, same standards" }), grid()),
       numbers.fleetNumbers(data), forYouBlock(), nextBlock());
   }
