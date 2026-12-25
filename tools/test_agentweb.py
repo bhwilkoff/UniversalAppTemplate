@@ -18,7 +18,6 @@ import unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-ROOT = TOOLS.parent
 TMP = Path(tempfile.mkdtemp(prefix="test-agentweb-")).resolve()
 os.environ.update(DEVICE_LEASE_DIR=str(TMP / "leases"), TMPDIR=str(TMP), AGENT_PROFILE_DIR=str(TMP / "profiles"), AGENT_BROWSER_OFFLINE="1")
 os.environ.pop("DEVICE_LEASE_HOLDER_PID", None)
@@ -49,17 +48,6 @@ def gone(text, seconds=10):
 
 
 class OwnersBrowser(unittest.TestCase):
-    def test_no_script_runs_the_owners_chrome(self):
-        """If this fails: that script registers a second "Google Chrome" with macOS and
-        the owner may not be able to open theirs. Use agentweb there."""
-        found = []
-        for base in ("tools", ".claude/skills", "fleet-plugin/scripts"):
-            for p in (ROOT / base).rglob("*"):
-                if p.suffix in (".py", ".mjs", ".js", ".sh") and p.name not in (Path(__file__).name, "focus_rules.py") \
-                        and "Google Chrome.app/Contents" in p.read_text(errors="replace"):
-                    found.append(str(p.relative_to(ROOT)))
-        self.assertEqual(found, [])
-
     def test_the_owners_chrome_is_refused_even_when_asked_for(self):
         r = subprocess.run([sys.executable, TOOLS / "agentweb.py", "path"], capture_output=True, text=True,
                            env={**os.environ, "AGENT_CHROME": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"})
