@@ -39,6 +39,8 @@ Session leases follow `scripts/mac/devlease.py`, the same file as the template's
 
 Guards can only deny or add context. A guard that crashes allows the call, logs one line to `~/.humanshaped/fleet/guard-errors.log`, and the next brief reports it.
 
+A folder or script named through a variable is read when the command line or the session's environment sets it. The commit guard says so when it could not read one (a command's output, a folder the command makes), and judges nothing in its place.
+
 ## The Mac as a runner
 
 ```

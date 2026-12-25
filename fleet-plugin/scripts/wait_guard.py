@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 import device_guard as shell  # noqa: E402  the plugin's one shell reader
+from commit_guard import session_env  # noqa: E402
 
 LIMIT = 2 * 3600            # what Claude Code itself allows a background command in a session nobody watches
 UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
@@ -226,7 +227,19 @@ def temporary(path: str, cwd: str) -> Path | None:
         return None
 
 
-def problem(command: str, cwd: str = "", depth: int = 0) -> tuple[str, str] | None:
+def variables(segments: list[list[str]], env: dict) -> dict:
+    """`env` with what the line assigns, so a script named through a variable is found."""
+    env = dict(env)
+    for words in segments:
+        for w in words[1:] if words[:1] == ["export"] else words:
+            m = shell.ASSIGN.match(w)
+            if not m:
+                break
+            env[m[1]] = shell.expand(m[2], env)
+    return env
+
+
+def problem(command: str, cwd: str = "", depth: int = 0, env: dict | None = None) -> tuple[str, str] | None:
     """("loop" | "long" | "serves" | "watches", what) for the first wait with no fair deadline."""
     text, bodies = shell.heredocs(prepared(command))
     text, nested = shell.scan(text)
@@ -241,7 +254,9 @@ def problem(command: str, cwd: str = "", depth: int = 0) -> tuple[str, str] | No
             return "loop", " ".join(toks[a:b + 1]).replace("\n", ";")[:90]
         if wait and wait > LIMIT:
             return "long", f"this loop can wait {spoken(wait)}"
-    segs = [deadline(s) for s in shell.segments(text)]
+    raw = shell.segments(text)
+    env = variables(raw, session_env(command) if env is None else env)
+    segs = [deadline(s) for s in raw]
     stops = any(w and (os.path.basename(w[0]) in ("pkill", "killall", "trap") or
                        (os.path.basename(w[0]) == "kill" and "-0" not in w)) for w, _ in segs)
     for words, limit in segs:
@@ -266,12 +281,12 @@ def problem(command: str, cwd: str = "", depth: int = 0) -> tuple[str, str] | No
             elif code is not None:
                 nested.append(code)
             elif script := next((w for w in words[1:] if not w.startswith("-")), None):
-                nested += read(script, cwd)
+                nested += read(shell.expand(script, env), cwd)
         elif "/" in words[0]:
-            nested += [body for body in read(words[0], cwd) if re.match(r"#!.*\b(ba|z|da)?sh\b", body)]
+            nested += [body for body in read(shell.expand(words[0], env), cwd) if re.match(r"#!.*\b(ba|z|da)?sh\b", body)]
     if depth < 3:
         for body in nested:
-            found = problem(body, cwd, depth + 1)
+            found = problem(body, cwd, depth + 1, env)
             if found:
                 return found
     return None

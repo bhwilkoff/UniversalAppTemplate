@@ -164,7 +164,13 @@ def runs(command: str):
 
 def submission(command: str, cwd: str):
     """(folder of the app, version named on the command line, repository named) of the first submission."""
+    import device_guard as shell
+    from commit_guard import session_env
+    env = session_env(command)
     for argv, ran in runs(command):
+        # What the line itself sets is filled in already; this is what the session's environment holds.
+        argv = [shell.expand(w, env) for w in argv]
+        ran = ran and (shell.expand(ran[0], env), [shell.expand(w, env) for w in ran[1]])
         prog = os.path.basename(argv[0])
         if prog == "cd":
             to = Path(cwd) / os.path.expanduser(next((a for a in argv[1:] if a != "--"), "~"))

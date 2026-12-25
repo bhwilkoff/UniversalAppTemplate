@@ -77,13 +77,23 @@ class WaitGuard(Case):
 
     # MEASURES (function): the six-hour merge loop of December 22 is refused although it is in a script
     # IF RED (2): fix; agents put their loops in scripts
-    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `nested += read(script, cwd)` -> `pass`
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `nested += read(shell.expand(script, env), cwd)` -> `pass`
     def test_todays_merge_loop_is_read_from_the_script_that_holds_it(self):
         script = self.tmp / "merge.sh"
         script.write_text(MERGE_LOOP)
         self.denied(f"bash {script}", f"nohup bash {script} > {self.tmp}/merge.log 2>&1 &", says="6 hours")
         script.write_text(MERGE_LOOP.replace("360", "60"))
         self.allowed(f"bash {script}")
+
+    # MEASURES (function): a loop in a script named through a variable is read like any other
+    # IF RED (2): fix; agents name their scratch folder with a variable
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `shell.expand(script, env)` -> `script`
+    def test_a_script_named_through_a_variable_is_read(self):
+        (self.tmp / "merge.sh").write_text(MERGE_LOOP)
+        self.env["SCRATCH"] = str(self.tmp)
+        self.denied(f"S={self.tmp}; bash $S/merge.sh", "bash $SCRATCH/merge.sh", 'export T="$SCRATCH"; sh ${T}/merge.sh',
+                    says="6 hours")
+        self.allowed("bash $NOT_SET/merge.sh")
 
     # MEASURES (feature): a dev server with nothing to end it is refused, and one that is stopped is not
     # IF RED (2): hold; servers would run for days again

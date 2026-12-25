@@ -28,39 +28,98 @@ VALUE = {"--message", "--file", "--author", "--date", "--template", "--cleanup",
          "--reuse-message", "--reedit-message", "--pathspec-from-file"}
 
 
-def commands(text):
-    """The simple commands in a shell line, as words. Quoted text stays one word, so it is never a command."""
-    text = re.sub(r"\\\n", " ", HEREDOC.sub(r"\3", text))
-    text = re.sub(r"^[ \t]*#.*$", "", text, flags=re.M)
+def expand(word, env):
+    return re.sub(r"\$\{?([A-Za-z_]\w*)\}?", lambda m: env.get(m[1], m[0]), word)
+
+
+# A comment, or a quoted string, which may hold a `#`.
+COMMENT = re.compile(r"""('[^']*'|"(?:\\.|[^"\\])*"|\\.)|(?<![^\s;&|()])#[^\n]*""", re.S)
+BINDS = re.compile(r"\b(?:for|select|read|local|declare|typeset|readonly|unset|mapfile|readarray|getopts|printf[ \t]+-v)\b"
+                   r"""((?:'[^']*'|"(?:\\.|[^"\\])*"|[^;&|<>\n'"])*)""")
+SOURCES = re.compile(r"(?:^|[;&|({\n]|\bthen|\bdo)\s*(?:source|eval|\.)\s")
+
+
+def session_env(command):
+    """What of the session's environment still holds inside this line. A name the line rebinds by
+    other than an assignment is left out, as are `PWD` and `OLDPWD`, which move with `cd`; after
+    `source` or `eval` any name may have changed."""
+    if SOURCES.search(command):
+        return {}
+    bound = {"PWD", "OLDPWD", *re.findall(r"(?<![\w$])([A-Za-z_]\w*)\+=", command)}
+    for rest in BINDS.findall(command):
+        bound.update(re.findall(r"(?<!\S)([A-Za-z_]\w*)(?![^\s=])", rest))
+    return {k: v for k, v in os.environ.items() if k not in bound}
+
+
+def split(text):
     lex = shlex.shlex(text, posix=True, punctuation_chars=";&|()\n")
     lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    return list(lex)
+
+
+def commands(text, env=None):
+    """The simple commands in a shell line, as words. Quoted text stays one word, so it is never a command.
+    With `env`, variables it holds or the line sets are filled in, and `env` follows the line."""
+    filling, env = env is not None, {} if env is None else env
+    text = re.sub(r"\\\n", " ", HEREDOC.sub(r"\3", text))
+    text = re.sub(r"^[ \t]*#.*$", "", text, flags=re.M)
+    try:
+        words_in = split(text)
+    except ValueError:      # a trailing comment with an apostrophe. Only then: COMMENT can misread nested quotes
+        words_in = split(COMMENT.sub(lambda m: m[1] or "", text))
     out = [[]]
-    for word in lex:
+    for word in words_in:
         if word and not word.strip(";&|()\n"):
             out.append([])
         else:
             out[-1].append(word)
     for words in out:
+        local = {}
         while words and re.fullmatch(r"\w+=.*|then|do|else|if|!|\{|command|env|exec|time", words[0], re.S):
+            name, eq, value = words[0].partition("=")
+            if eq:
+                local[name] = expand(value, env)
             words = words[1:]
         kept, skip = [], False
         for w in words:
             if not skip and not re.match(r"\d*[<>]", w):
                 kept.append(w)
             skip = bool(re.fullmatch(r"\d*[<>]+", w))
-        if kept:
-            yield kept
+        if not kept:
+            env.update(local)               # a bare assignment stays in the shell
+            continue
+        if kept[0] == "export":
+            env.update(local)
+            env.update({k: expand(v, env) for k, eq, v in (w.partition("=") for w in kept[1:]) if eq})
+        yield [expand(w, env) for w in kept] if filling else kept
+
+
+def enter(cwd, to):
+    """The folder `to` names from `cwd`, or None when the guard cannot know it: a variable only
+    the shell knows, a command's output, or a folder that is not there yet."""
+    folder = os.path.expanduser(to)
+    if not os.path.isabs(folder):
+        folder = os.path.join(cwd, folder) if cwd else ""
+    if not folder or not os.path.isdir(folder) or not os.access(folder, os.X_OK):
+        return None
+    return folder
+
+
+def readable(words, folder):
+    """The words that are not an unread variable or command output (a file may have a `$` in its name)."""
+    return [w for w in words if not ("$" in w or "`" in w) or folder and os.path.exists(os.path.join(folder, w))]
 
 
 def git_call(words, cwd):
-    """(folder, subcommand, its words, the -c settings), or None when this is not git."""
+    """(folder, subcommand, its words, the -c settings), or None when this is not git. The
+    folder is None when it cannot be known."""
     if os.path.basename(words[0]) != "git":
         return None
     i, settings = 1, []
     while i < len(words) and words[i].startswith("-"):
         if words[i] in ("-C", "-c") and i + 1 < len(words):
             if words[i] == "-C":
-                cwd = os.path.join(cwd, os.path.expanduser(words[i + 1]))
+                cwd = enter(cwd, words[i + 1])
             else:
                 settings.append(words[i + 1].lower())
             i += 1
@@ -93,6 +152,8 @@ def commit_options(words):
 
 
 def git(cwd, *args, env=None):
+    if not cwd:                 # never run in whatever folder the guard happens to be in
+        return ""
     r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
                        env={**os.environ, **(env or {})})
     return r.stdout.strip() if r.returncode == 0 else ""
@@ -142,30 +203,50 @@ def main(data):
     import common
     if common.guards_off():
         return
-    cwd, adds = data.get("cwd") or os.getcwd(), []
-    for words in commands(command):
-        if words[0] == "cd" and len(words) > 1:
-            cwd = os.path.join(cwd, os.path.expanduser(words[1]))
+    cwd, adds, unchecked = enter(os.getcwd(), data.get("cwd") or "."), [], False
+    env = {**session_env(command), "PWD": cwd or ""}
+    for words in commands(command, env):
+        if words[0] == "cd":
+            to = next((w for w in words[1:] if w == "-" or not w.startswith("-")), None)
+            if to is not None:
+                cwd = enter(cwd, to)
+                env["PWD"] = cwd or "$PWD"
+            continue
         call = git_call(words, cwd)
         if not call or call[1] not in ("add", "stage", "commit"):
             continue
         folder, verb, rest, settings = call
         if verb != "commit":
-            if not set(rest) & {"-p", "-i", "-e", "--patch", "--interactive", "--edit"}:
-                adds.append((folder, rest))
+            known = readable(rest, folder)
+            # `git add -A $X` without its $X would add everything, so it is left out whole.
+            if folder and not set(rest) & {"-p", "-i", "-e", "--patch", "--interactive", "--edit"} \
+                    and (known == rest or any(not w.startswith("-") for w in known)):
+                adds.append((folder, known))
             continue
         flags, paths = commit_options(rest)
+        if flags & {"--dry-run", "--help", "-h"}:
+            continue
+        if not folder:
+            unchecked = True
+            continue
         root = git(folder, "rev-parse", "--show-toplevel")
-        if not root or flags & {"--dry-run", "--help", "-h"} or not (Path(root) / "tools/testproof.py").is_file():
+        if not root or not (Path(root) / "tools/testproof.py").is_file():
             continue
         if hook_checks(root, flags, settings):
             continue
-        why = refused(root, adds, flags, folder, paths)
+        known = readable(paths, folder)
+        unchecked |= known != paths
+        if paths and not known and not flags & {"-i", "--include"}:    # the index alone is not what it commits
+            continue
+        why = refused(root, adds, flags, folder, known)
         if why:
-            print(json.dumps({"hookSpecificOutput": {
-                "hookEventName": "PreToolUse", "permissionDecision": "deny",
-                "permissionDecisionReason": "New tests in this commit do not meet docs/TESTING.md yet:\n" + "\n".join(why.split("\n")[:12]) + "\n" + common.SWITCH}}))
+            common.deny("New tests in this commit do not meet docs/TESTING.md yet:\n"
+                        + "\n".join(why.split("\n")[:12]) + "\n" + common.SWITCH)
             return
+    if unchecked:
+        common.add_context("The commit guard did not check all of a commit in this command: it could not read "
+                           "its folder or a file name (a variable set elsewhere, or a folder the command makes). "
+                           "CI is still the gate.")
 
 
 if __name__ == "__main__":

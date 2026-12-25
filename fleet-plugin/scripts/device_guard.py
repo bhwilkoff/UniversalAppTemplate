@@ -556,7 +556,8 @@ def held_by_us(group: dict, session_id: str) -> tuple[bool, dict | None]:
 
 def device_rules(data: dict, cmds) -> str | None:
     """The refusal for the first bench-device rule a command breaks."""
-    cwd = data.get("cwd") or ""
+    from commit_guard import session_env
+    cwd, command = data.get("cwd") or "", (data.get("tool_input") or {}).get("command") or ""
     groups = common.device_groups(cwd)
     lease_tool = Path(__file__).resolve().parent / "lease.py"
     for argv, env in cmds:
@@ -564,7 +565,8 @@ def device_rules(data: dict, cmds) -> str | None:
             continue
         prog, args = program(argv)
         if prog == "cd":                         # what follows is read from there
-            cwd = str(Path(cwd or ".") / os.path.expanduser(next((a for a in args if a != "--"), "~")))
+            to = expand(next((a for a in args if a != "--"), "~"), session_env(command))
+            cwd = str(Path(cwd or ".") / os.path.expanduser(to))
             groups = common.device_groups(cwd)
             continue
         ran = harness(argv)
