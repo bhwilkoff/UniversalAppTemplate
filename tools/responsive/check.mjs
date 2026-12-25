@@ -11,6 +11,10 @@
 // load at the same width (layout that was fixed by script at load and never
 // follows the window). Screenshots of each width land in --out.
 //
+// Two differences are only timing, so the comparison leaves them out: every
+// load starts its clock at the same minute, so "5 minutes ago" reads the same
+// in each, and a picture not loaded yet (lazy, far down the page) has no size.
+//
 //   node tools/responsive/check.mjs                      (humanshaped.org)
 //   node tools/responsive/check.mjs --base http://localhost:8080 --only exchange
 //   node tools/responsive/check.mjs --shots              (also save PNGs)
@@ -93,7 +97,7 @@ const MEASURE = `(() => {
     const s = getComputedStyle(el);
     if (s.visibility === 'hidden' || s.position === 'fixed') continue;
     const k = path(el);
-    boxes[k] = [Math.round(r.width), Math.round(r.height)];
+    if (!(el.tagName === 'IMG' && !el.complete)) boxes[k] = [Math.round(r.width), Math.round(r.height)];
     if ((r.right > W + 1 || r.left < -1) && !clipped(el) && !el.closest('.skip')) over.push({ el: k.split('>').slice(-3).join(' > '), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) });
   }
   // An icon inside a button sits level with its words, and buttons that share
@@ -121,6 +125,16 @@ async function main() {
   const { sessionId } = await b.send('Target.attachToTarget', { targetId, flatten: true });
   const s = (m, p) => b.send(m, p, sessionId);
   await s('Page.enable'); await s('Runtime.enable');
+  // Every load's clock starts at the same moment and then runs as usual.
+  await s('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    const Real = Date, ahead = ${Math.floor(Date.now() / 60000) * 60000} - Real.now();
+    const now = () => Real.now() + ahead;
+    window.Date = new Proxy(Real, {
+      construct: (R, a, T) => Reflect.construct(R, a.length ? a : [now()], T),
+      apply: () => new Real(now()).toString(),
+      get: (R, k) => k === 'now' ? now : Reflect.get(R, k)
+    });
+  })()` });
   let loaded = null;
   b.on((m) => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired' && loaded) loaded(); });
   const size = (w) => s('Emulation.setDeviceMetricsOverride', { width: w, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
@@ -154,8 +168,7 @@ async function main() {
       const m = await measure();
       if (m.scrollW > m.W + 1) problems.push(`${w}px resized: the page scrolls sideways (${m.scrollW} wide).`);
       for (const o of m.over) problems.push(`${w}px resized: ${o.el} reaches ${o.left}..${o.right}.`);
-      // Pictures and lists that arrive when they arrive make sizes differ from
-      // run to run, so CI asks only whether anything overflows.
+      // --overflow-only skips the comparison, for a quick look at one thing.
       if (!fresh[w] || args.includes('--overflow-only')) continue;
       const f = fresh[w].boxes; const diffs = [];
       for (const k of Object.keys(m.boxes)) {
