@@ -168,7 +168,8 @@ async function main() {
       const m = await measure();
       if (m.scrollW > m.W + 1) problems.push(`${w}px resized: the page scrolls sideways (${m.scrollW} wide).`);
       for (const o of m.over) problems.push(`${w}px resized: ${o.el} reaches ${o.left}..${o.right}.`);
-      // --overflow-only skips the comparison, for a quick look at one thing.
+      // Live services answer differently from one load to the next, so CI
+      // asks only whether anything overflows.
       if (!fresh[w] || args.includes('--overflow-only')) continue;
       const f = fresh[w].boxes; const diffs = [];
       for (const k of Object.keys(m.boxes)) {
