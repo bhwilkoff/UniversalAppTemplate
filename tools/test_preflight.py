@@ -778,7 +778,8 @@ class ThisRepository(unittest.TestCase):
             print("ok: this app has not set up tools/preflight.json yet (docs/BEFORE-YOU-PUSH.md).")
             return
         runs = [c["run"] for c in json.loads((ROOT / "tools/preflight.json").read_text())["checks"]]
-        for left in (name for run in runs for name in re.findall(r"TOOLS_TESTS_LEAVE_OUT=(\S+)", run)):
+        found = [m[1] or m[2] for run in runs for m in re.finditer(r'TOOLS_TESTS_LEAVE_OUT=(?:"([^"]+)"|(\S+))', run)]
+        for left in " ".join(found).split():
             self.assertIn(f"python3 tools/{left}", runs)
 
     # MEASURES (function): every workflow here has a local check or a reason, and keeps the rules
