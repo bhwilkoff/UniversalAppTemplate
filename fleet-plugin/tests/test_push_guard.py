@@ -64,6 +64,22 @@ class PushGuard(Case):
             for said in ("unit tests", "`python3 tools/preflight.py`", "10 minute timeout", "--park", "guards-off"):
                 self.assertIn(said, reason, command)
 
+    # MEASURES (feature): a session whose push leaves an app build to GitHub is told which, in a clone with no Git hook
+    # IF RED (2): hold the plugin release; an unbuilt app would go out in silence
+    # SEEN RED: fleet-plugin/scripts/push_guard.py: `        common.add_context(note)` -> `        pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_a_build_left_to_github_is_said
+    def test_a_build_left_to_github_is_said(self):
+        heavy = {"name": "app build", "workflow": "t.yml", "run": "true", "heavy": True}
+        (self.app / "tools/preflight.json").write_text(json.dumps({"checks": [heavy]}))
+        self.commit()
+        (self.tmp / "runner").mkdir()
+        (self.tmp / "runner/config.json").write_text("{}")
+        self.env["MAC_RUNNER_ROOT"] = str(self.tmp / "runner")
+        out = self.script("push_guard.py", {"tool_name": "Bash", "tool_input": {"command": "git push"},
+                                            "cwd": str(self.app)})
+        self.assertIsNone(decision(out)[0], out)
+        self.assertIn("mac-runner is off: app build", str(out))
+
     # MEASURES (function): once the checks have passed, the push goes through
     # IF RED (3): pull the plugin release; no checked work could be pushed
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `        if names:` -> `        if True:`

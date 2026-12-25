@@ -67,6 +67,14 @@ class ChecksFirst(unittest.TestCase):
             did, pushed = self.sync(preflight)
             self.assertTrue(pushed, did)
 
+    # MEASURES (function): a sync pushed with an app build left to GitHub says which in what it reports
+    # IF RED (1): fix the note; the sync log would read as if the app had been built
+    # SEEN RED: fleet-plugin/kit/tools/sync_apps.py: `note["unbuilt"] = said` -> `pass`
+    def test_a_build_left_to_github_is_reported(self):
+        did, pushed = self.sync("print('Not built here, because mac-runner is off: app build.')\n")
+        self.assertTrue(pushed, did)
+        self.assertIn("app build", did["unbuilt"])
+
     # MEASURES (function): a token in the environment is not passed to an app's checks
     # IF RED (3): stop the sync; a cloud session's token would reach every script in every app
     # SEEN RED: fleet-plugin/kit/tools/sync_apps.py: `if k not in ("GH_TOKEN", "GITHUB_TOKEN")}` -> `if k}`

@@ -49,7 +49,9 @@ when I want the computer to myself, and a fifteen-minute Xcode build is not leav
 | `mac-runner off` | Skipped by name, and GitHub finds any build error | Runs here |
 | Never set up `mac-runner` | Run here | Runs here |
 
-A skipped build is never written down as passed, so it runs the next time the switch is on. The
+A skipped build is never written down as passed. It runs if you run the command again with the
+switch on while your branch still differs from main in those files; once merged, only GitHub has
+built it. The
 switch is what you asked for, not whether a job happens to be running. `mac-runner status` says
 which way it is set.
 
