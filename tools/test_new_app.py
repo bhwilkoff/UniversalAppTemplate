@@ -77,11 +77,12 @@ class FreshCopy(unittest.TestCase):
     # SEEN RED: tools/new_app.py: `KEEP = ["docs/maintaining/WRITING.md", "docs/maintaining/OUTSIDE-SKILLS.md"]` -> `KEEP = []`
     def test_the_copys_own_checks_pass(self):
         self.assertTrue((self.app / "docs/maintaining/WRITING.md").is_file(), "the writing guide the checks read")
+        # These are about the folders new_app.py changes; the browser's own tests run beside this file.
+        env = {**{k: v for k, v in os.environ.items() if k != "AGENT_CHROME"}, "CI": "",
+               "AGENT_CHROME_DIR": str(Path(self.tmp.name) / "no-browser")}
         for name in AFTER:
             r = subprocess.run([sys.executable, str(self.app / "tools" / name)], capture_output=True, text=True,
-                               timeout=240, env={**os.environ, "CI": ""})
-            if r.returncode == 75 and not os.environ.get("CI"):
-                continue        # a browser test that waits while this computer is busy; CI runs it
+                               timeout=240, env=env)
             self.assertEqual(r.returncode, 0, f"{name}: {(r.stdout + r.stderr)[-600:]}")
 
     # MEASURES (feature): a new app opens with the fleet's brief, guards, and commands, with nothing to install by hand

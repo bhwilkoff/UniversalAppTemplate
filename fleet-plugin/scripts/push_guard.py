@@ -69,8 +69,30 @@ def simple_commands(chain, env):
         piece = []
 
 
-def pushed(rest, folder, git):
-    """[(commit, destination branch)] of one `git push`, from the words after `push`."""
+def switched(verb, rest, folder, git, now):
+    """(commit, branch) after a `git switch` or `git checkout` earlier in the line, or `now` unchanged."""
+    if "--" in rest:
+        return now                                  # files are being restored, not a branch
+    head = now[0] if now else git(folder, "rev-parse", "HEAD")
+    plain = [w for w in rest if w == "-" or not w.startswith("-")]
+    if any(w in ("-b", "-B", "-c", "-C", "--orphan") for w in rest):
+        if not plain:
+            return now
+        start = plain[1:] and git(folder, "rev-parse", "--verify", "--quiet", f"{plain[1]}^{{commit}}")
+        return start or head, plain[0]
+    if len(plain) != 1 or "$" in plain[0]:
+        return now
+    name = "@{-1}" if plain[0] == "-" else plain[0]
+    for ref in (f"refs/heads/{name}", f"refs/remotes/origin/{name}", name):
+        commit = git(folder, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        if commit:
+            return commit, "" if ref == name and name != "@{-1}" else name
+    return now
+
+
+def pushed(rest, folder, git, now=None):
+    """[(commit, destination branch)] of one `git push`, from the words after `push`. `now` is the
+    (commit, branch) an earlier switch in the same line leaves checked out."""
     plain, flags, i = [], set(), 0
     while i < len(rest):
         w = rest[i]
@@ -85,8 +107,7 @@ def pushed(rest, folder, git):
         i += 1
     if flags & {"--dry-run", "-n", "--delete", "-d", "--help", "-h"}:
         return []
-    head = git(folder, "rev-parse", "HEAD")
-    branch = git(folder, "symbolic-ref", "--quiet", "--short", "HEAD")
+    head, branch = now or (git(folder, "rev-parse", "HEAD"), git(folder, "symbolic-ref", "--quiet", "--short", "HEAD"))
     every = flags & {"--all", "--branches", "--mirror"}
     refs = [] if every else (plain if "--repo" in flags else plain[1:])
     if not refs:
@@ -105,22 +126,27 @@ def pushed(rest, folder, git):
                 and git(folder, "show-ref", "--verify", f"refs/tags/{source}"):
             continue
         # A branch this same command makes is not there yet, so it is HEAD that will be pushed.
+        known = known and source not in ("HEAD", "@") and not (now and source == branch)
         commit = known and git(folder, "rev-parse", "--verify", "--quiet", f"{source}^{{commit}}")
         name = target or (branch if source == "HEAD" else source)
         out.append((commit or head, name.removeprefix("refs/heads/")))
     return out
 
 
-def preflight_root(words, folder, git):
+def preflight_root(words, folder, git, enter):
     """The repository a command runs the checks of, or None when it does not run them."""
     at = next((i for i, w in enumerate(words[:3]) if os.path.basename(w) == "preflight.py"), None)
     if at is None or (at and not os.path.basename(words[0]).startswith("python")) or set(words[at + 1:]) & NOT_A_RUN:
         return None
     script = Path(words[at]).expanduser()
     script = script if script.is_absolute() else Path(folder or "/nowhere") / script
-    if "--root" in words[at + 1:]:
-        named = words[words.index("--root") + 1:][:1]
-        return git(os.path.join(folder or "", *named), "rev-parse", "--show-toplevel") if named else None
+    after = words[at + 1:]
+    named = [w[7:] for w in after if w.startswith("--root=")]
+    if "--root" in after:
+        named = after[after.index("--root") + 1:][:1] or [""]
+    if named:
+        where = enter(folder, named[0]) if named[0] else None
+        return git(where, "rev-parse", "--show-toplevel") or None
     if script.parent.name == "tools" and (script.parent.parent / ".git").exists():
         return os.path.realpath(script.parent.parent)
     return git(folder, "rev-parse", "--show-toplevel")
@@ -136,7 +162,7 @@ def main(data):
         return
     cwd = enter(os.getcwd(), data.get("cwd") or ".")
     env = {**session_env(command), "PWD": cwd or ""}
-    committed = set()
+    committed, checked_out = set(), {}
     for chain in chains(command):
         checked = set()                 # repositories the checks run for, earlier in this chain
         for words in simple_commands(chain, env):
@@ -146,13 +172,13 @@ def main(data):
                     cwd = enter(cwd, to)
                     env["PWD"] = cwd or "$PWD"
                 continue
-            ran = preflight_root(words, cwd, git)
+            ran = preflight_root(words, cwd, git, enter)
             if ran:
                 checked.add(ran)
                 committed.discard(ran)
                 continue
             call = git_call(words, cwd)
-            if not call or call[1] not in ("commit", "push"):
+            if not call or call[1] not in ("commit", "push", "switch", "checkout"):
                 continue
             folder, verb, rest, _ = call
             # A folder that cannot be known (a variable set elsewhere, a folder this command makes) cannot be
@@ -165,12 +191,20 @@ def main(data):
                     committed.add(root)
                     checked.discard(root)
                 continue
+            if verb != "push":
+                checked_out[root] = switched(verb, rest, folder, git, checked_out.get(root))
+                continue
             if root in checked:
                 continue
-            reason = refused(root, pushed(rest, folder, git), root in committed)
+            reason = refused(root, pushed(rest, folder, git, checked_out.get(root)), root in committed)
             if reason:
                 common.deny(f"{reason}\n{common.SWITCH}")
                 return
+
+
+def base_of(root):
+    import preflight
+    return preflight.base_name(preflight.Project(root))
 
 
 def refused(root, refs, committed):
@@ -188,12 +222,19 @@ def refused(root, refs, committed):
     for commit, branch in refs:
         if not commit or (preflight.parked(root, commit) and branch != preflight.base_name(preflight.Project(root))):
             continue
-        names = preflight.unproved(root, commit)
+        try:
+            findings, names = preflight.verdict(root, commit)
+        except preflight.Error as err:
+            return f"Not checked: {err}. Fix that, commit, and run `{run}` before the push."
+        if findings:
+            return (f"The workflows in {commit[:8]} break these rules: {' '.join(findings[:4])} Fix, commit, run "
+                    f"`{run}`, and then push.")
         if names:
             return (f"Not checked yet: {commit[:8]} has not passed {', '.join(names)}. Run `{run}` as its own step, "
                     f"in the background or with a 10 minute timeout, because an app build takes many minutes; if it "
                     f"is cut off, run it again and it continues from what already passed. Then push. A fix goes in "
-                    f"the same push. For unfinished work on a branch with no pull request: `{run} --park`.")
+                    f"the same push. GitHub tests your commit merged with {base_of(root)}, so bring that in first if "
+                    f"it moved. For unfinished work on a branch with no pull request: `{run} --park`.")
     return ""
 
 

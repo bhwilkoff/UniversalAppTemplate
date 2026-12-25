@@ -133,6 +133,35 @@ fifty workflows for one app:
 The guardian workflows ship switched off. Ask the agent to turn them
 on once your app has scheduled work worth guarding.
 
+## Before you push
+
+<!-- Written by Claude, awaiting Ben's review (December 24, 2026). -->
+
+In the week before Christmas, my apps failed 237 checks on GitHub. That
+is about thirty a day, each with a notification of its own.
+
+I could have turned the notifications off. But, they were not the
+problem. Most of those failures were known, or could have been, on the
+computer the work came from. The code did not compile. A test was
+already failing. The agent sent it anyway, because sending it was how
+the agent found out.
+
+**A check you can run here should not fail there.**
+
+So, the template has one command for it. The agent runs
+`python3 tools/preflight.py` before it pushes. It looks at which files
+changed, runs what GitHub would run for them, and says in plain words
+what passed, what failed, and what this computer cannot check. If
+something fails, the push stops until it is fixed.
+
+When the shared version of your app is broken, nothing else is added to
+it until it works again. And the fleet page counts the failures, day by
+day, so I can see whether any of this is true.
+
+You will still see a failure now and then. Some things can only be found
+out by trying them somewhere else. That is what the second computer is
+for. `docs/BEFORE-YOU-PUSH.md` has the whole practice on one page.
+
 ## Loops: work too big to watch
 
 Some work takes hours or days: auditing every record, testing every

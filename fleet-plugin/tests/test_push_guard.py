@@ -66,7 +66,7 @@ class PushGuard(Case):
 
     # MEASURES (function): once the checks have passed, the push goes through
     # IF RED (3): pull the plugin release; no checked work could be pushed
-    # SEEN RED: fleet-plugin/scripts/push_guard.py: `        names = preflight.unproved(root, commit)` -> `        names = ["always"]`
+    # SEEN RED: fleet-plugin/scripts/push_guard.py: `        if names:` -> `        if True:`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
     def test_checked_work_is_pushed(self):
         self.prove()
@@ -169,6 +169,48 @@ class PushGuard(Case):
         (self.state / "guards-off").unlink()
         (self.app / "tools/preflight.json").unlink()
         self.assertIsNone(self.guard("git push"), "a repository that has not set it up")
+        self.assertEqual(self.errors(), "")
+
+    # MEASURES (function): a push or a check run through timeout, nice, env, or command is still seen
+    # IF RED (3): stop; one extra word would walk around the guard
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `words = unwrap(words) if words[0] in WRAPPERS else words[1:]` -> `words = words[1:]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    def test_a_wrapped_push_is_seen(self):
+        for command in ("timeout 60 git push", "nice -n 10 git push", "env A=1 git push", "command git push",
+                        "timeout -k 5 60 env -u X git push"):
+            self.assertIsNotNone(self.guard(command), command)
+        self.assertIsNone(self.guard(f"timeout 600 {PREFLIGHT} && git push"))
+        self.assertIsNone(self.guard("command -v git push"))
+
+    # MEASURES (function): a switch earlier in the line decides which branch is judged
+    # IF RED (2): hold the plugin release; an unchecked branch could be pushed from a checked one
+    # SEEN RED: fleet-plugin/scripts/push_guard.py: `checked_out[root] = switched(verb, rest, folder, git, checked_out.get(root))` -> `pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    def test_the_branch_switched_to_is_judged(self):
+        self.git("checkout", "-q", "main")
+        self.prove()
+        self.assertIsNotNone(self.guard("git switch work && git push"))
+        self.assertIsNotNone(self.guard("git checkout work && git push origin HEAD"))
+        self.git("checkout", "-q", "work")
+        self.assertIsNone(self.guard("git checkout main && git push"))
+
+    # MEASURES (function): the guard refuses a broken workflow, as the hook does
+    # IF RED (2): hold the plugin release; a session would push what Git's hook refuses
+    # SEEN RED: fleet-plugin/scripts/push_guard.py: `if findings:` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    def test_a_workflow_that_breaks_the_rules_is_denied(self):
+        self.prove()
+        (self.app / ".github/workflows/new.yml").write_text(WORKFLOW)
+        self.commit()
+        self.assertIn("new.yml", self.guard("git push") or "")
+
+    # MEASURES (function): a check run on a folder the guard cannot know does not crash it
+    # IF RED (2): hold the plugin release; a crash lets the push through unread
+    # SEEN RED: fleet-plugin/scripts/push_guard.py: `where = enter(folder, named[0]) if named[0] else None` -> `where = named[0]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    def test_a_root_that_cannot_be_known_does_not_crash(self):
+        for command in (f"{PREFLIGHT} --root $NOT_SET/app && git push", f"{PREFLIGHT} --root=$NOT_SET && git push"):
+            self.assertIsNotNone(self.guard(command), command)
         self.assertEqual(self.errors(), "")
 
     # MEASURES (function): the plugin runs the push guard before every shell command

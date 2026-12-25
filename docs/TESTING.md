@@ -53,7 +53,7 @@ python3 tools/testproof.py audit     # every test in the repository that looks u
 `check` runs in the Git pre-commit hook, in the fleet plugin's commit guard, and in CI. CI also runs `prove` on every new test, and on every test whose SEEN RED file changed. If the quoted line itself changed, that is a warning, not a failure. The shared workflow proves JavaScript and Python; it names the Swift, Kotlin, and C# tests it could not prove, and an app proves those in its own build job.
 
 **Never push a commit that is meant to fail.** Prove a test red on your own machine, and if only CI can run it, say it was
-not seen red. Before any push, run `python3 tools/preflight.py` (`docs/BEFORE-YOU-PUSH.md`).
+not seen red. Before any push, run `python3 tools/preflight.py`; both are in `docs/BEFORE-YOU-PUSH.md`.
 
 ## Design and copy
 

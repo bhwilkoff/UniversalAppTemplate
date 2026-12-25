@@ -20,6 +20,7 @@ SETTLE = 120    # seconds a new head may take to start its workflows
 INSIDERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 RED = {"failure", "timed_out", "startup_failure"}
 HARNESS = {"Set up job", "Complete job"}     # steps GitHub adds itself
+RERUN_DAYS = 30                              # GitHub cannot run an older run again
 
 
 def gh(path, *args):
@@ -67,21 +68,41 @@ def ran_a_step(repo, run):
                for j in jobs for s in j.get("steps") or [])
 
 
-def red_on(repo, branch):
-    """The runs that leave the branch red: per active workflow, the newest push run that says anything."""
-    runs = gh(f"repos/{repo}/actions/runs?branch={quote(branch, safe='')}&event=push&per_page=100")["workflow_runs"]
+def files_on(repo, branch):
+    try:
+        return {f["path"] for f in gh(f"repos/{repo}/contents/.github/workflows?ref={quote(branch, safe='')}")}
+    except RuntimeError as err:
+        if "404" not in str(err):
+            raise
+        return set()
+
+
+def passed_since(repo, flow, branch, when):
+    """A run of this workflow on the branch, however it was started, has succeeded since."""
+    runs = gh(f"repos/{repo}/actions/workflows/{flow}/runs?branch={quote(branch, safe='')}&status=success&per_page=20")
+    return any((r.get("created_at") or "") > when and not str(r.get("event")).startswith("pull_request")
+               for r in runs["workflow_runs"])
+
+
+def red_on(repo, branch, now):
+    """The runs that leave the branch red: per workflow that is on the branch and turned on, the newest
+    push run that says anything, unless a later run passed."""
+    oldest = (now - dt.timedelta(days=RERUN_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    runs = [r for r in gh(f"repos/{repo}/actions/runs?branch={quote(branch, safe='')}&event=push&per_page=100")
+            ["workflow_runs"] if (r.get("created_at") or "") >= oldest]
     if not runs:
         return []
+    there = files_on(repo, branch)                  # GitHub still calls a deleted workflow active
     active = {w["id"]: w["name"] for w in pages(f"repos/{repo}/actions/workflows", "workflows")
-              if w.get("state") == "active"}
+              if w.get("state") == "active" and w.get("path") in there}
     decided, red = set(), []
-    for run in sorted(runs, key=lambda r: r.get("created_at") or "", reverse=True):
+    for run in sorted(runs, key=lambda r: r["created_at"], reverse=True):
         flow, result = run.get("workflow_id"), run.get("conclusion")
         if flow not in active or flow in decided or run.get("status") != "completed":
             continue
         if result == "success" or (result in RED and ran_a_step(repo, run)):
             decided.add(flow)
-            if result in RED:
+            if result in RED and not passed_since(repo, flow, branch, run["created_at"]):
                 red.append({"workflow_id": flow, "name": active[flow], "url": run.get("html_url")})
     return sorted(red, key=lambda r: r["name"])
 
@@ -115,7 +136,7 @@ def waiting(repo, pr, now, fixes=()):
     passed = {r.get("workflow_id") for r in latest.values() if r.get("conclusion") == "success"}
     base = pr["base"]["ref"]
     blocking = []
-    for run in red_on(repo, base):
+    for run in red_on(repo, base, now):
         if run["workflow_id"] in passed:
             continue
         if run["name"] in fixes:
@@ -124,7 +145,8 @@ def waiting(repo, pr, now, fixes=()):
         blocking.append(run)
     if blocking:
         return (f"{base} is red: {', '.join(r['name'] for r in blocking)} ({', '.join(r['url'] for r in blocking)}). "
-                "Fix that first; a pull request that passes the same workflow may merge")
+                "Fix that first; a pull request that passes the same workflow may merge. If this one fixes a "
+                f'workflow no pull request runs, merge it with --fixes "{blocking[0]["name"]}"')
     return None
 
 
@@ -134,7 +156,8 @@ def main(argv=None):
     ap.add_argument("-R", "--repo")
     ap.add_argument("--delete-branch", action="store_true")
     ap.add_argument("--fixes", action="append", default=[], metavar="WORKFLOW",
-                    help="this pull request fixes a red workflow that runs only after a merge; repeat for more")
+                    help="this pull request fixes a red workflow that cannot show it here, because it runs only "
+                         "after a merge, on a schedule, or by hand; repeat for more")
     a = ap.parse_args(argv)
     try:
         repo = a.repo or this_repository()

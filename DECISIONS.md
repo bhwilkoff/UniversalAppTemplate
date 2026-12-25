@@ -991,7 +991,8 @@ branch changed. A Git hook and the fleet plugin's push guard hold the push until
 Unfinished work is parked on a branch with no pull request. Every workflow a push or pull request
 starts has a local check or a reason, none runs on every branch push, and every pull request run
 is cancelled by a newer commit. Nothing merges onto a red main except what passes the failing
-workflow. A run GitHub never started is a warning and a line in the open issue.
+workflow. A run GitHub never started is a warning and a line in the open issue, and it is retried
+whether GitHub ended it as failed or cancelled.
 
 **Why**: the owner, December 24, 2026: "An occasional failure is okay, but dozens per day is not
 an effective or efficient way to build software." And: "This should be well documented and

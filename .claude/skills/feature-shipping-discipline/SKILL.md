@@ -140,6 +140,8 @@ python3 tools/preflight.py
 
 Where the repository has it, this runs the checks GitHub would run for what the branch changed, and remembers what passed. Run it in the background or with a 10 minute timeout, since an app build takes many minutes, and a rerun continues from what passed. A failure is fixed and committed before anything is pushed. Open the pull request when the work is finished. Depth: `docs/BEFORE-YOU-PUSH.md`.
 
+See a new test fail on this computer (`tools/testproof.py` breaks the code, runs the test, and puts it back). Never push a branch that is meant to be red; a proof only GitHub could run is reported as not seen red.
+
 Skipping consequence: GitHub becomes the compiler, and every mistake is an email and a wait.
 
 ## Step 8: Push only on explicit authorization

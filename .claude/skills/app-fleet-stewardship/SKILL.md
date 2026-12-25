@@ -54,7 +54,7 @@ the app's code and list store answers for the owner; do not write his lines.
 
 - **A red main stops merges.** While a workflow's last run on an app's main
   branch failed, `merge.py` merges only a pull request that passes it
-  (`--fixes` for one that runs only after a merge). Fix main first.
+  (`--fixes` for a workflow no pull request runs). Fix main first.
 
 ## Never
 

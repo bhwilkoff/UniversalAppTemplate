@@ -8,6 +8,8 @@ repository itself, so a workflow added without a check turns CI red, here and in
 """
 import json
 import os
+import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -16,6 +18,7 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -160,7 +163,7 @@ class Shape(Planted):
 
     # MEASURES (function): a trigger written any usual way is read, so its files are matched
     # IF RED (2): fix the reader; a branch's checks would be skipped or every push refused
-    # SEEN RED: tools/preflight.py: `if len(text) > 1 and text[0] == text[-1] and text[0] in "\"'":` -> `if False:`
+    # SEEN RED: tools/preflight.py: `out.append(value)` -> `pass`
     def test_the_usual_ways_of_writing_a_trigger_are_read(self):
         text = ('name: x\n"on":   # when\n  push:\n    branches: [main]\n    paths: &p   # shared\n'
                 "    - 'app/**'\n    - \"!app/**/*.md\"   # not words\n  pull_request:\n    paths: *p\n"
@@ -196,6 +199,26 @@ class Shape(Planted):
         self.assertEqual([ordered(p) for p in ("src/a.c", "src/a.md", "src/keep.md")], [True, False, True])
         ignoring = P.reads({"paths-ignore": ["docs/**"]})
         self.assertEqual([ignoring("docs/a"), ignoring("a")], [False, True])
+
+    # MEASURES (function): a path pattern nobody can read is named with its file, not a crash
+    # IF RED (1): fix the error; a push would end in a traceback
+    # SEEN RED: tools/preflight.py: `compiled((filters or {}).get(kind))` -> `pass`
+    def test_a_bad_path_pattern_names_the_file(self):
+        code, out = self.said(checks=[self.check()], workflows={"t.yml": GOOD.replace("app/**", "app/[z-a]")})
+        self.assertEqual(code, 1, out)
+        self.assertIn("preflight: .github/workflows/t.yml", out)
+        self.assertNotIn("Traceback", out)
+
+    # MEASURES (function): a trigger written `~` or `null` means no filter, as GitHub reads it
+    # IF RED (2): fix the reading; a working workflow would be called broken
+    # SEEN RED: tools/preflight.py: `if value in ("~", "null", "Null", "NULL"):` -> `if False:`
+    def test_an_empty_filter_may_be_written_as_nothing(self):
+        code, out = self.said(checks=[self.check()], workflows={"t.yml": "on:\n  pull_request: ~\n" + CANCEL + JOBS,
+                                                               "p.yml": "on:\n  push: null\n" + CANCEL + JOBS},
+                              only={"p.yml": "it needs a simulator"})
+        self.assertNotIn("cannot", out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("p.yml", out)         # read as a push to every branch, which is refused by name
 
 
 class Running(Planted):
@@ -335,6 +358,144 @@ class Running(Planted):
         code, out = self.tool()
         self.assertEqual((code, self.runs()), (0, ["ran"]), out)
 
+    # MEASURES (feature): a first push, with nothing on the remote to compare with, checks everything
+    # IF RED (3): stop; a new app's first push would run nothing
+    # SEEN RED: tools/preflight.py: `if not base and not remote and since == resolve(project.root, project.commit):` -> `if False:`
+    def test_a_first_push_checks_everything(self):
+        self.project(checks=[self.check()])
+        self.git("checkout", "-q", "main")
+        code, out = self.tool()
+        self.assertEqual((code, self.runs()), (0, ["ran"]), out)
+
+    # MEASURES (function): a remote that is not called origin is still the one compared with
+    # IF RED (2): fix the lookup; commits already made on main would go unchecked
+    # SEEN RED: tools/preflight.py: `dict.fromkeys([remote_of(project.root), "origin"]))` -> `["origin"])`
+    def test_the_branchs_own_remote_is_compared_with(self):
+        self.project(checks=[self.check()])
+        base = self.git("rev-parse", "main").stdout.strip()
+        self.change()
+        self.git("init", "-q", "--bare", str(self.tmp / "up.git"))
+        self.git("remote", "add", "upstream", str(self.tmp / "up.git"))
+        self.git("update-ref", "refs/remotes/upstream/main", base)
+        self.git("branch", "-f", "main", "HEAD")        # the local main has moved; the remote's has not
+        self.change("x\n", "notes.txt")                 # so only the remote's main still lacks the app change
+        self.tool()
+        self.assertEqual(self.runs(), ["ran"])
+
+    # MEASURES (function): a branch behind its base is told that GitHub will test the two together
+    # IF RED (1): fix the warning; a push would pass here and fail on GitHub unexplained
+    # SEEN RED: tools/preflight.py: `if behind and behind.strip() != "0":` -> `if False:`
+    def test_a_base_that_moved_is_said(self):
+        self.project(checks=[self.check()])
+        self.git("checkout", "-q", "main")
+        moved = self.change("x\n", "notes.txt")
+        self.git("update-ref", "refs/remotes/origin/main", moved)
+        self.git("checkout", "-q", "work")
+        self.change()
+        code, out = self.tool()
+        self.assertEqual(code, 0, out)
+        self.assertIn("origin/main has 1 commits this branch lacks", out)
+
+    # MEASURES (function): a pass is not recorded for a commit other than the one tested
+    # IF RED (3): stop; a commit nobody tested would be pushed as checked
+    # SEEN RED: tools/preflight.py: `if resolve(root, "HEAD") != head:` -> `if False:`
+    def test_a_head_that_moves_records_nothing(self):
+        self.project(checks=[self.check(run="git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x"),
+                             self.check("second")])
+        self.change()
+        code, out = self.tool()
+        self.assertEqual((code, self.runs()), (1, []), out)
+        self.assertIn("HEAD moved", out)
+        self.assertEqual(P.State(self.app).read()["passed"], {})
+
+    # MEASURES (function): a run compared with another base does not count for a push
+    # IF RED (3): stop; a narrow comparison would stand for the real one
+    # SEEN RED: tools/preflight.py: `remember = not base` -> `remember = True`
+    def test_a_run_with_another_base_is_not_remembered(self):
+        self.project(checks=[self.check()])
+        self.change()
+        self.assertIn("not recorded with --base", self.tool("--base", "main")[1])
+        self.assertEqual(P.State(self.app).read()["passed"], {})
+
+    # MEASURES (function): a check that compares with the base runs again when the base moves
+    # IF RED (2): fix the key; an old comparison would stand for a new one
+    # SEEN RED: tools/preflight.py: `compared = since if "PREFLIGHT_BASE" in run else None` -> `compared = None`
+    def test_a_comparing_check_remembers_which_base(self):
+        self.project(checks=[self.check(run=': "$PREFLIGHT_BASE"; echo ran >> ../runs')])
+        base = self.git("rev-parse", "main").stdout.strip()
+        first = self.change("x\n", "notes.txt")
+        self.change()
+        self.tool()
+        self.git("update-ref", "refs/remotes/origin/main", base)
+        self.tool()
+        self.git("update-ref", "refs/remotes/origin/main", first)
+        self.tool()
+        self.assertEqual(self.runs(), ["ran", "ran"])
+
+    # MEASURES (function): a changed helper script runs its check again
+    # IF RED (2): fix the key; a broken script would keep its old pass
+    # SEEN RED: tools/preflight.py: `if named_in(run, path)]` -> `if False]`
+    def test_a_script_the_command_names_is_part_of_the_key(self):
+        self.project(checks=[self.check(run="sh tools/x.sh")])
+        self.change()
+        self.commit({"tools/x.sh": "echo ran >> ../runs\n"})
+        self.tool()
+        self.commit({"tools/x.sh": "echo ran >> ../runs\n# changed\n"})
+        self.tool()
+        self.assertEqual(self.runs(), ["ran", "ran"])
+
+    # MEASURES (function): a browser check runs where the browser is, and is named where it is not
+    # IF RED (2): fix the probe; a stranger's first check would fail for a browser they never installed
+    # SEEN RED: tools/preflight.py: `return chosen if "/Google Chrome.app/" not in chosen and Path(chosen).exists() else ""` -> `return ""`
+    def test_a_browser_check_needs_the_browser(self):
+        self.project(checks=[self.check(needs=["chrome-for-testing"])])
+        self.change()
+        code, out = self.tool(AGENT_CHROME="", AGENT_CHROME_DIR=str(self.tmp / "none"))
+        self.assertEqual((code, self.runs()), (0, []), out)
+        self.assertIn("not here (no Chrome for Testing", out)
+        self.tool(AGENT_CHROME=sys.executable)
+        self.assertEqual(self.runs(), ["ran"])
+
+    # MEASURES (function): worktrees with different package lists do not rebuild each other's environment
+    # IF RED (1): fix the folder name; two sessions would reinstall in turn
+    # SEEN RED: tools/preflight.py: `State(project.root).path.parent / f"venv-{named}"` -> `State(project.root).path.parent / "venv"`
+    def test_each_package_list_has_its_own_environment(self):
+        where = self.wheel()
+        self.project(checks=[self.check()], pip=["planted-dep"])
+        self.change()
+        self.tool(**where)
+        self.commit({"tools/preflight.json": json.dumps({"checks": [self.check()], "pip": ["planted-dep==1.0"]})})
+        self.change("three\n")
+        self.tool(**where)
+        self.assertEqual(len([p for p in (self.app / ".git/preflight").glob("venv-*") if p.is_dir()]), 2)
+
+    OLD_LEASE = "def lease(dev):\n    pass\n"
+    LEASE = ("import contextlib, os\ndef mac_busy():\n    return ''\n"
+             "@contextlib.contextmanager\ndef hold(devs, task='', wait=0):\n    yield devs\n"
+             "def child_env():\n    return {**os.environ, 'PLANTED_HOLDER': '1'}\n")
+
+    # MEASURES (function): an app with an older devlease.py still runs its heavy checks
+    # IF RED (3): stop; every heavy check in such an app would end in a crash, and no push could be checked
+    # SEEN RED: tools/preflight.py: `if all(hasattr(module, name) for name in ("mac_busy", "hold", "child_env")):` -> `if True:`
+    def test_an_old_lease_file_is_passed_over(self):
+        self.project(checks=[self.check(heavy=True)])
+        self.write("tools/devlease.py", self.OLD_LEASE)
+        self.assertIsNone(P.load_devlease(self.app))
+        self.commit()
+        self.change()
+        code, out = self.tool()
+        self.assertEqual((code, self.runs()), (0, ["ran"]), out)
+
+    # MEASURES (function): a heavy check that asks for the same lease finds it held, and does not wait on itself
+    # IF RED (2): pass the lease on; a check that takes its own lease would wait until it timed out
+    # SEEN RED: tools/preflight.py: `os.environ.update(lease.child_env())` -> `pass`
+    def test_a_heavy_check_inherits_the_lease(self):
+        self.write("tools/devlease.py", self.LEASE)
+        with mock.patch.object(P.sys, "platform", "darwin"):
+            with P.heavy_turn(self.app) as why:
+                self.assertEqual((why, os.environ.get("PLANTED_HOLDER")), ("", "1"))
+        self.assertNotIn("PLANTED_HOLDER", os.environ)
+
     HANGS = "sleep 60 & echo $! > ../child; wait"
 
     # MEASURES (function): a check that hangs is stopped with everything it started
@@ -453,8 +614,44 @@ class Pushing(Planted):
         self.git("checkout", "-q", "main")
         self.assertIn("Not parked", self.tool("--park", PATH=path)[1])
 
+    # MEASURES (function): main and master are never parked, whatever the manifest calls the base
+    # IF RED (3): stop; unfinished work would reach the branch everyone builds from
+    # SEEN RED: tools/preflight.py: `if branch in {"main", "master", base_name(project),` -> `if branch in {base_name(project),`
+    def test_main_is_never_parked(self):
+        self.project(checks=[self.check()], base="develop")
+        for branch in ("main", "master"):
+            self.git("checkout", "-q", "-B", branch)
+            self.assertIn(f"{branch} is the branch everyone builds from", self.tool("--park")[1])
+
+    # MEASURES (function): a computer with no python3 can still push, and is told what is missing
+    # IF RED (2): fix the hook; a person could not push at all
+    # SEEN RED: .githooks/pre-push: `if ! command -v python3 >/dev/null 2>&1; then` -> `if false; then`
+    def test_a_hook_with_no_python_lets_the_push_go(self):
+        hook = ROOT / ".githooks" / "pre-push"
+        if not hook.is_file():
+            print("ok: this repository has no .githooks/pre-push yet (docs/BEFORE-YOU-PUSH.md).")
+            return
+        self.write("tools/preflight.py", "")
+        (self.tmp / "bin").mkdir()
+        (self.tmp / "bin" / "git").symlink_to(shutil.which("git"))
+        r = subprocess.run(["/bin/sh", str(hook)], cwd=self.app, env={**self.env, "PATH": str(self.tmp / "bin")},
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("python3 is missing", r.stderr)
+
 
 class ThisRepository(unittest.TestCase):
+    # MEASURES (function): a suite left out of the local run is run by a check of its own
+    # IF RED (2): add the check back; the suite would run nowhere but on GitHub
+    # SEEN RED: tools/preflight.json: `"run": "python3 tools/test_web_screen.py"` -> `"run": "true"`
+    def test_what_is_left_out_has_its_own_check(self):
+        if not (ROOT / "tools/preflight.json").is_file():
+            print("ok: this app has not set up tools/preflight.json yet (docs/BEFORE-YOU-PUSH.md).")
+            return
+        runs = [c["run"] for c in json.loads((ROOT / "tools/preflight.json").read_text())["checks"]]
+        for left in (name for run in runs for name in re.findall(r"TOOLS_TESTS_LEAVE_OUT=(\S+)", run)):
+            self.assertIn(f"python3 tools/{left}", runs)
+
     # MEASURES (function): every workflow here has a local check or a reason, and keeps the rules
     # IF RED (2): hold the merge; add the check to tools/preflight.json or fix the workflow's trigger
     # SEEN RED: tools/preflight.py: `checked = {c["workflow"] for c in self.manifest["checks"]}` -> `checked = set()`

@@ -59,8 +59,9 @@ the workflow files on disk and checked against what is currently active. If the 
 is busy the run is left alone; the sweeper ticks every 30 minutes and will get it once
 the lock frees.
 
-ONE RUN, AS SOON AS IT FAILS. GitHub runs a */30 cron hours apart, so the caller also
-starts this on `workflow_run: completed`, with ONLY_RUN_ID set to the run that failed.
+ONE RUN, AS SOON AS IT ENDS. GitHub runs a */30 cron hours apart, so the caller also
+starts this on `workflow_run: completed`, with ONLY_RUN_ID set to the run that failed or was
+cancelled (GitHub can end a job it never started either way).
 A real failure exits at once. A run GitHub never started is waited on here (10, 20, then
 40 minutes) and re-run; if that attempt fails too, its end starts this again. The cron
 stays as the backstop for anything the event misses.
@@ -296,15 +297,25 @@ def resting(run: dict) -> bool:
 
 
 def wait_for(repo: str, run_id: str) -> dict | None:
-    """The one run a failure event named, once it is ready for its next try.
+    """The one run an event named, once it is ready for its next try.
 
-    None when there is nothing to do: our own code failed, or someone else already
-    started it again. A run that is out of tries is returned at once, to be reported.
+    None when there is nothing to do: our own code failed, a job of ours was stopped midway,
+    a newer push replaced it, or someone else already started it again. A run that is out of
+    tries is returned at once, to be reported.
     """
     path = f"repos/{repo}/actions/runs/{run_id}"
     run = gh_json("api", path)
-    if run.get("conclusion") != "failure" or not never_ran_our_code(repo, run["id"]):
-        print(f"{run['name']} #{run['run_number']} is not a run GitHub failed to start. Nothing to do.")
+    nothing = f"{run['name']} #{run['run_number']} is not a run GitHub failed to start. Nothing to do."
+    if run.get("conclusion") == "cancelled":        # GitHub can end a job it never started this way
+        if supersession_shape(repo, run["id"]) is None:
+            print(nothing)
+            return None
+        unwanted = replaced(repo, run) or closed(repo, run)     # most are: say so before any wait
+        if unwanted:
+            print(f"{run['name']} #{run['run_number']} was cancelled and is no longer wanted. Nothing to do.")
+            return None
+    elif run.get("conclusion") != "failure" or not never_ran_our_code(repo, run["id"]):
+        print(nothing)
         return None
     if run.get("run_attempt", 1) < MAX_ATTEMPTS and resting(run):
         seconds = rest_left(run).total_seconds()
@@ -312,7 +323,7 @@ def wait_for(repo: str, run_id: str) -> dict | None:
               f"{MAX_ATTEMPTS}). Waiting {seconds / 60:.0f} minutes.", flush=True)
         time.sleep(seconds)
         later = gh_json("api", path)
-        if later.get("run_attempt") != run.get("run_attempt") or later.get("conclusion") != "failure":
+        if later.get("run_attempt") != run.get("run_attempt") or later.get("conclusion") not in ("failure", "cancelled"):
             print("It was started again while this waited. Nothing to do.")
             return None
     return run
@@ -412,7 +423,8 @@ def main() -> int:
     cutoff = datetime.now(timezone.utc) - timedelta(hours=LOOKBACK_HOURS)
     self_name = os.environ.get("GITHUB_WORKFLOW", "")
 
-    runs = [only] if only else gh_json(
+    stopped = bool(only) and only.get("conclusion") == "cancelled"   # one for the second pass
+    runs = ([] if stopped else [only]) if only else gh_json(
         "api", f"repos/{repo}/actions/runs?status=failure&per_page=100"
     )["workflow_runs"]
 
@@ -460,7 +472,7 @@ def main() -> int:
     groups = workflow_groups()
     busy = busy_groups(repo, groups)
     try:
-        cancelled = [] if only else gh_json(
+        cancelled = ([only] if stopped else []) if only else gh_json(
             "api", f"repos/{repo}/actions/runs?status=cancelled&per_page=100"
         )["workflow_runs"]
     except (RuntimeError, KeyError):
@@ -481,7 +493,7 @@ def main() -> int:
             if not healed_since(repo, run) and not moved_on(repo, run):
                 gave_up.append(run)
             continue
-        if resting(run):
+        if not only and resting(run):   # the one run has already had its wait
             skipped.append((run, "waiting before the next try"))
             continue
         group = groups.get(os.path.basename(run.get("path") or ""))

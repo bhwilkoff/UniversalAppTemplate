@@ -3,7 +3,7 @@
 In the eight days to December 24, 2026, the ten repositories behind this template had 237 failed
 runs on GitHub, about 30 a day, and most of them were things a computer on the desk could have
 seen first: code that did not compile, a test that failed, or a rule that was broken. Every one
-sent an email, and every one cost time.
+cost time.
 
 I want a failed run to be rare enough that it gets read. So the rule here is simple.
 
@@ -18,8 +18,13 @@ python3 tools/preflight.py
 It looks at what your branch changed, runs the same checks GitHub would run for those files, and
 remembers what passed, so that the next run only repeats a check whose files changed. Commit
 first, because GitHub tests the commit and not your folder. The first run can take a long time
-(an Android app build takes 8 to 12 minutes on a busy 8 GB Mac), and a run that is cut off keeps
+(on a busy 8 GB
+Mac, a cold Android app build took 8 to 12 minutes; with Gradle's cache warm, a real app's Android
+compile took 19 seconds, its tests took 2 minutes, and three Apple builds took under 7 minutes), and a run that is cut off keeps
 what had already passed, so running it again continues from there.
+
+GitHub tests your commit merged with main, not your commit alone. If main has moved, bring it in
+first (`git fetch`, then `git merge origin/main`); the command warns you when it has.
 
 Then push. Open the pull request when the work is finished, since nothing on GitHub runs for a
 branch without one.
@@ -76,7 +81,9 @@ Add its check in the same change, in `tools/preflight.json`:
 The files that start the check are read from the workflow itself, so there is nothing to keep in
 step. Add `paths` only to narrow it, `heavy` for an app build, `minutes` to change the time limit
 (10, or 25 for a heavy one), and `needs` for what a computer must have: `node`, `java`,
-`android-sdk`, `mac`, `dotnet` or any other command, `python:<module>`, or `fleet-checkout`.
+`android-sdk`, `mac`, `dotnet` or any other command, `python:<module>`, `chrome-for-testing`, or
+`fleet-checkout`. Name a helper script in `run` by its path, so that changing it runs the check
+again.
 Python packages the checks need go in a top-level `"pip"` list, and they are installed into one
 private environment inside `.git`, so that your own Python stays as it is.
 
@@ -91,6 +98,17 @@ in CI. Every workflow that a push or pull request starts has a check or a reason
 workflow that is gone. No workflow runs on a push to every branch. Every pull request workflow
 cancels the run that a newer commit replaced.
 
+A guard that can fail main has to run before the merge. A check that only the deploy runs lets a
+change pass its pull request and then break main; a cache-name check in one app did exactly that.
+Move such a check into a workflow a pull request starts, and into `tools/preflight.json`.
+
+## Seeing a test fail
+
+Seeing a new test fail happens on your own computer: break the code here, run the test here, and
+put the code back. `tools/testproof.py` does that for you from the test's `SEEN RED` line. Never
+push a branch that is meant to be red so that GitHub will show it. If only GitHub could run the
+proof, report the test as not seen red, and do not push the break.
+
 ## What never runs here
 
 No simulator and no emulator, ever, because your computer is where you work. Anything that signs,
@@ -99,9 +117,11 @@ uploads, or submits to a store stays on GitHub too.
 ## When main is red
 
 A failing main branch is everyone's problem, since every new branch starts from it. So while a
-workflow's last run on main failed, the fleet's merge tool (`merge.py`) merges nothing onto it,
-except a pull request that passes that same workflow. For a workflow that only runs after a
-merge, name it: `merge.py 12 --fixes "Nightly build"`.
+workflow's last push run on main failed, the fleet's merge tool (`merge.py`) merges nothing onto
+it, except a pull request that passes that same workflow. A newer run that passed clears it,
+however it was started. Deleted workflows, and runs more than 30 days old, do not count. When the
+pull request fixes a workflow that cannot run on a pull request, such as one that runs only after
+a merge, on a schedule, or by hand, name it: `merge.py 12 --fixes "Nightly build"`.
 
 ## Starting in an app you already have
 

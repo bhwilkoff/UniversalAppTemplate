@@ -10,7 +10,7 @@ Claude merges every pull request. This file says what Claude needs before it mer
 
 **Ask first.** Anything that changes what an app does, or touches stores, credentials, or permission settings. If even one changed file is outside the shared list and is not a guard file, the whole pull request is in this tier. A session asks the owner about it as a multiple-choice question, and once they have answered, Claude merges it, changes it, or closes it as they chose. Claude does not merge these without that answer, and the page lists them so none sits unseen.
 
-**A red main waits.** Whatever the tier, nothing is merged onto a main branch whose last run of a workflow failed, unless the pull request passed that same workflow; `merge.py` holds this (`--fixes` names a workflow that only runs after a merge).
+**A red main waits.** `merge.py` merges nothing onto a main branch whose last run of a workflow failed, unless the pull request passed that same workflow (`--fixes` names a workflow no pull request runs). The automatic tier merges through `sync_apps.py --merge-ready`, which does not check this yet.
 
 ## Shared files
 

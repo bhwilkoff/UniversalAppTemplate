@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import hashlib
 import importlib.util
 import json
@@ -298,6 +299,8 @@ class Workflow:
             self.on = {}
             for event, value in on.items():
                 if event in ("push", "pull_request", "pull_request_target"):
+                    if value in ("~", "null", "Null", "NULL"):
+                        value = None
                     if value is not None and not isinstance(value, dict):
                         raise Error(f"cannot read the filters of {event}")
                     self.on[event] = {k: [v] if isinstance(v, str) else v for k, v in (value or {}).items()}
@@ -306,6 +309,9 @@ class Workflow:
                         raise Error(f"cannot read the filters of {event}")
                 else:
                     self.on[event] = value
+            for filters in (self.on.get(e) for e in ("push", "pull_request", "pull_request_target")):
+                for kind in ("paths", "paths-ignore"):
+                    compiled((filters or {}).get(kind))
             self.concurrency = section(text, "concurrency")[1]
         except (Error, TypeError, IndexError, RecursionError) as err:
             raise Error(f"{WORKFLOWS}{name}: {err}") from None
@@ -350,9 +356,20 @@ def glob(pattern: str):
     return re.compile(out, re.S)
 
 
+def compiled(patterns) -> list:
+    """[(wanted, regex)]; an Error for a pattern that cannot be read."""
+    out = []
+    for p in patterns or []:
+        try:
+            out.append((not str(p).startswith("!"), glob(str(p).removeprefix("!"))))
+        except re.error as err:
+            raise Error(f"the path pattern {p!r} cannot be read ({err})") from None
+    return out
+
+
 def matcher(patterns):
     """True for a path the last matching pattern includes; `!` takes one back out."""
-    rules = [(not p.startswith("!"), glob(p.removeprefix("!"))) for p in patterns]
+    rules = compiled(patterns)
 
     def match(path):
         for wanted, rx in reversed(rules):
@@ -430,13 +447,14 @@ class Project:
                 if not all(isinstance(x, str) for x in [*c.get("needs", []), *c.get("paths", [])]):
                     raise ValueError(f"check {c['name']!r}: needs and paths are lists of text")
                 float(c.get("minutes", MINUTES))
+                compiled(c.get("paths"))
             if not all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9][\w.\[\],<>=!~-]*", x) for x in data.get("pip", [])):
                 raise ValueError("pip is a list of package names")
             if len(set(names)) != len(names):
                 raise ValueError("two checks share a name")
             if not isinstance(only, dict) or not all(isinstance(v, str) for v in only.values()):
                 raise ValueError("github_only is a map of a workflow file to its reason")
-        except (ValueError, KeyError, TypeError, AttributeError) as err:
+        except (Error, ValueError, KeyError, TypeError, AttributeError) as err:
             raise Error(f"{MANIFEST} cannot be read: {err}") from None
         return {**data, "checks": checks, "github_only": only}
 
@@ -477,43 +495,74 @@ class Project:
 
 # ── what changed, what is needed, what passed ─────────────────────────────
 
-def base_ref(project, override=None):
-    if override:
-        return override
-    base = (project.manifest or {}).get("base")
-    if not base:
-        head = git(project.root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
-        base = head.strip().removeprefix("origin/") if head else "main"
-    return next((r for r in (f"origin/{base}", base) if resolve(project.root, r)), None)
+@functools.lru_cache(maxsize=None)      # asked several times before every push; each answer is a process
+def remote_of(root) -> str:
+    """The remote this branch pushes to: its own, else origin, else the only one there is."""
+    branch = (git(root, "symbolic-ref", "--quiet", "--short", "HEAD") or "").strip()
+    own = (git(root, "config", "--get", f"branch.{branch}.remote") or "").strip() if branch else ""
+    if own and own != ".":
+        return own
+    remotes = (git(root, "remote") or "").split()
+    return remotes[0] if len(remotes) == 1 else "origin"
+
+
+@functools.lru_cache(maxsize=None)
+def default_branch(root, remote) -> str:
+    head = git(root, "symbolic-ref", "--quiet", "--short", f"refs/remotes/{remote}/HEAD")
+    return head.strip().removeprefix(f"{remote}/") if head else ""
 
 
 def base_name(project) -> str:
-    base = (project.manifest or {}).get("base")
-    if base:
-        return base
-    head = git(project.root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
-    return head.strip().removeprefix("origin/") if head else "main"
+    return (project.manifest or {}).get("base") or default_branch(project.root, remote_of(project.root)) or "main"
+
+
+def remote_base(project):
+    """The remote's copy of the base branch, or None when it has never been fetched."""
+    name = base_name(project)
+    found = (f"{r}/{name}" for r in dict.fromkeys([remote_of(project.root), "origin"]))
+    return next((r for r in found if git(project.root, "show-ref", "--verify", f"refs/remotes/{r}") is not None), None)
 
 
 def changed_files(project, base=None):
     """(merge base, files changed since it), or (None, None) when there is nothing to compare with."""
-    ref = base_ref(project, base)
     if base and not resolve(project.root, base):
         raise Error(f"there is no commit called {base}")
+    name = base_name(project)
+    remote = None if base else remote_base(project)
+    ref = base or remote or (name if resolve(project.root, name) else None)
     found = git(project.root, "merge-base", ref, project.commit) if ref else None
     if not found:
         return None, None
     since = found.strip()
+    # Only a local base, and it is this very commit: a first push, so there is nothing to compare with.
+    if not base and not remote and since == resolve(project.root, project.commit):
+        return None, None
     out = git(project.root, "diff-tree", "-r", "-z", "--no-renames", "--name-only", since, project.commit, check=True)
     return since, [p for p in out.split("\0") if p]
+
+
+@contextlib.contextmanager
+def locked(path):
+    """One process at a time, where the system can lock a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as lock:
+        with contextlib.suppress(ImportError):
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+@functools.lru_cache(maxsize=None)
+def record_path(root: str) -> Path:
+    common = git(root, "rev-parse", "--git-common-dir", check=True).strip()
+    return (Path(root) / common / "preflight" / "passed.json").resolve()
 
 
 class State:
     """<git common dir>/preflight/passed.json."""
 
     def __init__(self, root):
-        common = git(root, "rev-parse", "--git-common-dir", check=True).strip()
-        self.path = (Path(root) / common / "preflight" / "passed.json").resolve()
+        self.path = record_path(str(root))
 
     def read(self) -> dict:
         try:
@@ -523,11 +572,7 @@ class State:
             return {"passed": {}, "parked": {}}
 
     def add(self, kind: str, key: str) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.path.with_name("lock"), "w") as lock:
-            with contextlib.suppress(ImportError):
-                import fcntl
-                fcntl.flock(lock, fcntl.LOCK_EX)
+        with locked(self.path.with_name("lock")):
             data = self.read()
             data[kind][key] = time.time()
             data[kind] = dict(sorted(data[kind].items(), key=lambda kv: kv[1])[-KEEP:])
@@ -536,14 +581,25 @@ class State:
             os.replace(tmp, self.path)
 
 
-def key_of(project, check) -> str:
+def named_in(text: str, path: str) -> bool:
+    """Whether a command names this file, as a whole path."""
+    return path in text and bool(re.search(rf"(?<![\w.-]){re.escape(path)}(?![\w.-])", text))
+
+
+def key_of(project, check, since=None) -> str:
+    """What a pass stands for: the check, the files it starts for, the files its command names, and,
+    for a command that compares with the base, which commit that was."""
     filters = project.filters(check)
     seen = json.dumps(filters, sort_keys=True)
     if seen not in project.digests:         # checks that read the same files share one pass over them
         match = reads(filters)
         files = "".join(f"{meta}\t{path}\n" for path, meta in project.rows if match(path))
         project.digests[seen] = hashlib.sha256(files.encode(errors="surrogateescape")).hexdigest()
-    return hashlib.sha256(json.dumps([check, filters, project.digests[seen]], sort_keys=True).encode()).hexdigest()
+    run = check["run"]
+    named = [f"{meta}\t{path}" for path, meta in project.rows if named_in(run, path)]
+    compared = since if "PREFLIGHT_BASE" in run else None
+    whole = json.dumps([check, filters, project.digests[seen], named, compared], sort_keys=True)
+    return hashlib.sha256(whole.encode()).hexdigest()
 
 
 def select(project, base=None, everything=False):
@@ -570,7 +626,8 @@ class Venv:
 
     def __init__(self, project):
         self.wanted = (project.manifest or {}).get("pip") or []
-        self.path = State(project.root).path.parent / "venv"
+        named = hashlib.sha256(json.dumps(self.wanted).encode()).hexdigest()[:12]
+        self.path = State(project.root).path.parent / f"venv-{named}"    # worktrees share the folder above
         self.bin = self.path / ("Scripts" if os.name == "nt" else "bin")
         self.stamp, self.failed = self.path / "preflight-pip.json", self.path / "preflight-failed"
 
@@ -584,6 +641,11 @@ class Venv:
         """True when there is nothing to install or it is installed. A failure is said, not raised."""
         if not self.wanted or self.ready():
             return bool(self.wanted)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with locked(self.path.with_name(f"{self.path.name}.lock")):
+            return self.ready() or self.install()
+
+    def install(self) -> bool:
         print(f"  installing {', '.join(self.wanted)} for the checks", flush=True)
         shutil.rmtree(self.path, ignore_errors=True)
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -637,12 +699,24 @@ def fleet_checkout():
     return str(found) if found and (found / "tests").is_dir() else None
 
 
+def chrome_for_testing() -> str:
+    """The browser tools/agentweb.py would run, found the way it finds it; "" when there is none."""
+    chosen = os.environ.get("AGENT_CHROME")
+    if chosen:
+        return chosen if "/Google Chrome.app/" not in chosen and Path(chosen).exists() else ""
+    home = Path(os.environ.get("AGENT_CHROME_DIR") or Path.home() / ".cache" / "agent-chrome")
+    names = ("Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", "chrome", "chrome.exe")
+    return next((str(p) for n in names for p in sorted(home.glob(f"chrome-*/{n}")) if p.is_file()), "")
+
+
 def missing(need: str, venv=None) -> str:
     """Why this computer cannot give what a check needs, or ""."""
     if need == "mac":
         return "" if sys.platform == "darwin" else "needs a Mac"
     if need == "android-sdk":
         return "" if android_sdk() else "no Android SDK"
+    if need == "chrome-for-testing":
+        return "" if chrome_for_testing() else "no Chrome for Testing; python3 tools/agentweb.py install gets it"
     if need == "fleet-checkout":
         return "" if fleet_checkout() else "no fleet repository here; set FLEET_REPO to check against one"
     if need == "java":
@@ -676,13 +750,25 @@ def needed(root, commit) -> list:
     return [c["name"] for c in select(project)[0]] if project.manifest else []
 
 
+def unrun(project) -> list:
+    checks, _, since = select(project)
+    passed, venv = State(project.root).read()["passed"], Venv(project)
+    return [c["name"] for c in checks if key_of(project, c, since) not in passed and not not_here(c, venv)]
+
+
 def unproved(root, commit) -> list:
     """Names of checks this commit needs, that can run here, and have not passed."""
     project = Project(root, resolve(root, commit) or commit)
+    return unrun(project) if project.manifest else []
+
+
+def verdict(root, commit):
+    """(shape findings, unproved checks): what holds a push of this commit."""
+    project = Project(root, resolve(root, commit) or commit)
     if not project.manifest:
-        return []
-    passed, venv = State(root).read()["passed"], Venv(project)
-    return [c["name"] for c in select(project)[0] if key_of(project, c) not in passed and not not_here(c, venv)]
+        return [], []
+    findings = project.findings()
+    return findings, [] if findings else unrun(project)
 
 
 def parked(root, commit) -> bool:
@@ -743,7 +829,8 @@ def execute(root, check, since, venv, quiet_cpu=False):
 
 
 def load_devlease(root):
-    """The lease rules: the repository's copy, else the plugin's beside this file."""
+    """The lease rules: the repository's copy, else the plugin's beside this file. A copy too old to
+    have everything called here is passed over."""
     for path in (Path(root) / "tools/devlease.py", Path(__file__).resolve().parent / "mac/devlease.py"):
         if path.is_file():
             try:
@@ -751,7 +838,8 @@ def load_devlease(root):
                 module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(module)
                 module.OWNER = Path(root).name.lower()
-                return module
+                if all(hasattr(module, name) for name in ("mac_busy", "hold", "child_env")):
+                    return module
             except Exception as err:  # noqa: BLE001
                 print(f"warning: {path.name} did not load, so no lease is taken: {err}")
     return None
@@ -779,9 +867,13 @@ def heavy_turn(root):
             yield why
             return
         time.sleep(min(15, max(0, deadline - time.monotonic())))
+    kept = dict(os.environ)
+    os.environ.update(lease.child_env())    # a check that asks for the same lease finds it already held
     try:
         yield ""
     finally:
+        os.environ.clear()
+        os.environ.update(kept)
         held.__exit__(None, None, None)
 
 
@@ -822,17 +914,23 @@ def run(root, base=None, everything=False, listing=False) -> int:
     others = [p for p in others.split("\0") if p]
     if others:
         print(f"warning: not in this commit, so GitHub will not see them: {some(others)}")
+    remote = remote_base(project)
+    behind = git(root, "rev-list", "--count", f"{head}..{remote}") if remote else None
+    if behind and behind.strip() != "0":
+        print(f"warning: {remote} has {behind.strip()} commits this branch lacks. GitHub tests your commit merged "
+              f"with it, so bring them in (git merge {remote}) and run this again.")
     checks, only, since = select(project, base, everything)
+    compare = since or ("HEAD~1" if resolve(root, "HEAD~1") else "HEAD")
     state = State(root)
     passed = state.read()["passed"]
     failed = busy = 0
     spoiled, venv = [], Venv(project)
-    if not listing and any(key_of(project, c) not in passed for c in checks):
+    if not listing and any(key_of(project, c, since) not in passed for c in checks):
         venv.make()
     if not checks and not only:
         print("Nothing this branch changes needs a check.")
     for check in sorted(checks, key=lambda c: bool(c.get("heavy"))):
-        name, key = check["name"], key_of(project, check)
+        name, key = check["name"], key_of(project, check, since)
         if key in passed:
             line(name, "already passed")
             continue
@@ -856,13 +954,20 @@ def run(root, base=None, everything=False, listing=False) -> int:
                 line(name, f"not run (busy: {waiting})")
                 continue
             line(name, "running")
-            ok, what, tail = execute(root, check, since, venv, heavy)
+            ok, what, tail = execute(root, check, compare, venv, heavy)
+        if resolve(root, "HEAD") != head:
+            line(name, "not recorded (HEAD moved while it ran)")
+            print("Another commit was checked out or made while this ran, so what was tested is not known. "
+                  "Run it again.")
+            return 1
         spoiled = dirty(root)
         if spoiled:
             ok, what = False, f"it changed tracked files: {some(spoiled)}"
         if ok:
-            state.add("passed", key)
-            line(name, f"ok ({what})")
+            remember = not base             # compared with something else, a pass says nothing about a push
+            if remember:
+                state.add("passed", key)
+            line(name, f"ok ({what})" + (", not recorded with --base" if base else ""))
         else:
             failed += 1
             line(name, f"FAIL ({what})")
@@ -876,6 +981,8 @@ def run(root, base=None, everything=False, listing=False) -> int:
     if busy:
         print("The computer stayed busy. Run this again later.")
         return BUSY
+    if checks and not listing:
+        print("GitHub tests your commit merged with the base branch, so bring that in before you push if it moved.")
     return 0
 
 
@@ -885,7 +992,9 @@ def park(root) -> int:
     if not branch or not head:
         print("Not parked: you are not on a branch with a commit.")
         return 1
-    if branch == base_name(Project(root)):
+    project = Project(root)
+    if branch in {"main", "master", base_name(project), default_branch(root, "origin"),
+                  default_branch(root, remote_of(root))}:
         print(f"Not parked: {branch} is the branch everyone builds from, so only checked work goes there.")
         return 1
     try:
@@ -921,7 +1030,8 @@ def hook(root, lines) -> int:
             continue
         if parked(root, commit) and parts[2] != f"refs/heads/{base_name(project)}":
             continue
-        if not project.findings() and not unproved(root, commit):
+        findings, names = verdict(root, commit)
+        if not findings and not names:
             continue
         if commit == resolve(root, "HEAD"):
             code = run(root)

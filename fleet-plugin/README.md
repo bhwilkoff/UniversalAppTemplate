@@ -22,7 +22,7 @@ The first line is needed once on a machine that has never added the marketplace;
 | Leftovers, `/fleet:cleanup` | Writes down what each command leaves running, stops exactly that when the agent or session ends, and lists in the brief whatever else seems left. See "What sessions leave running" |
 | Commit guard | In a repository with `tools/testproof.py`, denies a commit whose new tests have no card or cannot fail (the template's `docs/TESTING.md`) |
 | Push guard | In a repository with `tools/preflight.json`, denies `git push` of a commit whose checks have not passed here and that is not parked, and says what to run (`docs/BEFORE-YOU-PUSH.md`) |
-| Merge guard | Denies `gh pr merge` and its REST call. `scripts/merge.py <number>` merges only when every check on the head commit has finished and passed no "Held" comment stands, and the base branch is not red (`--fixes` names a workflow that only runs after a merge), and says why when it will not |
+| Merge guard | Denies `gh pr merge` and its REST call. `scripts/merge.py <number>` merges only when every check on the head commit has finished and passed, no "Held" comment stands, and the base branch is not red (`--fixes` names a workflow no pull request runs), and says why when it will not |
 | Ship guard, `/fleet:ship` | Denies a store submission or release until the owner has answered "Ship <version>" in the dialog `/fleet:ship` opens. One answer covers that version on every store. That includes `gh workflow run` of a workflow that submits or releases. Builds, TestFlight, Play's test tracks, `git`, and the rest of `gh` are never denied |
 
 Machine facts stay on the machine, in no repository:

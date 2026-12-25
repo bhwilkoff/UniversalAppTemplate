@@ -1,4 +1,5 @@
 """The merge guard, fed the hook's own input, and merge.py against a made-up gh."""
+import datetime as dt
 import json
 import os
 import unittest
@@ -53,15 +54,20 @@ class Merge(Case):
                         ANSWERS=str(self.tmp / "answers.json"), MERGED=str(self.tmp / "merged"))
 
     def merge(self, checks=(("test", "completed", "success"),), runs=(), comments=(), workflows=1, updated="2020-01-01T00:00:00Z",
-              on_main=(), head=(), jobs=(), off=(), args=()):
-        """on_main: (workflow id, conclusion), newest first. head: the same for the pull request's own commit."""
+              on_main=(), head=(), jobs=(), off=(), args=(), gone=(), later=(), age=1):
+        """on_main: (workflow id, conclusion), newest first. head: the same for the pull request's own commit.
+        gone: workflows with no file on main. later: (workflow id, event, hours after its push run) that passed.
+        age: days since the newest push run."""
         steps = {run_id: [{"name": "Set up job", "conclusion": "success"}, {"name": "Build", "conclusion": "failure"}]
                  for run_id in range(100)}
         steps.update(dict(jobs))
+        def when(hours_ago):
+            return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ran = lambda n: age * 24 + n + 1
         answers = {
             "actions/runs?branch=main&event=push": {"workflow_runs": [
                 {"id": n, "workflow_id": w, "status": "completed" if c else "in_progress", "conclusion": c,
-                 "created_at": f"2026-12-{20 - n:02d}T00:00:00Z", "html_url": f"https://x/run/{n}"}
+                 "created_at": when(ran(n)), "html_url": f"https://x/run/{n}"}
                 for n, (w, c) in enumerate(on_main)]},
             **{f"actions/runs/{n}/jobs": {"jobs": [{"steps": steps[n]}] if steps[n] is not None else []}
                for n in range(len(on_main))},
@@ -73,8 +79,13 @@ class Merge(Case):
             "actions/runs": {"workflow_runs": [{"name": n, "status": s, "conclusion": c} for n, s, c in runs]
                                               + [{"name": f"W{w}", "workflow_id": w, "status": "completed", "conclusion": c}
                                                  for w, c in head]},
+            "contents/.github/workflows": [{"path": f".github/workflows/w{w}.yml"} for w in range(1, 4) if w not in gone],
+            **{f"actions/workflows/{w}/runs": {"workflow_runs": [
+                {"event": event, "created_at": when(ran(0) - hours)} for flow, event, hours in later if flow == w]}
+               for w in range(1, 4)},
             "actions/workflows": {"total_count": workflows, "workflows": [
-                {"id": w, "name": f"W{w}", "state": "disabled_manually" if w in off else "active"} for w in range(1, 4)]},
+                {"id": w, "name": f"W{w}", "path": f".github/workflows/w{w}.yml",
+                 "state": "disabled_manually" if w in off else "active"} for w in range(1, 4)]},
         }
         (self.tmp / "answers.json").write_text(json.dumps(answers))
         import subprocess, sys
@@ -124,6 +135,7 @@ class RedBase(Merge):
             code, merged, out = self.merge(on_main=[(1, result), (2, "success")])
             self.assertEqual((code, merged), (1, False), out)
             self.assertIn("main is red: W1 (https://x/run/0). Fix that first; a pull request that passes", out)
+            self.assertIn('--fixes "W1"', out)
 
     # MEASURES (function): only each workflow's newest run that says something decides whether main is red
     # IF RED (2): fix the choice of run; fixed failures would block, or cancelled runs would hide real ones
@@ -151,6 +163,31 @@ class RedBase(Merge):
     def test_the_fix_may_merge(self):
         self.assertEqual(self.merge(on_main=[(1, "failure")], head=[(1, "success")])[:2], (0, True))
         self.assertEqual(self.merge(on_main=[(1, "failure")], head=[(2, "success")])[:2], (1, False))
+
+    # MEASURES (function): a workflow deleted from main no longer blocks, though GitHub still calls it active
+    # IF RED (3): stop; main could be locked with nothing to fix
+    # SEEN RED: fleet-plugin/scripts/merge.py: `w.get("path") in there}` -> `True}`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py
+    def test_a_deleted_workflow_does_not_block(self):
+        self.assertEqual(self.merge(on_main=[(1, "failure")], gone=[1])[:2], (0, True))
+
+    # MEASURES (function): a newer pass started by hand or on a schedule clears a red push run
+    # IF RED (3): stop; main would stay locked after it was fixed
+    # SEEN RED: fleet-plugin/scripts/merge.py: `return any((r.get("created_at") or "") > when` -> `return False and any((r.get("created_at") or "") > when`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py
+    def test_a_newer_pass_however_started_clears_it(self):
+        for event in ("workflow_dispatch", "schedule"):
+            self.assertEqual(self.merge(on_main=[(1, "failure")], later=[(1, event, 1)])[:2], (0, True), event)
+        for later in ([(1, "workflow_dispatch", -1)], [(1, "pull_request", 1)], [(2, "schedule", 1)]):
+            self.assertEqual(self.merge(on_main=[(1, "failure")], later=later)[:2], (1, False), later)
+
+    # MEASURES (function): a red run too old for GitHub to run again does not block
+    # IF RED (2): fix the age; main would be locked by a run nobody can repeat
+    # SEEN RED: fleet-plugin/scripts/merge.py: `if (r.get("created_at") or "") >= oldest]` -> `if True]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py
+    def test_a_month_old_run_does_not_block(self):
+        self.assertEqual(self.merge(on_main=[(1, "failure")], age=31)[:2], (0, True))
+        self.assertEqual(self.merge(on_main=[(1, "failure")], age=29)[:2], (1, False))
 
     # MEASURES (function): a fix for a workflow that only runs after a merge is let through by name, and it is said
     # IF RED (2): fix --fixes; such a workflow could never be repaired through a pull request

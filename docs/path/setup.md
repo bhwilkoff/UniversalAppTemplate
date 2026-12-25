@@ -167,7 +167,7 @@ await Ben's review. -->
 work in the cloud,** steps 3 to 8 happen at claude.ai/code instead, in a
 browser or in the Claude
 phone app. Connect your GitHub account there, choose your new
-repository, and send the same two requests. In the cloud, the agent
+repository, and send the same three requests. In the cloud, the agent
 works on its own branch and asks you to merge its pull request, which is
 one button on GitHub. Merging is how its work reaches your app, and
 learning to read a pull request before you merge it is one of the

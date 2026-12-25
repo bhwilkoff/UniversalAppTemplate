@@ -155,8 +155,11 @@ run through."*)
 
 ## 4. Dropped work heals itself (D048/D057/D095)
 
-`tools/retry_infra_failures.py` starts when a listed workflow fails
-(`workflow_run`), waits 10, 20, then 40 minutes on Ubuntu, and re-runs that run.
+`tools/retry_infra_failures.py` starts when a listed workflow fails or is
+cancelled (`workflow_run`; GitHub can end a job it never started either way),
+waits 10, 20, then 40 minutes on Ubuntu, and re-runs that run. A cancelled run
+that a newer push replaced, or in which a step of ours had begun, ends at once
+and stays cancelled.
 A run it gives up on is a warning and a line in the
 open issue, not a second red run. A `*/30` cron is only the backstop: GitHub runs it hours apart. List every
 workflow that uses a Mac in the caller. It re-runs exactly

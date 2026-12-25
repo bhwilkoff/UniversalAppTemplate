@@ -57,6 +57,22 @@ def split(text):
     return list(lex)
 
 
+# A program that runs the command after it: the options of its own that take a value.
+WRAPPERS = {"command": (), "exec": ("-a",), "time": (), "nohup": (), "env": ("-u", "-C", "--unset", "--chdir"),
+            "nice": ("-n", "--adjustment"), "timeout": ("-s", "-k", "--signal", "--kill-after"),
+            "gtimeout": ("-s", "-k", "--signal", "--kill-after")}
+
+
+def unwrap(words):
+    """The words a wrapper runs; none for `command -v`, which only looks a name up."""
+    wrapper, rest = words[0], words[1:]
+    while rest and rest[0].startswith("-"):
+        if wrapper == "command" and rest[0] in ("-v", "-V"):
+            return []
+        rest = rest[2 if rest[0] in WRAPPERS[wrapper] else 1:]
+    return rest[1:] if wrapper.endswith("timeout") else rest       # its first word is the time limit
+
+
 def commands(text, env=None):
     """The simple commands in a shell line, as words. Quoted text stays one word, so it is never a command.
     With `env`, variables it holds or the line sets are filled in, and `env` follows the line."""
@@ -75,11 +91,11 @@ def commands(text, env=None):
             out[-1].append(word)
     for words in out:
         local = {}
-        while words and re.fullmatch(r"\w+=.*|then|do|else|if|!|\{|command|env|exec|time", words[0], re.S):
+        while words and (re.fullmatch(r"\w+=.*|then|do|else|if|!|\{", words[0], re.S) or words[0] in WRAPPERS):
             name, eq, value = words[0].partition("=")
             if eq:
                 local[name] = expand(value, env)
-            words = words[1:]
+            words = unwrap(words) if words[0] in WRAPPERS else words[1:]
         kept, skip = [], False
         for w in words:
             if not skip and not re.match(r"\d*[<>]", w):
