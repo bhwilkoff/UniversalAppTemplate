@@ -18,10 +18,10 @@ python3 tools/preflight.py
 It looks at what your branch changed, runs the same checks GitHub would run for those files, and
 remembers what passed, so that the next run only repeats a check whose files changed. Commit
 first, because GitHub tests the commit and not your folder. The first run can take a long time
-(on a busy 8 GB
-Mac, a cold Android app build took 8 to 12 minutes; with Gradle's cache warm, a real app's Android
-compile took 19 seconds, its tests took 2 minutes, and three Apple builds took under 7 minutes), and a run that is cut off keeps
-what had already passed, so running it again continues from there.
+(on a busy 8 GB Mac, a cold Android app build took 8 to 12 minutes; with Gradle's cache warm, a
+real app's Android compile took 19 seconds, its tests took 2 minutes, and three Apple builds
+took under 7 minutes), and a run that is cut off keeps what had already passed, so running it
+again continues from there.
 
 GitHub tests your commit merged with main, not your commit alone. If main has moved, bring it in
 first (`git fetch`, then `git merge origin/main`); the command warns you when it has.
@@ -86,6 +86,9 @@ step. Add `paths` only to narrow it, `heavy` for an app build, `minutes` to chan
 again.
 Python packages the checks need go in a top-level `"pip"` list, and they are installed into one
 private environment inside `.git`, so that your own Python stays as it is.
+
+A script that reads `PREFLIGHT_BASE` must have that name in the check's `run`, so that a moved base
+runs the check again.
 
 If it truly cannot run on your computer, say why in at least four words:
 

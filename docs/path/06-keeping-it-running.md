@@ -135,13 +135,11 @@ on once your app has scheduled work worth guarding.
 
 ## Before you push
 
-<!-- Written by Claude, awaiting Ben's review (December 24, 2026). -->
-
 In the week before Christmas, my apps failed 237 checks on GitHub. That
 is about thirty a day, each with a notification of its own.
 
-I could have turned the notifications off. But, they were not the
-problem. Most of those failures were known, or could have been, on the
+I could turn the notifications off. But, what I want is for the failures to stop.
+Most of those failures were known, or could have been, on the
 computer the work came from. The code did not compile. A test was
 already failing. The agent sent it anyway, because sending it was how
 the agent found out.

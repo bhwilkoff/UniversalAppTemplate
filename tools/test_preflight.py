@@ -639,6 +639,29 @@ class Pushing(Planted):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("python3 is missing", r.stderr)
 
+    # MEASURES (function): a commit the remote's main already has is pushed with nothing run and no rule in the way
+    # IF RED (3): stop; after every merge and pull, pushes and new branches would be held
+    # SEEN RED: tools/preflight.py: `if not project.manifest or published(project):` -> `if not project.manifest:`
+    def test_the_hook_lets_what_github_already_has_go(self):
+        head = self.ready("echo ran >> ../runs; exit 1")
+        self.commit({".github/workflows/new.yml": GOOD})
+        merged = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git("update-ref", "refs/remotes/origin/main", merged)
+        for commit in (merged, head):
+            code, out = self.pre_push(commit, "refs/heads/f", "refs/heads/f")
+            self.assertEqual((code, self.runs()), (0, []), out)
+
+    # MEASURES (function): output read by `head` ends without a traceback
+    # IF RED (1): catch the closed pipe; a session would read a crash where there was none
+    # SEEN RED: tools/preflight.py: `except BrokenPipeError:` -> `except ZeroDivisionError:`
+    def test_a_closed_pipe_ends_quietly(self):
+        self.ready()
+        proc = subprocess.Popen([sys.executable, str(TOOL), "--root", str(self.app), "--list"], env=self.env,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc.stdout.close()
+        errors = proc.communicate(timeout=60)[1]
+        self.assertNotIn("BrokenPipeError", errors)
+
 
 class ThisRepository(unittest.TestCase):
     # MEASURES (function): a suite left out of the local run is run by a check of its own

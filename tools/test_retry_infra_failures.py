@@ -238,6 +238,15 @@ class Sweep(unittest.TestCase):
         _, posted, _ = sweep(run(conclusion="cancelled", updated_at=ago(1)), job, only="1", slept=slept)
         self.assertEqual((posted, slept), ([], []))
 
+    # MEASURES (function): a run a person started and cancelled stays cancelled, by the event and by the cron
+    # IF RED (2): fix the check of who started it; the sweep would undo a person's cancel
+    # SEEN RED: tools/retry_infra_failures.py: `return run.get("event") == "workflow_dispatch"` -> `return False`
+    def test_a_cancel_of_a_run_started_by_hand_stands(self):
+        slept = []
+        mine = run(conclusion="cancelled", event="workflow_dispatch", updated_at=ago(90))
+        _, posted, _ = sweep(mine, {"conclusion": "cancelled", "steps": []}, only="1", slept=slept)
+        self.assertEqual((posted, slept), ([], []))
+
     # MEASURES (function): a cancelled Mac run starts the sweep at all
     # IF RED (2): put "cancelled" back in the caller's condition; the sweep never hears of these runs
     # SEEN RED: .github/workflows/retry-infra-failures.yml: `["failure","cancelled"]` -> `["failure"]`

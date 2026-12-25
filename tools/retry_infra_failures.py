@@ -11,7 +11,8 @@ cron means a whole missed day.
 This sweeper finds those runs and re-runs just their failed jobs. It is deliberately
 conservative; a run is only re-run when all of these hold:
 
-  * its conclusion is `failure` — or `cancelled` with ZERO jobs, see below,
+  * its conclusion is `failure` — or `cancelled` with ZERO jobs, see below, and then only
+    when a person did not start it by hand,
   * every bad job got no further than "Set up job", so none of our own steps ran,
   * it has been tried fewer than MAX_ATTEMPTS times,
   * it has rested since it last ended: SPACING_MINUTES, doubled for each later try,
@@ -307,7 +308,7 @@ def wait_for(repo: str, run_id: str) -> dict | None:
     run = gh_json("api", path)
     nothing = f"{run['name']} #{run['run_number']} is not a run GitHub failed to start. Nothing to do."
     if run.get("conclusion") == "cancelled":        # GitHub can end a job it never started this way
-        if supersession_shape(repo, run["id"]) is None:
+        if by_hand(run) or supersession_shape(repo, run["id"]) is None:
             print(nothing)
             return None
         unwanted = replaced(repo, run) or closed(repo, run)     # most are: say so before any wait
@@ -327,6 +328,10 @@ def wait_for(repo: str, run_id: str) -> dict | None:
             print("It was started again while this waited. Nothing to do.")
             return None
     return run
+
+
+def by_hand(run: dict) -> bool:
+    return run.get("event") == "workflow_dispatch"
 
 
 def replaced(repo: str, run: dict) -> bool:
@@ -482,6 +487,8 @@ def main() -> int:
         created = parse_ts(run["created_at"])
         if created < cutoff or run["name"] == self_name:
             continue
+        if by_hand(run):
+            continue  # a person started it and a person, or their next one, cancelled it
         shape = supersession_shape(repo, run["id"])
         if shape is None:
             continue  # a real cancel — a running job was stopped. Leave it.

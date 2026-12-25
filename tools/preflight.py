@@ -750,6 +750,12 @@ def needed(root, commit) -> list:
     return [c["name"] for c in select(project)[0]] if project.manifest else []
 
 
+def published(project) -> bool:
+    """True when the remote's base branch already holds this commit: there is nothing left to hold back."""
+    remote = remote_base(project)
+    return bool(remote) and git(project.root, "merge-base", "--is-ancestor", project.commit, remote) is not None
+
+
 def unrun(project) -> list:
     checks, _, since = select(project)
     passed, venv = State(project.root).read()["passed"], Venv(project)
@@ -759,13 +765,13 @@ def unrun(project) -> list:
 def unproved(root, commit) -> list:
     """Names of checks this commit needs, that can run here, and have not passed."""
     project = Project(root, resolve(root, commit) or commit)
-    return unrun(project) if project.manifest else []
+    return unrun(project) if project.manifest and not published(project) else []
 
 
 def verdict(root, commit):
     """(shape findings, unproved checks): what holds a push of this commit."""
     project = Project(root, resolve(root, commit) or commit)
-    if not project.manifest:
+    if not project.manifest or published(project):
         return [], []
     findings = project.findings()
     return findings, [] if findings else unrun(project)
@@ -1093,6 +1099,9 @@ def main(argv=None) -> int:
         return run(root, a.base, a.all, a.list)
     except Error as err:
         print(f"preflight: {err}")
+        return 1
+    except BrokenPipeError:         # read by `head`, which left: end quietly, and not as a pass
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 1
     except KeyboardInterrupt:
         print("preflight: stopped.")

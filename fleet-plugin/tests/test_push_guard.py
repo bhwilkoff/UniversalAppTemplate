@@ -213,6 +213,28 @@ class PushGuard(Case):
             self.assertIsNotNone(self.guard(command), command)
         self.assertEqual(self.errors(), "")
 
+    # MEASURES (function): after a merge and a pull, a push of what GitHub's main already has is let through
+    # IF RED (3): pull the plugin release; ordinary pushes would be refused after every merge
+    # SEEN RED: fleet-plugin/scripts/preflight.py: `if not project.manifest or published(project):` -> `if not project.manifest:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    def test_what_github_already_has_is_pushed(self):
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "work")
+        self.git("tag", "v1")
+        self.assertIsNotNone(self.guard("git push"))
+        self.git("update-ref", "refs/remotes/origin/main", "main")
+        for command in ("git push", "git push origin main v1", "git push --follow-tags",
+                        "git checkout -b f && git push -u origin f"):
+            self.assertIsNone(self.guard(command), command)
+
+    # MEASURES (function): a run compared with another base does not count as the check
+    # IF RED (2): fix the reading of the command; it records nothing, so the push would go unchecked
+    # SEEN RED: fleet-plugin/scripts/push_guard.py: `if any(w.split("=")[0] == "--base" for w in words[at + 1:]):` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    def test_a_run_with_another_base_is_not_checking(self):
+        for flag in ("--base main", "--base=HEAD"):
+            self.assertIsNotNone(self.guard(f"{PREFLIGHT} {flag} && git push"), flag)
+
     # MEASURES (function): the plugin runs the push guard before every shell command
     # IF RED (2): hold the plugin release; the guard would never be asked
     # SEEN RED: fleet-plugin/hooks/hooks.json: `${CLAUDE_PLUGIN_ROOT}/scripts/push_guard.py` -> `${CLAUDE_PLUGIN_ROOT}/scripts/commit_guard.py`

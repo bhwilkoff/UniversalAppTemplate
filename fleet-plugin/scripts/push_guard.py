@@ -138,6 +138,8 @@ def preflight_root(words, folder, git, enter):
     at = next((i for i, w in enumerate(words[:3]) if os.path.basename(w) == "preflight.py"), None)
     if at is None or (at and not os.path.basename(words[0]).startswith("python")) or set(words[at + 1:]) & NOT_A_RUN:
         return None
+    if any(w.split("=")[0] == "--base" for w in words[at + 1:]):       # such a run records no pass
+        return None
     script = Path(words[at]).expanduser()
     script = script if script.is_absolute() else Path(folder or "/nowhere") / script
     after = words[at + 1:]
