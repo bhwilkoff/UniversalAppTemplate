@@ -29,7 +29,7 @@
     { key: 'groups', name: 'In groups', icon: 'users-three', fam: 'do', what: 'Everyone goes to a small group’s own Meet call for a set time, then comes back.' }
   ];
   var K = {}; KINDS.forEach(function (k) { K[k.key] = k; });
-  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups'], ['weigh', 'Weigh it up'], ['spend', 'Place your stones']];
+  var ASKS = [['choice', 'One choice'], ['multi', 'Several choices'], ['scale', 'A scale'], ['words', 'A few words'], ['short', 'In their own words'], ['rank', 'Put in order'], ['dot', 'Put a dot on it'], ['mark', 'Mark it up'], ['sort', 'Sort into groups'], ['weigh', 'Weigh it up'], ['spend', 'Place your stones'], ['tie', 'Tie ideas together']];
   var LENGTHS = [30, 45, 60, 90];
   // Whether a website lets itself be shown inside another page, asked of the
   // rooms Worker (the add-on asks the same before it puts a site on the stage).
@@ -676,6 +676,11 @@
         (cards.length ? cards : ['A card', 'Another card']).forEach(function (c) { deal.appendChild(el('li', cards.length ? null : 'is-empty', c)); });
         box.appendChild(deal);
       }
+      else if (p.ask === 'tie') {
+        var those = (p.choices || []).filter(Boolean);
+        if (those.length) { var tw = el('ul', 'plan-stage-cards'); those.forEach(function (c) { tw.appendChild(el('li', null, c)); }); box.appendChild(tw); }
+        else box.appendChild(el('p', 'plan-stage-line', 'You pick the ideas in the call, from what people write'));
+      }
       else if (p.ask === 'spend') {
         var spots = (p.choices || []).filter(Boolean);
         if (spots.length) { var put = el('ul', 'plan-stage-choices'); spots.forEach(function (c) { put.appendChild(el('li', null, c)); }); box.appendChild(put); }
@@ -832,8 +837,8 @@
       var mount = el('div', 'plan-choices'); box.appendChild(mount);
       var rows = null, rowsFor = null;
       function choiceRows() {
-        var sorting = how.value === 'sort', label = sorting ? 'Card' : how.value === 'weigh' ? 'Reason' : 'Choice';
-        var most = sorting ? 12 : how.value === 'spend' ? 6 : 8;
+        var sorting = how.value === 'sort', label = sorting ? 'Card' : how.value === 'weigh' ? 'Reason' : how.value === 'tie' ? 'Idea' : 'Choice';
+        var most = sorting || how.value === 'tie' ? 12 : how.value === 'spend' ? 6 : 8;
         if (rowsFor === label + most) return;
         rowsFor = label + most;
         var start = (p.choices || []).slice(0, most).map(function (c) { return { c: c }; });
@@ -904,11 +909,11 @@
       after.addEventListener('change', function () { if (after.checked) p.seeAfter = true; else delete p.seeAfter; keep(); changed(); });
       function fit() {
         choiceRows();
-        mount.hidden = ['choice', 'multi', 'rank', 'sort', 'weigh', 'spend'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark';
+        mount.hidden = ['choice', 'multi', 'rank', 'sort', 'weigh', 'spend', 'tie'].indexOf(how.value) < 0; dotsField.hidden = how.value !== 'dot'; marksField.hidden = how.value !== 'mark';
         pileMount.hidden = how.value !== 'sort';
         eachField.hidden = how.value !== 'spend';
-        later.hidden = how.value !== 'weigh' && how.value !== 'spend';
-        later.textContent = 'Leave the ' + (how.value === 'weigh' ? 'reasons' : 'choices') + ' empty to pick them in the call from what people write.';
+        later.hidden = ['weigh', 'spend', 'tie'].indexOf(how.value) < 0;
+        later.textContent = 'Leave the ' + (how.value === 'weigh' ? 'reasons' : how.value === 'tie' ? 'ideas' : 'choices') + ' empty to pick them in the call from what people write.';
         sideFields.forEach(function (f) { f.hidden = how.value !== 'weigh'; });
         scLenField.hidden = scLowField.hidden = scHighField.hidden = how.value !== 'scale';
         afterField.hidden = how.value === 'short';

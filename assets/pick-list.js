@@ -20,7 +20,7 @@
   function rowText(check, a) {
     libs();
     if (!a) return '';
-    var value = Array.isArray(a.value) ? a.value : [a.dots, a.marks, a.sorted, a.weighed, a.spent, a.picks, a.order].filter(Array.isArray)[0] || null;
+    var value = Array.isArray(a.value) ? a.value : [a.dots, a.marks, a.sorted, a.weighed, a.spent, a.tied, a.picks, a.order].filter(Array.isArray)[0] || null;
     var said = L.answerText(check, { choice: a.choice, body: a.body, value: value }) || '';
     var kind = L.kindOf(check);
     // A choice with a reason typed beside it says both.
@@ -176,11 +176,11 @@
       k = box.__fill = { own: o.own, prompt: f.prompt, now: o, note: el('p', 'small') };
       k.list = gather({ from: from, most: f.max, min: f.min, picked: o.picked, own: o.own, use: f.sides.length ? 'Weigh these' : 'Ask with these', onUse: function (lines) { k.now.onUse(lines); } });
       k.show = function () { k.ask.hidden = !!k.now.asking; k.ask.disabled = left(o.own, 'ask') > 0; };
-      k.ask = PC.b(f.sides.length ? 'Ask everyone for reasons' : 'Ask everyone for choices', 'outline', function () { once(o.own, 'ask', k.show); k.now.onAsk(); });
+      k.ask = PC.b(f.sides.length ? 'Ask everyone for reasons' : f.noun === 'idea' ? 'Ask everyone for ideas' : 'Ask everyone for choices', 'outline', function () { once(o.own, 'ask', k.show); k.now.onAsk(); });
       box.append(k.note, k.list, k.ask);
     }
     k.now = o;
-    k.note.textContent = o.asking ? (f.sides.length ? 'Reasons' : 'Choices') + ' appear here as people send them.' : 'Nobody has written anything yet.';
+    k.note.textContent = o.asking ? (f.sides.length ? 'Reasons' : f.noun === 'idea' ? 'Ideas' : 'Choices') + ' appear here as people send them.' : 'Nobody has written anything yet.';
     k.show();
     k.list.follow(from);
     k.note.hidden = k.list.any();

@@ -2443,6 +2443,7 @@
       marks: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'mark'; }),
       sorts: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'sort'; }),
       spends: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'spend'; }),
+      ties: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'tie'; }),
       weighs: !!asking && (S.checks || []).some(function (k) { return k.id === asking && L.kindOf(k) === 'weigh'; }),
       ready: L.queue(S.items || []).waiting.filter(function (x) { return x.id !== staged; }).length,
       help: (S.requests || []).filter(function (q) { return q.state === 'waiting' && q.kind === 'help'; }).length + roomFlags().length
@@ -4652,7 +4653,7 @@
     if (a.a !== 'answer' || S.teaching) return;
     var k = S.checks.filter(function (x) { return x.id === a.id && x.state === 'open'; })[0];
     if (!k) { var at = partNow(); S.heldAnswer = at ? { key: at.key, act: a, at: Date.now() } : null; return sendHeld(); }
-    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.marks ? { marks: a.marks } : a.sorted ? { sorted: a.sorted } : a.weighed ? { weighed: a.weighed } : a.spent ? { spent: a.spent } : a.picks ? { picks: a.picks } : { choice: a.choice });
+    var row = L.answerRow(k, a.body != null ? { body: String(a.body) } : a.dots ? { dots: a.dots } : a.marks ? { marks: a.marks } : a.sorted ? { sorted: a.sorted } : a.weighed ? { weighed: a.weighed } : a.spent ? { spent: a.spent } : a.tied ? { tied: a.tied } : a.picks ? { picks: a.picks } : { choice: a.choice });
     if (row.error) return;
     if (row.value == null) delete row.value;
     sendAnswer(k, row);
@@ -5027,7 +5028,7 @@
       studio: S.studioKey ? { key: S.studioKey, text: S.studioHeld != null ? S.studioHeld : (S.decks || {})[S.studioKey] || (sceneOf(S.studioKey) || {}).slides || '', at: S.studioAt, gh: window.SlidesLib ? window.SlidesLib.ghAll() : {} } : null,
       boardStage: (A.boardLinks(S.cohort, S.session, null, boardTemplate(), boardPartId(partNow(), null)) || {}).stage,
       changingOf: function (k) { return L.changing(k, myAnswer(k), drafts[k.id]); },
-      mineOf: function (k) { var x = myAnswer(k), kind = L.kindOf(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) && kind !== 'sort' && kind !== 'weigh' && kind !== 'spend' ? x.value : undefined, spent: kind === 'spend' ? x.value : undefined, dots: kind === 'dot' ? x.value : undefined, marks: kind === 'mark' ? x.value : undefined, weighed: kind === 'weigh' ? x.value : undefined, sorted: kind === 'sort' ? x.value : undefined, body: x.body } : null; },
+      mineOf: function (k) { var x = myAnswer(k), kind = L.kindOf(k); return x ? { choice: x.choice, picks: Array.isArray(x.value) && !onPicture(k) && kind !== 'sort' && kind !== 'weigh' && kind !== 'spend' && kind !== 'tie' ? x.value : undefined, spent: kind === 'spend' ? x.value : undefined, tied: kind === 'tie' ? x.value : undefined, dots: kind === 'dot' ? x.value : undefined, marks: kind === 'mark' ? x.value : undefined, weighed: kind === 'weigh' ? x.value : undefined, sorted: kind === 'sort' ? x.value : undefined, body: x.body } : null; },
       gatheredOf: function (k) { return S.teaching ? (S.answers || []).filter(function (a) { return a.check_id === k.id; }).length : (S.gathered || {})[k.id]; },
       onStage: pinned || (S.card ? null : partCheckPin() || (soon ? { kind: 'check', id: soon.id } : null)), beside: pinned && (pinned.kind === 'answer' || pinned.kind === 'work') ? partCheckPin() || latestCheckPin() : null, checks: soon ? (S.checks || []).filter(function (k) { return k.id !== soon.id; }).concat([soon]) : S.checks, results: S.results, items: S.items, names: S.names, sayLike: S.sayLike || {}, appUrls: appUrls(), appNames: appNames(), audience: V ? V.audienceOf(part) : null,
       welcome: lib.welcome(S.cohort, S.session, S.list && S.list.length ? S.list : S.parts), scene: scene, slides: slidesView(part),

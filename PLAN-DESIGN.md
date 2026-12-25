@@ -182,6 +182,11 @@ your stones, with Each person gets (three to ten stones). Its choices, two to
 six, may be left empty, and are then picked in the call from what people write
 (ADDON-DESIGN.md, "Weight and touch: Place your stones").
 
+**Tie ideas together (December 24, 2026).** How they answer also offers Tie
+ideas together. Its ideas, three to twelve, may be left empty, and are then
+picked in the call from what people write (ADDON-DESIGN.md, "Weight and touch:
+Tie ideas together").
+
 **See the answers after answering (December 4, 2026).** Any question but In
 their own words can say "Each person sees the answers after answering": each
 learner sees the results, with no names, once their own answer is in, before

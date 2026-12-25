@@ -8,8 +8,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const lib = require('../../assets/live-lib.js');
 
-test('there are eleven kinds, each with a name and a line', () => {
-  assert.deepEqual(lib.QUESTION_KINDS.map((k) => k.key), ['choice', 'multi', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend', 'short']);
+test('there are twelve kinds, each with a name and a line', () => {
+  assert.deepEqual(lib.QUESTION_KINDS.map((k) => k.key), ['choice', 'multi', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend', 'tie', 'short']);
   lib.QUESTION_KINDS.forEach((k) => { assert.ok(k.name && k.line); assert.doesNotMatch(k.line, /—/); });
 });
 

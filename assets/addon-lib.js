@@ -270,6 +270,10 @@
       var put = at && sl2 ? sl2.cleanSpend(d.spent, at.length, sl2.stoneCount(each)) : null;
       if (put) { out.kind = 'spend'; out.places = at; out.each = sl2.stoneCount(each); out.spent = put; }
     }
+    if (d.kind === 'tie') {
+      var of = ideasOf(d.ideas), tl = live(), tw = of && tl ? tl.cleanTies(d.tied, of.length) : null;
+      if (tw) { out.kind = 'tie'; out.ideas = of; out.tied = tw; }
+    }
     if (out.kind === 'dot' || out.kind === 'mark') {
       var pic = d.doc ? docOf(d.doc) : null;
       if (pic) out.doc = pic;
@@ -324,6 +328,7 @@
       var spent = m.spent.slice(0, 6).map(function (x) { return Number.isInteger(x) && x >= 0 && x <= 10 ? x : 0; });
       if (spent.some(Boolean)) out.spent = spent;
     }
+    if (Array.isArray(m.tied) && live()) { var tied = live().cleanTies(m.tied, 12); if (tied) out.tied = tied; }
     return out;
   }
   // A sort's results as a stage draws them: the piles' names and, for each
@@ -346,6 +351,11 @@
   function placesOf(list) {
     var p = (Array.isArray(list) ? list : []).slice(0, 6).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, 120); });
     return p.length >= 2 ? p : null;
+  }
+  // Tie ideas together: three to twelve ideas.
+  function ideasOf(list) {
+    var p = (Array.isArray(list) ? list : []).slice(0, 12).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, 120); });
+    return p.length >= 3 ? p : null;
   }
   function pilesOf(list) {
     var p = (Array.isArray(list) ? list : []).slice(0, 4).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { return cut(x, 60); });
@@ -409,6 +419,20 @@
     st.everyone = see.all && (!see.open || st.all);
     return st;
   }
+  // A hand on the stage is quicker than the save. held: { id, mine, whole (it is
+  // an answer as it stands), at, over: what was saved when the hand moved, said:
+  // everything this stage has sent for the question }. saved: what is saved now.
+  // -> 'hand' to go on showing the hand's, 'other' when the person has answered
+  // somewhere else since, or 'saved'. Something this stage sent, coming back
+  // late, is not an answer from somewhere else, and neither is an empty one: nobody can send that.
+  function handOr(held, id, saved, now) {
+    if (!held || held.id !== id) return 'saved';
+    var is = JSON.stringify(saved);
+    // All caught up: what was sent before is no longer on its way back.
+    if (is === JSON.stringify(held.mine)) { held.said.length = 0; return 'saved'; }
+    if (is !== '[]' && is !== held.over && held.said.indexOf(is) < 0) return 'other';
+    return !held.whole || now - held.at < 6000 ? 'hand' : 'saved';
+  }
   function stageView(state) {
     state = state || {};
     var part = state.part ? { key: cut(state.part.key, 20), name: cut(state.part.name, 80), endsAt: num(state.part.endsAt) } : null;
@@ -443,7 +467,7 @@
         var sees = L ? L.seesResults(k, view.mine, showing, !!(state.changingOf && state.changingOf(k))) : (k.show_tally || showing) && kind !== 'short';
         var summary = (state.results || {})[k.id];
         // Closed before the leader showed it: nothing was handed over, and nothing is not the same as none.
-        if (!summary && !state.tallies || kind === 'spend' && !(summary && summary.stones) || kind === 'weigh' && !(summary && summary.weights)) sees = false;
+        if (!summary && !state.tallies || kind === 'spend' && !(summary && summary.stones) || kind === 'tie' && !(summary && summary.ties) || kind === 'weigh' && !(summary && summary.weights)) sees = false;
         if (sees && kind !== 'short' && L) {
           if (!summary && state.tallies) {
             var t = L.tally(k, state.tallies[k.id] || []);
@@ -478,6 +502,7 @@
           }
           if (kind === 'sort') view.count.cards = sortRowsOf(r.cards, r.piles.length);
           if (kind === 'weigh') { view.count.weights = r.weights; view.count.note = null; }
+          if (kind === 'tie') view.count.ties = r.ties;
           if (kind === 'spend') {
             view.count.stones = r.stones;
             // Asked again after talking: how high each place stood the first time.
@@ -704,8 +729,8 @@
     var v = m.view;
     var part = v.part && typeof v.part.name === 'string' ? { key: String(v.part.key || ''), name: cut(v.part.name, 80), endsAt: num(v.part.endsAt) } : null;
     if (v.mode === 'check' && typeof v.prompt === 'string') {
-      var choices = Array.isArray(v.choices) ? v.choices.slice(0, v.kind === 'sort' ? 12 : v.kind === 'weigh' ? 8 : 10).map(function (c) { return cut(c, 120); }) : null;
-      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend'];
+      var choices = Array.isArray(v.choices) ? v.choices.slice(0, v.kind === 'sort' || v.kind === 'tie' ? 12 : v.kind === 'weigh' ? 8 : 10).map(function (c) { return cut(c, 120); }) : null;
+      var kinds = ['choice', 'multi', 'short', 'scale', 'words', 'rank', 'dot', 'mark', 'sort', 'weigh', 'spend', 'tie'];
       var weighing = v.kind === 'weigh' ? weighOf(v.sides, v.choices) : null, WL = live();
       var sortPiles = v.kind === 'sort' ? pilesOf(v.piles) : null;
       var count = null;
@@ -730,18 +755,20 @@
         }
         if (weighing && WL) count.weights = WL.weightRows(v.count.weights, weighing.reasons.length);
         if (v.kind === 'sort' && sortPiles) count.cards = sortRowsOf(v.count.cards, sortPiles.length);
+        if (v.kind === 'tie' && WL && choices) count.ties = WL.tieRows(v.count.ties, choices.length);
         if (v.kind === 'spend' && WL && choices) {
           count.stones = WL.stoneRows(v.count.stones, choices.length);
           if (Array.isArray(v.count.before) && v.count.before.length === choices.length) count.before = v.count.before.map(function (x) { return Math.max(0, Math.floor(Number(x) || 0)); });
         }
         if (v.count.early === true) count.early = true;
-        if (v.kind === 'spend' && !Array.isArray(v.count.stones)) count = null;
+        if (v.kind === 'spend' && !Array.isArray(v.count.stones) || v.kind === 'tie' && !Array.isArray(v.count.ties)) count = null;
       }
       var cv = { mode: 'check', id: typeof v.id === 'string' ? cut(v.id, 40) : null, answerable: v.answerable === true, mine: mineOf(v.mine), part: part, kind: kinds.indexOf(v.kind) >= 0 ? v.kind : 'choice', prompt: cut(v.prompt, 500), choices: choices, count: count };
       if (v.rerun === true) cv.rerun = true;
       if (cv.kind === 'dot' || cv.kind === 'mark') cv.points = Math.max(1, Math.min(3, Math.floor(num(v.points) || 1)));
       if (cv.kind === 'sort') { if (!sortPiles || !choices || choices.length < 2) return null; cv.piles = sortPiles; }
       if (cv.kind === 'weigh') { if (!weighing || !WL) return null; cv.sides = weighing.sides; cv.choices = weighing.reasons; cv.lifted = WL.cleanLifted(v.lifted, weighing.reasons.length); }
+      if (cv.kind === 'tie') { var those = ideasOf(v.choices); if (!those || !WL) return null; cv.choices = those; }
       if (cv.kind === 'spend') { var spots = placesOf(v.choices); if (!spots || !WL) return null; cv.choices = spots; cv.each = WL.stoneCount(v.each); cv.gathered = Math.max(0, Math.min(1000, Math.floor(num(v.gathered) || 0))); }
       if (v.seeAfter === true) cv.seeAfter = true;
       if (v.shown && typeof v.shown.text === 'string') cv.shown = answerOf(v.shown);
@@ -1119,6 +1146,7 @@
     if (v.kind === 'sort') return v.answerable && !v.count ? 'Sort each card into a pile' : '';
     if (v.kind === 'weigh') return v.answerable && !v.count ? 'Put your reasons on the balance' : '';
     if (v.kind === 'spend') return v.answerable && !v.count ? 'Place your stones' : '';
+    if (v.kind === 'tie') return v.answerable && !v.count ? 'Tie ideas together' : '';
     if (!v.slide || v.doc) return '';
     return v.answerable && (v.kind === 'short' || v.kind === 'words') ? 'Answer in your panel' : 'The question';
   }
@@ -1163,7 +1191,7 @@
   function learnerStageSays(v) {
     if (v && v.mode === 'studio') v = { mode: 'scene', part: v.part, scene: {} };
     var t = stageSays(v);
-    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : v.kind === 'mark' ? ', with the picture to draw on' : v.kind === 'sort' ? ', with cards to sort into piles' : v.kind === 'weigh' ? ', with a balance to put the reasons on' : v.kind === 'spend' ? ', with stones to place' : ', with buttons to answer';
+    if (v && v.mode === 'check' && !v.shown) t += writes(v.kind) ? ', with a box to write in' : v.kind === 'dot' ? ', with the picture to put a dot on' : v.kind === 'mark' ? ', with the picture to draw on' : v.kind === 'sort' ? ', with cards to sort into piles' : v.kind === 'weigh' ? ', with a balance to put the reasons on' : v.kind === 'spend' ? ', with stones to place' : v.kind === 'tie' ? ', with ideas to tie together' : ', with buttons to answer';
     return t;
   }
   // s: title, what, question { prompt, kind, labels }, reflection, showing
@@ -1322,7 +1350,7 @@
 
   var lib = { roomsOf: roomsOf, detailKey: detailKey, stageWaits: stageWaits,
     meetingCode: meetingCode, findRoom: findRoom, roomNow: roomNow, panelPlan: panelPlan, timeLeft: timeLeft, msToNextSecond: msToNextSecond, everySecond: everySecond,
-    heftTurn: heftTurn, stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
+    heftTurn: heftTurn, handOr: handOr, stageView: stageView, pickedAnswer: pickedAnswer, stageSays: stageSays, sceneOf: sceneOf, stageError: stageError, stageMessage: stageMessage, actMessage: actMessage, readAct: readAct, frameable: frameable, docUrl: docUrl, keyMessage: keyMessage, readKey: readKey, readStageMessage: readStageMessage, HELLO: HELLO, isHello: isHello,
     handoff: handoff, acceptHandoff: acceptHandoff, boardLinks: boardLinks, boardPart: boardPart, roomStageOffer: roomStageOffer, roomStageError: roomStageError, roomStageElsewhere: roomStageElsewhere, roomStage: roomStage, sentView: sentView, ROOM_STAGE_BUTTON: ROOM_STAGE_BUTTON,
     needsSiteCheck: needsSiteCheck, siteVerdict: siteVerdict, showRoute: showRoute, checkWord: checkWord, panelAt: panelAt, showingOf: showingOf, cleanPlace: cleanPlace, placeLine: placeLine, hostName: hostName, checkLink: checkLink, routeWords: routeWords, siteWords: siteWords, windowBlocked: windowBlocked, checkKicker: checkKicker,
     learnerHead: learnerHead, learnerWhat: learnerWhat, learnerStageSays: learnerStageSays, learnerSees: learnerSees, learnerOrder: learnerOrder, learnerWork: learnerWork, nameAsk: nameAsk, myAsks: myAsks, workVariants: workVariants, showSlices: showSlices, sliceWords: sliceWords, turnClock: turnClock, guestParts: guestParts, guestSees: guestSees, followLine: followLine, stagesNotOpen: stagesNotOpen

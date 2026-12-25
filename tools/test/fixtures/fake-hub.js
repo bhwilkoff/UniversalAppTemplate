@@ -37,6 +37,14 @@
   var at = { slides: 'sc-1', question: 'sc-2', writing: 'sc-3', showing: 'sc-4', board: 'sc-5', rooms: 'sc-6' }[scene];
   // weigh-fill: a planned balance waiting for its reasons, after a question three
   // people wrote to. weigh: the same balance asked, with five people's answers.
+  // ties: Tie ideas together asked, with four other people's in.
+  if (scene === 'ties') {
+    var IDEAS = ['Finish the shared list', 'Try it on a phone', 'Rest', 'Ask the neighbors what they need', 'Help each other'];
+    T.scenes.splice(2, 0, { id: 'sc-t', cohort_id: CID, session_id: SID, position: 1.5, kind: 'question', title: 'What goes with what', minutes: 5, body: '', config: { prompt: 'What belongs together?', kind: 'tie', options: IDEAS } });
+    at = 'sc-t';
+    T.live_checks.push({ id: 'k-t', cohort_id: CID, session_id: SID, state: 'open', kind: 'tie', points: null, show_tally: false, see_after: false, lifted: [], prompt: 'What belongs together?', choices: IDEAS, created_at: NOW, created_by: 'u-ben' });
+    if (!learner) [[[1, 2], [4, 5]], [[1, 2]], [[1, 2], [3, 5]], [[4, 5], [1, 4]]].forEach(function (v, i) { T.live_answers.push({ id: 't-' + i, check_id: 'k-t', cohort_id: CID, user_id: 'u-' + i, choice: null, body: null, value: v, created_at: NOW, updated_at: NOW }); });
+  }
   // stones: Place your stones asked, with four other people's in. stones-fill: planned with its choices still to come.
   if (scene === 'stones' || scene === 'stones-fill') {
     var TO = ['Finish the shared list', 'Try it on a phone', 'Plan next week'];
@@ -142,6 +150,11 @@
   var client = {
     from: function (t) { return Query(t); },
     rpc: function (name, args) {
+      if (args && args.c === 'k-t' && name === 'check_results') {
+        var all = T.live_answers.filter(function (a) { return a.check_id === 'k-t'; }), by = {}, tk = T.live_checks.filter(function (x) { return x.id === 'k-t'; })[0];
+        all.forEach(function (a) { a.value.forEach(function (t) { by[t.join('-')] = (by[t.join('-')] || 0) + 1; }); });
+        return Promise.resolve({ data: learner && !tk.show_tally ? null : { kind: 'tie', total: all.length, ties: Object.keys(by).sort().map(function (x) { return x.split('-').map(Number).concat(by[x]); }) }, error: null });
+      }
       if (args && args.c === 'k-s') {
         var put = T.live_answers.filter(function (a) { return a.check_id === 'k-s'; }), k = T.live_checks.filter(function (x) { return x.id === 'k-s'; })[0];
         // What other people did reaches a learner as a count, and as places once shown.

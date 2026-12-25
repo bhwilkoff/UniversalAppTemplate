@@ -305,6 +305,21 @@ A vote counts who likes a thing. It does not say what anyone would give up for i
 
 *Check: `tools/test/place-your-stones.test.mjs`, and Place your stones in `supabase/tests/test_policies.py`.*
 
+## Weight and touch: Tie ideas together (December 24, 2026)
+
+Sorting asks people to put ideas in piles somebody else named. Tie ideas together asks which ideas belong together, names no piles, and lets everyone's answers do the moving. A leader picks it, as with the other two.
+
+1. **The leader gives the question and three to twelve ideas,** each written once. As with stones, a plan may leave them empty and take them from what people write in the call, with no names.
+2. **An answer is ties.** Each is between two ideas, and a person makes up to twelve. The same two again unties them. One tie is an answer, and none is not. The database and the relay refuse the same malformed ones the page does.
+3. **Tied ideas pull toward each other.** A person's own ties move the ideas on their own stage. Once the leader shows everyone's, the same ideas move to where the whole class pulls them: tied by everyone, side by side; by one of many, only a little nearer. A thicker tie is more people.
+4. **No idea ever covers another, and every screen shows the same picture.** Where an idea sits comes from the ties alone, in a box of one shape that each screen scales, with no chance in it. The place of an idea on the stage means nothing by itself, only what it is near.
+5. **By hand, by press, or by key.** Drag from one idea to another, or press one and then the other. With the keyboard, the arrows move to the nearest idea that way, Enter chooses, and Escape lets go. In the panel, at 320 pixels, the ideas are a list, with each tie below it and Untie beside it.
+6. **Press an idea to read it.** Once everyone's are shown, pressing one keeps what it is tied to and fades the rest, and a line says each with how many people. That line, and each idea's own label, are how a screen reader has the whole picture.
+7. **Nobody learns what others tied until the leader shows them,** or until they answer when the question says so. The leader's panel has it first: any three or more ideas that at least half the people tied into one, then each tie with its count. Names are only in Read the answers.
+8. **It moves only when a tie is made or shown.** With less motion asked for, or on a slow computer, the ideas are simply there.
+
+*Check: `tools/test/tie-ideas.test.mjs`, and Tie ideas together in `supabase/tests/test_policies.py`.*
+
 ## See the answers after answering (December 4, 2026)
 
 A learner commits to their own answer first, then compares (research/sessions-loop/R3-platforms.md, item 6, Desmos's "classmates' answers appear after you answer"). It is a setting on a question, not a kind: any question but In their own words can have it.

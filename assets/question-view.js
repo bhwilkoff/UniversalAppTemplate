@@ -127,7 +127,7 @@
     var wroteL = el('div', 'question-wrote'); box.appendChild(wroteL);
     var wroteKey = '', ticked = [];
     function wrote(k) {
-      var into = k.weigh ? reasons : k.sort ? cards : k.choices || k.spend ? choices : null, most = k.spend ? L.PLACES_MAX : k.weigh ? L.REASONS_MAX : k.sort ? L.CARDS_MAX : 8;
+      var into = k.weigh ? reasons : k.sort ? cards : k.choices || k.spend || k.tie ? choices : null, most = k.tie ? L.IDEAS_MAX : k.spend ? L.PLACES_MAX : k.weigh ? L.REASONS_MAX : k.sort ? L.CARDS_MAX : 8;
       var from = into && opts.wrote ? opts.wrote() : [], key = JSON.stringify([k.key, from]);
       if (key === wroteKey) return;
       wroteKey = key;
@@ -148,8 +148,8 @@
     function fit() {
       var k = L.questionKind(kind.value) || L.QUESTION_KINDS[0];
       kindLine.textContent = k.line;
-      choicesL.hidden = !(k.choices || k.spend); eachL.hidden = !k.spend;
-      choicesL.querySelector('.hint').textContent = !k.spend ? 'One on each line, two to eight.' : opts.planning ? 'One on each line, up to six. Leave this empty to choose them in the call from what people write.' : 'One on each line, two to six.';
+      choicesL.hidden = !(k.choices || k.spend || k.tie); eachL.hidden = !k.spend;
+      choicesL.querySelector('.hint').textContent = k.tie ? (opts.planning ? 'One idea on each line, three to twelve. Leave this empty to choose them in the call from what people write.' : 'One idea on each line, three to twelve.') : !k.spend ? 'One on each line, two to eight.' : opts.planning ? 'One on each line, up to six. Leave this empty to choose them in the call from what people write.' : 'One on each line, two to six.';
       scale.hidden = !k.points;
       dotsL.hidden = !k.dots;
       marksL.hidden = !k.marks;
@@ -357,6 +357,10 @@
       var sf = sortField({ piles: L.sortPiles(check), cards: L.sortCards(check), mine: sorted, layout: 'rows', onChange: function (v) { sorted = v; keep({ sorted: v }); } });
       form.appendChild(sf.el);
       read = function () { return { sorted: sorted.slice() }; };
+    } else if (kind === 'tie' && window.Ties) {
+      var tied = draft && draft.tied ? draft.tied : given && Array.isArray(given.value) ? given.value : [], one = draft && draft.from || 0;
+      form.appendChild(window.Ties.field({ ideas: check.choices || [], mine: tied, from: one, onFrom: function (i) { one = i; keep({ tied: tied, from: one }); }, onChange: function (v) { tied = v; keep({ tied: v, from: one }); } }).el);
+      read = function () { return { tied: tied.slice() }; };
     } else if (kind === 'spend' && window.Stones) {
       var spent = draft && draft.spent ? draft.spent : given && Array.isArray(given.value) ? given.value : [];
       form.appendChild(window.Stones.field({ places: check.choices || [], each: L.stoneCount(check.points), mine: spent, onChange: function (v) { spent = v; keep({ spent: v }); } }).el);
@@ -427,7 +431,7 @@
     var r = L.results(check, summary);
     var wrap = el('div', 'live-tally question-results');
     var who = opts.teaching ? '' : ', with no names';
-    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : r.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted' : r.kind === 'weigh' ? L.counted(r.total, 'person', 'people') + ' weighed in' : r.kind === 'spend' ? L.counted(r.total, 'person', 'people') + ' placed stones' : L.counted(r.total, 'answer', 'answers')) + who));
+    wrap.appendChild(el('p', 'small', (r.kind === 'dot' ? L.counted(r.total, 'person', 'people') + ' placed dots' : r.kind === 'mark' ? L.counted(r.total, 'person', 'people') + ' marked' : r.kind === 'sort' ? L.counted(r.total, 'person', 'people') + ' sorted' : r.kind === 'weigh' ? L.counted(r.total, 'person', 'people') + ' weighed in' : r.kind === 'spend' ? L.counted(r.total, 'person', 'people') + ' placed stones' : r.kind === 'tie' ? L.counted(r.total, 'person', 'people') + ' tied ideas' : L.counted(r.total, 'answer', 'answers')) + who));
     if (r.rows.length) {
       var ul = el('ul');
       r.rows.forEach(function (row) {
@@ -459,6 +463,7 @@
       if (r.more) wrap.appendChild(el('p', 'small', 'Showing ' + r.marks.length + ' of ' + (r.marks.length + r.more) + ' marks.'));
     }
     if (r.kind === 'sort' && r.cards.length) wrap.appendChild(sortResults(r));
+    if (r.kind === 'tie' && window.Ties) wrap.appendChild(window.Ties.results(r));
     if (r.kind === 'spend' && window.Stones) wrap.appendChild(window.Stones.results(r, opts.before));
     if (r.kind === 'weigh' && window.Heft) wrap.appendChild(window.Heft.results(r, { onLift: opts.onLift }));
     if (r.note) wrap.appendChild(el('p', 'small', r.note));

@@ -2108,6 +2108,14 @@ Ben, of which parts a cohort session may have: "I don't know why we would have d
 
 **How to apply:** ADDON-DESIGN.md, "Weight and touch: Place your stones", holds the rules. In a cohort a learner's page gets how many people have placed theirs from `stones_in` and nothing else until `check_results` allows it; in an open room the relay sends where they went only with a reveal, or when each person sees the answers after answering.
 
+## A class's ideas arrange themselves by what people tie, not by what a computer guesses (December 24, 2026)
+
+**Tie ideas together draws where the class's ideas belong from the ties people made, and from nothing else.** It is the third way to answer that uses weight.
+
+**Why:** themes usually come from one person at the front with sticky notes, or from a computer reading everyone's words. Both do the thinking for the class. Here thirty people each make a few ties and see the ideas move to where all of them pulled. An idea that ends up between two others, or that nobody tied to anything, is worth talking about, and no list of answers shows it. No group is named for them: what to call it is the talk.
+
+**How to apply:** ADDON-DESIGN.md, "Weight and touch: Tie ideas together", holds the rules. `ties-lib.js` works out the places with no clock and no chance, so a projector, a phone, and someone who joins late all have the same picture, and `ties.js` draws it.
+
 ## Weight and touch come in where weighing is the lesson, on a practice page first (December 24, 2026)
 
 *Replaced the same day by the entry above.*
