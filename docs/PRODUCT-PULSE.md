@@ -79,7 +79,20 @@ The dated record, with every commit, is in
    then `pulse/` for yours.
 4. Add credentials one store at a time, as repository secrets. Every
    secret you skip stays on the page as a named step, never a wrong
-   number.
+   number. App Store downloads and Play installs need settings that belong
+   to your developer accounts, not to one app (the vendor number, a Sales
+   and Reports key, and the Play reports bucket). Keep them once, and give
+   each new app's repository a copy:
+
+   ```
+   tools/secrets.sh keychain-import-store-reports VENDOR_NUMBER PLAY_BUCKET AuthKey_XXXXXXXXXX.p8
+   tools/secrets.sh set-store-reports owner/repo
+   ```
+
+   The first line runs once. A GitHub secret cannot be read back, so the
+   Keychain copy is the one a new app is set up from. Play installs also
+   need that app's `PLAY_SERVICE_ACCOUNT_JSON` to have the account-wide
+   "download bulk reports" permission.
 5. When the dry run looks right, uncomment the `schedule:` block in
    `.github/workflows/pulse.yml`. Add `Pulse` to your Pages deploy
    workflow's `workflow_run` trigger, or the site keeps serving

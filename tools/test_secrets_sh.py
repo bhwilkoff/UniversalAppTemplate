@@ -28,7 +28,9 @@ FAKES = {
 import os, sys
 S = os.environ["FAKE_STORE"]; a = sys.argv[1:]
 open(os.path.join(S, "argv.log"), "a").write("gh " + " ".join(a) + "\n")
-if a[:2] == ["secret", "set"]:
+if a[:2] == ["api", "user"]:
+    print("owner")
+elif a[:2] == ["secret", "set"]:
     os.makedirs(os.path.join(S, "gh"), exist_ok=True)
     open(os.path.join(S, "gh", a[2]), "w").write(sys.stdin.read())
 elif a[:2] == ["secret", "list"]:
@@ -204,6 +206,40 @@ def suite(script_text):
                 or "someone-else" in out:
             fails.append(f"list: exit {code} or the names are wrong")
 
+        def b(text):
+            return base64.b64encode(text.encode()).decode()
+
+        vendor, bucket = "87654321", "pubsite_prod_rev_0123456789"
+        code, out = run(w, "set-store-reports")
+        if code != 2:
+            fails.append(f"set-store-reports before import: exit {code}")
+        reports = os.path.join(w, "AuthKey_REPORTS123.p8")
+        open(reports, "w").write(PEM)
+        code, out = run(w, "keychain-import-store-reports", vendor, bucket, reports)
+        clean("keychain-import-store-reports", out)
+        if code != 0:
+            fails.append(f"keychain-import-store-reports: exit {code}")
+        code, out = run(w, "set-store-reports", "owner/Other")
+        clean("set-store-reports", out)
+        got = [read(w, "gh", n) for n in ["ASC_VENDOR_NUMBER", "ASC_REPORTS_KEY_ID", "ASC_REPORTS_KEY_P8", "PLAY_REPORTS_BUCKET"]]
+        if code != 0 or got != [vendor, "REPORTS123", p8_b64, bucket]:
+            fails.append(f"set-store-reports: exit {code} or a GitHub secret is wrong")
+        shutil.rmtree(os.path.join(w, "store", "gh"), ignore_errors=True)
+        for args in [["set-store-reports", "stranger/Repo"], ["set-store-reports", "owner/Repo;id"],
+                     ["keychain-import-store-reports", "x", bucket, "ABCDE12345"],
+                     ["keychain-import-store-reports", vendor, "other-bucket", "ABCDE12345"]]:
+            code, out = run(w, *args)
+            if code != 2:
+                fails.append(f"refuse {args}: exit {code}")
+        if read(w, "gh", "ASC_REPORTS_KEY_P8"):
+            fails.append("set-store-reports: set a secret on a refused call")
+        open(os.path.join(w, "store", "kc", "keyfile:asc-key-KEPTKEY123"), "w").write("1")
+        open(os.path.join(w, "store", "kc", "keyfile:asc-key-KEPTKEY123.0"), "w").write(p8_b64)
+        code, out = run(w, "keychain-import-store-reports", vendor, "-", "KEPTKEY123")
+        clean("keychain-import-store-reports KEY_ID", out)
+        if code != 0 or read(w, "kc", "appname:ASC_REPORTS_KEY_ID.0") != b("KEPTKEY123"):
+            fails.append(f"keychain-import-store-reports KEY_ID: exit {code} or the Keychain value is wrong")
+
         argv = read(w, "argv.log") or ""
         for v in planted + [ISSUER]:
             if v in argv:
@@ -237,6 +273,8 @@ def main():
         "lets wrangler echo the value": ('| wrangler secret put "$1" >/dev/null', '| tee /dev/stderr | wrangler secret put "$1" >/dev/null'),
         "accepts any name": ('in_list "$1" "${GEN_NAMES[@]}" || die', 'true || die'),
         "keeps the downloaded file": ('    rm -f -- "$2"\n', ""),
+        "sends the reports key to anyone's repository": ('[ "${target%%/*}" = "$login" ] || die', 'true || die'),
+        "echoes the reports key": ('    set_names="ASC_VENDOR', '    echo "$p8"\n    set_names="ASC_VENDOR'),
     }
     for name, (a, b) in controls.items():
         if src.count(a) != 1:

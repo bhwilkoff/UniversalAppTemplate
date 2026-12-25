@@ -17,6 +17,18 @@
 #                                                 Keychain copy is checked byte for byte (the owner approves it)
 #   tools/secrets.sh renew-signing                mint new CI distribution AND Mac installer certificates
 #                                                 (they share APPLE_P12_PASSWORD) and set the four GitHub secrets
+#   tools/secrets.sh keychain-import-store-reports VENDOR_NUMBER PLAY_BUCKET P8_FILE|KEY_ID
+#                                                 the store report settings into the team's Keychain items, once
+#                                                 per team: the Apple vendor number, the Play reports bucket
+#                                                 (or - for none), and the Sales and Reports key (an AuthKey_*.p8,
+#                                                 or the id of one kept as keyfile:asc-key-<id>)
+#   tools/secrets.sh set-store-reports [owner/repo]
+#                                                 those settings into a repository's GitHub secrets, so its Pulse
+#                                                 reads App Store downloads and Play installs. Only a repository of
+#                                                 the signed-in GitHub account; default: GITHUB_REPO
+#
+# The team account is SECRETS_TEAM_ACCOUNT, else SHARED_ASC_KEYCHAIN_ACCOUNT in tools/app_config.py,
+# else SECRETS_NAME.
 #
 # Anything else is refused before any command runs.
 set -euo pipefail
@@ -28,7 +40,13 @@ KC_ACCOUNT="$(cfg SECRETS_NAME)"
 KC_PREFIX="$KC_ACCOUNT:"
 WORKER_DIR="$(cfg WORKER_DIR)"
 WORKER_NAME="$(cfg WORKER_NAME)"
-[ -n "$REPO" ] || { echo "secrets.sh: set GITHUB_REPO in tools/app_config.py" >&2; exit 2; }
+# The store report recipes can name their repository, so only the others need GITHUB_REPO.
+case "${1:-}" in
+  keychain-import-store-reports|set-store-reports) ;;
+  *) [ -n "$REPO" ] || { echo "secrets.sh: set GITHUB_REPO in tools/app_config.py" >&2; exit 2; } ;;
+esac
+TEAM_ACCOUNT="${SECRETS_TEAM_ACCOUNT:-$( (cd "$ROOT/tools" && python3 -c 'import app_config; print(getattr(app_config, "SHARED_ASC_KEYCHAIN_ACCOUNT", ""))') )}"
+TEAM_ACCOUNT="${TEAM_ACCOUNT:-$KC_ACCOUNT}"
 GEN_NAMES=(SESSION_SECRET)
 FILE_NAMES=(APPLE_PRIVATE_KEY)
 
@@ -52,6 +70,35 @@ kc_put() {
 }
 
 b64() { base64 < "$1" | tr -d '\n'; }
+
+# The team's items are chunked, as tools/asc_key.py reads them: NAME holds the count, NAME.0 ... the
+# base64 pieces. Prints the base64: call it only inside a pipe or $(...), never bare.
+chunks_get() {  # account service
+  local n i part out=""
+  n="$(security find-generic-password -a "$1" -s "$2" -w 2>/dev/null)" || return 1
+  [[ "$n" =~ ^[0-9]+$ ]] || return 1
+  for ((i = 0; i < n; i++)); do
+    part="$(security find-generic-password -a "$1" -s "$2.$i" -w 2>/dev/null)" || return 1
+    out+="$part"
+  done
+  printf '%s' "$out"
+}
+
+team_get() { chunks_get "$TEAM_ACCOUNT" "$TEAM_ACCOUNT:$1"; }
+
+team_put() {  # NAME, base64 on stdin
+  local v n=0
+  IFS= read -r v || true
+  [[ "$v" =~ ^[A-Za-z0-9+/=]+$ ]] || die "refusing to store $1: empty or not base64"
+  while [ -n "$v" ]; do
+    printf 'add-generic-password -U -a %s -s %s -w %s\n' "$TEAM_ACCOUNT" "$TEAM_ACCOUNT:$1.$n" "${v:0:2000}" | security -i >/dev/null
+    v="${v:2000}"
+    n=$((n + 1))
+  done
+  printf 'add-generic-password -U -a %s -s %s -w %s\n' "$TEAM_ACCOUNT" "$TEAM_ACCOUNT:$1" "$n" | security -i >/dev/null
+}
+
+text_b64() { printf '%s' "$1" | base64 | tr -d '\n'; }
 
 recipe="${1:-}"
 [ $# -gt 0 ] && shift
@@ -128,7 +175,49 @@ case "$recipe" in
     echo "APPLE_DIST_P12, APPLE_INSTALLER_P12, APPLE_P12_PASSWORD and APPLE_DIST_CERT_ID are set; prune old certificates with tools/asc_prune_certs.py"
     ;;
 
+  keychain-import-store-reports)
+    [ $# -eq 3 ] || die "keychain-import-store-reports takes a vendor number, a Play bucket (or -), and a .p8 or its key id"
+    vendor="$1" bucket="$2" key="$3"
+    [[ "$vendor" =~ ^[0-9]{6,12}$ ]] || die "not a vendor number"
+    [[ "$bucket" = - || "$bucket" =~ ^pubsite_prod_(rev_)?[0-9]+$ ]] || die "not a Play reports bucket (pubsite_prod_...)"
+    if [[ "$key" =~ ^[A-Z0-9]{10}$ ]]; then
+      kid="$key"
+      p8="$(chunks_get keyfiles "keyfile:asc-key-$kid")" || die "no keyfile:asc-key-$kid in the Keychain"
+    else
+      [ -f "$key" ] && [ ! -L "$key" ] || die "not a regular file: $key"
+      [[ "$(basename "$key")" =~ ^AuthKey_([A-Z0-9]{10})\.p8$ ]] || die "the file is not named AuthKey_<KEYID>.p8"
+      kid="${BASH_REMATCH[1]}"
+      p8="$(b64 "$key")"
+    fi
+    [[ "$(printf '%s' "$p8" | base64 -d)" == -----BEGIN* ]] || die "that is not a private key"
+    printf '%s\n' "$p8" | team_put ASC_REPORTS_KEY_P8
+    text_b64 "$kid" | team_put ASC_REPORTS_KEY_ID
+    text_b64 "$vendor" | team_put ASC_VENDOR_NUMBER
+    [ "$bucket" = - ] || text_b64 "$bucket" | team_put PLAY_REPORTS_BUCKET
+    [ "$(team_get ASC_REPORTS_KEY_P8)" = "$p8" ] || die "the Keychain copy does not match"
+    echo "the store report settings are in the Keychain under $TEAM_ACCOUNT"
+    ;;
+
+  set-store-reports)
+    [ $# -le 1 ] || die "set-store-reports takes at most one repository"
+    target="${1:-$REPO}"
+    [[ "$target" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$ ]] || die "name a repository as owner/name"
+    login="$(gh api user --jq .login)"
+    [ -n "$login" ] && [ "${target%%/*}" = "$login" ] || die "only a repository of the signed-in account"
+    vendor="$(team_get ASC_VENDOR_NUMBER)" && kid="$(team_get ASC_REPORTS_KEY_ID)" && p8="$(team_get ASC_REPORTS_KEY_P8)" \
+      || die "no store report settings under $TEAM_ACCOUNT: run keychain-import-store-reports first"
+    printf '%s' "$vendor" | base64 -d | gh secret set ASC_VENDOR_NUMBER --repo "$target"
+    printf '%s' "$kid" | base64 -d | gh secret set ASC_REPORTS_KEY_ID --repo "$target"
+    printf '%s' "$p8" | gh secret set ASC_REPORTS_KEY_P8 --repo "$target"
+    set_names="ASC_VENDOR_NUMBER, ASC_REPORTS_KEY_ID, ASC_REPORTS_KEY_P8"
+    if bucket="$(team_get PLAY_REPORTS_BUCKET)"; then
+      printf '%s' "$bucket" | base64 -d | gh secret set PLAY_REPORTS_BUCKET --repo "$target"
+      set_names="$set_names, PLAY_REPORTS_BUCKET"
+    fi
+    echo "$target: $set_names are set (not shown)"
+    ;;
+
   *)
-    die "unknown recipe; one of: list, gen, put-file, keychain-import-asc, renew-signing"
+    die "unknown recipe; one of: list, gen, put-file, keychain-import-asc, renew-signing, keychain-import-store-reports, set-store-reports"
     ;;
 esac
