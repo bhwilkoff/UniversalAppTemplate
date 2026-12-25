@@ -25,7 +25,7 @@
     // Answers sent and not yet heard back. On a slow line a person changes their
     // answer again before the last one returns, so the page is told what they
     // last chose, never an earlier one on its way back.
-    var waiting = [], asked = 0, told = null;
+    var waiting = [], asked = 0, told = null, STALE = 60000;
     function latest() {
       var w = waiting[waiting.length - 1];
       return Object.assign({}, told && told.id === w.id ? told : {}, { id: w.id, answer: w.answer });
@@ -34,7 +34,7 @@
       var answer = JSON.parse(JSON.stringify(m));
       delete answer.t; delete answer.id;
       m = Object.assign({}, m, { n: ++asked });
-      waiting.push({ n: asked, id: m.id, answer: answer });
+      waiting.push({ n: asked, id: m.id, answer: answer, at: Date.now() });
       // After the press that sent it has finished with what was there before.
       Promise.resolve().then(function () { if (waiting.length && on.mine) on.mine(latest()); });
       return m;
@@ -63,8 +63,11 @@
           waiting = waiting.filter(function (w) { return queued.indexOf(w.n) >= 0; });
           // The newest one goes again, unless a newer one is about to, or the
           // room holds something this connection never sent: another device's.
-          var held = function (x, id) { return JSON.stringify(x && x.id === id ? x.answer : null); };
-          if (!waiting.length && last && [told].concat(lost).some(function (x) { return held(x, last.id) === held(m.mine, last.id); })) {
+          // Words are compared as the room keeps them, trimmed.
+          var held = function (x, id) { return JSON.stringify(x && x.id === id ? x.answer : null, function (k, v) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : v; }); };
+          // Only into the question still up, and only soon: a later session
+          // in the same call numbers its questions from the start again.
+          if (!waiting.length && last && m.asking === last.id && Date.now() - last.at < STALE && [told].concat(lost).some(function (x) { return held(x, last.id) === held(m.mine, last.id); })) {
             waiting = [last];
             q.push(JSON.stringify(Object.assign({ t: 'answer', id: last.id, n: last.n }, last.answer)));
           }

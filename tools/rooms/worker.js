@@ -771,7 +771,7 @@ export class Room extends DurableObject {
       ws.serializeAttachment(me);
       if (me.pid === this.room.host && me.role !== 'projector') this.room.hostLeft = null;
       const a = this.room.answers[me.pid], q = this.room.question;
-      this.send(ws, { t: 'welcome', you: me.pid, mine: q && a ? { id: q.id, answer: a } : null, lead: me.lead === true });
+      this.send(ws, { t: 'welcome', you: me.pid, mine: q && a ? { id: q.id, answer: a } : null, asking: q && q.open ? q.id : null, lead: me.lead === true });
       const own = this.seal && this.seal.inperson ? mineOf(this.room, me.pid) : null;
       if (own && own.first) this.send(ws, { t: 'mine', mine: own });
       if (this.room.tables && me.role !== 'projector') { const tb = tableOf(this.room, me.pid); if (tb) this.send(ws, { t: 'table', table: tb }); }

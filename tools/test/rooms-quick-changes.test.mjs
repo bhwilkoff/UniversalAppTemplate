@@ -27,9 +27,11 @@ async function phone(q) {
   await W.say(code, host, Object.assign({ t: 'ask' }, q));
   let server = W.connect(code);
   const up = [];
-  let socket = null, read = 0, mine = null;
+  let socket = null, read = 0, mine = null, ahead = 0;
+  const errors = [];
   const env = {
     WebSocket: class { constructor() { this.readyState = 1; socket = this; } send(d) { up.push(d); } close() {} },
+    Date: { now: () => Date.now() + ahead },
     setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Promise,
     localStorage: { getItem: () => null, setItem() {} },
     crypto: { getRandomValues: (b) => b.fill(7) }, location: { hostname: 'humanshaped.org' }
@@ -39,9 +41,10 @@ async function phone(q) {
   env.MEET_ADDON = { rooms: 'x' };
   vm.createContext(env);
   vm.runInContext(SRC, env);
-  const client = env.RoomClient.connect({ code, role: 'panel', on: { welcome: (m) => { mine = m.mine; }, mine: (m) => { mine = m; } } });
+  const client = env.RoomClient.connect({ code, role: 'panel', on: { welcome: (m) => { mine = m.mine; }, mine: (m) => { mine = m; }, error: (t) => errors.push(t) } });
   const p = {
-    code, host, client,
+    code, host, client, errors,
+    later: (ms) => { ahead += ms; },
     // The line dies with everything on it, and the client connects again.
     async drop() {
       up.length = 0; socket.onclose();
@@ -103,6 +106,34 @@ test('a change the line dropped with is sent again on reconnecting', async () =>
   await p.drop();
   assert.deepEqual(only(p).picks, [1, 3]);
   assert.deepEqual(p.mine(), { picks: [1, 3] });
+});
+
+test('written words the room trimmed are still this phone’s own, so the lost change after them goes again', async () => {
+  const p = await phone({ kind: 'words', prompt: 'One word?' });
+  p.client.send({ t: 'answer', id: p.id(), body: 'calm ' }); await tick();
+  await p.deliverUp(Infinity);
+  p.client.send({ t: 'answer', id: p.id(), body: 'busy' }); await tick();
+  await p.drop();
+  assert.equal(only(p).body, 'busy');
+});
+
+test('nothing is sent again, and nothing refused, once the room is on another question', async () => {
+  const q = { kind: 'choice', prompt: 'Which?', choices: ['a', 'b'] };
+  const p = await phone(q);
+  p.client.send({ t: 'answer', id: p.id(), choice: 1 }); await tick();
+  await p.deliverUp(Infinity);
+  await W.say(p.code, p.host, Object.assign({ t: 'ask' }, q));
+  await p.drop();
+  assert.deepEqual(p.errors, []);
+  assert.deepEqual(p.held(), {});
+});
+
+test('a change lost long ago is not sent into the room later', async () => {
+  const p = await phone({ kind: 'choice', prompt: 'Which?', choices: ['a', 'b'] });
+  p.client.send({ t: 'answer', id: p.id(), choice: 1 }); await tick();
+  p.later(120000);
+  await p.drop();
+  assert.deepEqual(p.held(), {});
 });
 
 test('a change lost with the line does not overwrite a newer one from another device', async () => {
