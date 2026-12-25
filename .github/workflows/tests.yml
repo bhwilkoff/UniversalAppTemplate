@@ -79,7 +79,8 @@ jobs:
           deno-version: v2.x
       - run: sh tools/check-functions.sh
 
-  # No page scrolls sideways at any width, served from this checkout.
+  # No page scrolls sideways at any width, and a window dragged to a width
+  # matches a fresh load there, served from this checkout.
   # One pass over every page takes about half an hour, so four run side by side.
   layout:
     runs-on: ubuntu-latest

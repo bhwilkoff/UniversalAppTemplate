@@ -46,7 +46,7 @@ test('words that follow the clock are not a layout difference', async () => {
 
 test('a width fixed by script at load is still reported', async () => {
   const r = await check(`<div id="box">fixed</div>
-    <script>document.getElementById('box').style.width = Math.round(innerWidth / 2) + 'px';</script>`);
+    <script>document.getElementById('box').style.width = Math.round(innerWidth / 2) + (Date() && 'px');</script>`);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /resized differs from fresh/);
 });

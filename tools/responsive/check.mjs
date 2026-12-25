@@ -128,10 +128,12 @@ async function main() {
   // Every load's clock starts at the same moment and then runs as usual.
   await s('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
     const Real = Date, ahead = ${Math.floor(Date.now() / 60000) * 60000} - Real.now();
-    window.Date = class extends Real {
-      constructor(...a) { if (a.length) super(...a); else super(Real.now() + ahead); }
-      static now() { return Real.now() + ahead; }
-    };
+    const now = () => Real.now() + ahead;
+    window.Date = new Proxy(Real, {
+      construct: (R, a, T) => Reflect.construct(R, a.length ? a : [now()], T),
+      apply: () => new Real(now()).toString(),
+      get: (R, k) => k === 'now' ? now : Reflect.get(R, k)
+    });
   })()` });
   let loaded = null;
   b.on((m) => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired' && loaded) loaded(); });
