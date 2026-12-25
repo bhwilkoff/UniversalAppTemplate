@@ -30,7 +30,7 @@ for t in tools/test_*.py; do
 done
 printf '%s' "$skips"      # again at the end, where whoever reads only the end still sees them
 if [ $fail = 0 ] && [ $busy = 1 ] && [ -z "${CI:-}" ]; then
-  echo "SKIPPED: a suite did not run because the computer is busy"
+  echo "SKIPPED: a suite could not run on this computer now; its own line above says why"
   exit 75
 fi
 exit $fail

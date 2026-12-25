@@ -243,7 +243,7 @@ class TestProof(unittest.TestCase):
 
     # MEASURES (function): a test this machine cannot prove is named, not passed over
     # IF RED (2): hold the merge; Swift and Kotlin tests would look proved when nothing ran them
-    # SEEN RED: tools/testproof.py: `{sum(map(len, left.values()))} NOT PROVED HERE` -> `all good`
+    # SEEN RED: tools/testproof.py: `{sum(map(len, left.values())) + len(not_here)} NOT PROVED HERE` -> `all good`
     def test_what_was_not_proved_is_said(self):
         code, out = self.tool(self.repo(HEAD + CARD + GOOD), "prove", "--runner", "python3")
         self.assertEqual(code, 0, out)
@@ -259,7 +259,7 @@ class TestProof(unittest.TestCase):
         code, out = self.tool(root, "prove", env={"CI": ""})
         self.assertEqual(code, 0, out)
         self.assertIn("1 NOT PROVED HERE", out)
-        self.assertIn("no browser here", out)
+        self.assertRegex(out, r"(?m)^SKIP .*no browser here")
         self.assertEqual(self.tool(root, "prove", env={"CI": "true"})[0], 1)
 
     # MEASURES (function): code that no longer loads is not taken for a test that noticed

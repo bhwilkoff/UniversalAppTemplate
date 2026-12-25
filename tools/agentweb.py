@@ -100,7 +100,9 @@ def find():
 def chrome_path():
     path = find()
     if not path or not os.path.exists(path):
-        print("agentweb: Chrome for Testing is not installed. Run once: python3 tools/agentweb.py install", file=sys.stderr)
+        print("agentweb: Chrome for Testing is not installed. Run once: "
+              f"python3 {'tools/agentweb.py' if Path('tools/agentweb.py').is_file() else Path(__file__).resolve()} install",
+              file=sys.stderr)
         sys.exit(SKIPPED)
     return path
 
