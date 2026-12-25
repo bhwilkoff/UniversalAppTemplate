@@ -214,8 +214,8 @@ def left_to_github(root, refs):
     """The app builds these pushes leave to GitHub."""
     import preflight
     out = []
-    for commit, _ in refs:
-        if commit:
+    for commit, branch in refs:
+        if commit and not (preflight.parked(root, commit) and branch != base_of(root)):
             try:
                 project = preflight.Project(root, commit)
                 out += preflight.unbuilt(project) if project.manifest else []

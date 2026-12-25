@@ -79,6 +79,10 @@ class PushGuard(Case):
                                             "cwd": str(self.app)})
         self.assertIsNone(decision(out)[0], out)
         self.assertIn("mac-runner is off: app build", str(out))
+        self.record(parked={self.git("rev-parse", "HEAD"): 1})     # parked work starts no run on GitHub
+        out = self.script("push_guard.py", {"tool_name": "Bash", "tool_input": {"command": "git push"},
+                                            "cwd": str(self.app)})
+        self.assertNotIn("mac-runner", str(out))
 
     # MEASURES (function): once the checks have passed, the push goes through
     # IF RED (3): pull the plugin release; no checked work could be pushed
