@@ -160,7 +160,7 @@ cancelled (`workflow_run`; GitHub can end a job it never started either way),
 waits 10, 20, then 40 minutes on Ubuntu, and re-runs that run. A cancelled run
 that a newer push replaced, or in which a step of ours had begun, ends at once
 and stays cancelled. So does a cancelled run that was started by hand: that is a
-person's cancel.
+person's cancel. A run that a workflow started with `gh workflow run` is not a person's, and is retried.
 A run it gives up on is a warning and a line in the
 open issue, not a second red run. A `*/30` cron is only the backstop: GitHub runs it hours apart. List every
 workflow that uses a Mac in the caller. It re-runs exactly

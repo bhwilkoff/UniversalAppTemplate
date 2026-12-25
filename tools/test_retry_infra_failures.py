@@ -247,6 +247,15 @@ class Sweep(unittest.TestCase):
         _, posted, _ = sweep(mine, {"conclusion": "cancelled", "steps": []}, only="1", slept=slept)
         self.assertEqual((posted, slept), ([], []))
 
+    # MEASURES (function): a run a workflow started is not a person's cancel, and is retried
+    # IF RED (2): fix the check of who started it; work one workflow hands to another would be lost
+    # SEEN RED: tools/retry_infra_failures.py: `and (run.get("triggering_actor") or {}).get("type") != "Bot"` -> ``
+    def test_a_cancelled_run_a_workflow_started_is_retried(self):
+        theirs = run(conclusion="cancelled", event="workflow_dispatch", updated_at=ago(90),
+                     triggering_actor={"type": "Bot"})
+        _, posted, _ = sweep(theirs, {"conclusion": "cancelled", "steps": []}, only="1", slept=[])
+        self.assertEqual(posted, ["repos/o/r/actions/runs/1/rerun"])
+
     # MEASURES (function): a cancelled Mac run starts the sweep at all
     # IF RED (2): put "cancelled" back in the caller's condition; the sweep never hears of these runs
     # SEEN RED: .github/workflows/retry-infra-failures.yml: `["failure","cancelled"]` -> `["failure"]`

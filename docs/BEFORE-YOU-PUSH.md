@@ -96,9 +96,10 @@ If it truly cannot run on your computer, say why in at least four words:
 "github_only": {"apple-tests.yml": "The Apple tests need a simulator."}
 ```
 
-`python3 tools/preflight.py --verify` checks four rules, and `tools/test_preflight.py` holds them
+`python3 tools/preflight.py --verify` checks five rules, and `tools/test_preflight.py` holds them
 in CI. Every workflow that a push or pull request starts has a check or a reason. Nothing names a
-workflow that is gone. No workflow runs on a push to every branch. Every pull request workflow
+workflow that is gone. No workflow runs on a push to every branch. A workflow that runs on pull requests and on main
+starts for no file on main that it would not start for on the pull request. Every pull request workflow
 cancels the run that a newer commit replaced.
 
 A guard that can fail main has to run before the merge. A check that only the deploy runs lets a

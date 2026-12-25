@@ -485,6 +485,13 @@ class Project:
                     not {"branches", "tags"} & push.keys() or {"*", "**"} & set(push.get("branches", []))):
                 out.append(f"{name} runs on a push to every branch, so it runs on unfinished work and twice beside a "
                            "pull request; give push the default branch only (branches: [main]).")
+            tried = (w.on.get("pull_request") or {}).get("paths")
+            if tried and "push" in w.on and not w.tags_only() and name not in only:
+                landed = (w.on["push"] or {}).get("paths")
+                unseen = [p for p in landed if p not in tried] if landed else ["every file"]
+                if unseen:
+                    out.append(f"{name} starts on main for {', '.join(unseen)} and not on the pull request, so a "
+                               "mistake there is first seen on main. Give both the same paths.")
             if {"pull_request", "pull_request_target"} & w.on.keys():
                 cancel = w.concurrency.get("cancel-in-progress") if isinstance(w.concurrency, dict) else None
                 if str(cancel).lower() in ("none", "false"):
@@ -977,6 +984,8 @@ def run(root, base=None, everything=False, listing=False) -> int:
             if remember:
                 state.add("passed", key)
             line(name, f"ok ({what})" + (", not recorded with --base" if base else ""))
+            for text in dict.fromkeys(t.strip() for t in tail if t.strip().startswith("SKIP")):
+                print(f"      {text}", flush=True)     # what did not run is said even when the rest passed
         else:
             failed += 1
             line(name, f"FAIL ({what})")

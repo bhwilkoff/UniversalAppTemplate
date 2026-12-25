@@ -12,7 +12,8 @@ This sweeper finds those runs and re-runs just their failed jobs. It is delibera
 conservative; a run is only re-run when all of these hold:
 
   * its conclusion is `failure` — or `cancelled` with ZERO jobs, see below, and then only
-    when a person did not start it by hand,
+    when a person did not start it by hand (a run a
+    workflow started is not a person's),
   * every bad job got no further than "Set up job", so none of our own steps ran,
   * it has been tried fewer than MAX_ATTEMPTS times,
   * it has rested since it last ended: SPACING_MINUTES, doubled for each later try,
@@ -331,7 +332,8 @@ def wait_for(repo: str, run_id: str) -> dict | None:
 
 
 def by_hand(run: dict) -> bool:
-    return run.get("event") == "workflow_dispatch"
+    """A person's own start. A workflow's `gh workflow run` is workflow_dispatch too, by a Bot."""
+    return run.get("event") == "workflow_dispatch" and (run.get("triggering_actor") or {}).get("type") != "Bot"
 
 
 def replaced(repo: str, run: dict) -> bool:

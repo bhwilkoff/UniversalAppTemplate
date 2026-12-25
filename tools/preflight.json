@@ -25,6 +25,7 @@
   ],
   "github_only": {
     "apple-tests.yml": "The Apple tests need a simulator, which never runs on the owner's computer.",
-    "fleet-plugin-mac.yml": "It needs a clean macOS runner; the same test files run here in the fleet plugin tests."
+    "fleet-plugin-mac.yml": "Its real-signal test needs a clean macOS runner; its other test files run here in the fleet plugin tests.",
+    "fleet-plugin.yml": "Its real-signal test runs only on a GitHub runner; the rest runs here in the fleet plugin tests."
   }
 }

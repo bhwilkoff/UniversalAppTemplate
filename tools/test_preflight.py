@@ -27,7 +27,7 @@ import preflight as P  # noqa: E402
 TOOL = ROOT / "tools" / "preflight.py"
 CANCEL = "concurrency:\n  group: ${{ github.ref }}\n  cancel-in-progress: true\n"
 JOBS = "jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: 'true'\n"
-ON = "on:\n  pull_request:\n    paths: ['app/**']\n  push:\n    branches: [main]\n"
+ON = "on:\n  pull_request:\n    paths: ['app/**']\n  push:\n    branches: [main]\n    paths: ['app/**']\n"
 GOOD = ON + CANCEL + JOBS
 
 
@@ -230,6 +230,23 @@ class Shape(Planted):
         self.assertNotIn("cannot", out)
         self.assertNotIn("Traceback", out)
         self.assertIn("p.yml", out)         # read as a push to every branch, which is refused by name
+
+    # MEASURES (function): a workflow cannot start on main for files it was never tried on in the pull request
+    # IF RED (3): stop; two apps broke main this way
+    # SEEN RED: tools/preflight.py: `if unseen:` -> `if False:`
+    # RUN: python3 tools/test_preflight.py Shape.test_main_starts_for_nothing_the_pull_request_skipped
+    def test_main_starts_for_nothing_the_pull_request_skipped(self):
+        wide = ON.replace("[main]\n    paths: ['app/**']", "[main]\n    paths: ['app/**', 'web/**']") + CANCEL + JOBS
+        bare = ON.replace("[main]\n    paths: ['app/**']", "[main]") + CANCEL + JOBS
+        code, out = self.said(checks=[self.check()], workflows={"t.yml": wide})
+        self.assertIn("t.yml starts on main for web/** and not on the pull request", out)
+        self.commit({".github/workflows/t.yml": bare})
+        self.assertIn("t.yml starts on main for every file", self.tool("--verify")[1])
+        self.commit({"tools/preflight.json": json.dumps({"checks": [self.check()], "github_only": {"t.yml": "it deploys from main only"}})})
+        self.assertEqual(self.tool("--verify")[0], 0)
+        tags = "on:\n  pull_request:\n    paths: ['app/**']\n  push:\n    tags: ['v*']\n" + CANCEL + JOBS
+        self.commit({".github/workflows/t.yml": tags, "tools/preflight.json": json.dumps({"checks": [self.check()]})})
+        self.assertEqual(self.tool("--verify")[0], 0)
 
 
 class Running(Planted):
@@ -539,6 +556,39 @@ class Running(Planted):
         self.assertEqual((code, self.runs()), (75, ["ran"]), out)
         self.assertIn("not run (busy: SKIPPED: load 9 is over 8)", out)
         self.assertEqual(len(P.State(self.app).read()["passed"]), 1)
+
+    # MEASURES (function): a suite that did not run because the computer is busy is not recorded as passed
+    # IF RED (3): stop; a test that never ran would count as checked
+    # SEEN RED: tools/test_tools.sh: `[ $rc -eq 75 ] && busy=1` -> `true`
+    # RUN: python3 tools/test_preflight.py Running.test_a_busy_suite_is_not_a_pass
+    def test_a_busy_suite_is_not_a_pass(self):
+        script = ROOT / "tools" / "test_tools.sh"
+        if not script.is_file():
+            print("ok: this repository has no tools/test_tools.sh.")
+            return
+        self.write("tools/test_tools.sh", script.read_text())
+        self.write("tools/test_a.py", "print('SKIPPED: load 9 is over 8')\nraise SystemExit(75)\n")
+
+        def ran(**env):
+            r = subprocess.run(["bash", "tools/test_tools.sh"], cwd=self.app, capture_output=True, text=True,
+                               env={**self.env, "CI": "", "TOOLS_TESTS_LEAVE_OUT": "", **env}, timeout=60)
+            return r.returncode, r.stdout
+
+        self.assertEqual(ran()[0], 75, ran()[1])
+        self.assertEqual(ran(CI="1")[0], 1)
+        self.write("tools/test_b.py", "raise SystemExit(1)\n")
+        self.assertEqual(ran()[0], 1)
+
+    # MEASURES (function): what a passing check skipped is said beside its ok
+    # IF RED (2): show the lines; a skipped suite would pass unseen
+    # SEEN RED: tools/preflight.py: `if t.strip().startswith("SKIP")):` -> `if False):`
+    # RUN: python3 tools/test_preflight.py Running.test_skips_are_shown_beside_ok
+    def test_skips_are_shown_beside_ok(self):
+        self.project(checks=[self.check(run="echo '  SKIP  test_x.py  no browser'; true")])
+        self.change()
+        code, out = self.tool()
+        self.assertEqual(code, 0, out)
+        self.assertIn("      SKIP  test_x.py  no browser", out)
 
     HANGS = "sleep 60 & echo $! > ../child; wait"
 
