@@ -61,7 +61,7 @@ class ChecksFirst(unittest.TestCase):
 
     # MEASURES (feature): an app whose checks pass, or that has none yet, still gets its sync
     # IF RED (2): fix it; no app would receive shared files again
-    # SEEN RED: fleet-plugin/kit/tools/sync_apps.py: `if r.returncode == 0:` -> `if False:`
+    # SEEN RED: fleet-plugin/kit/tools/sync_apps.py: `if p.returncode == 0:` -> `if False:`
     def test_a_sync_that_passes_is_pushed(self):
         for preflight in ("print('  No secrets   ok')\n", None):
             did, pushed = self.sync(preflight)
