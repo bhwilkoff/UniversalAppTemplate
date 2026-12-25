@@ -440,6 +440,7 @@ def cmd_check(repo, base):
 
 # ── the proof ─────────────────────────────────────────────────────────────
 
+NOT_HERE = 75      # a test's own way to say this computer cannot run it (no browser, too busy)
 FAIL_MARK = re.compile(r"\bfail(?:ed|ure)?\b|✗|✕|✘|✖|❌|\bnot ok\b", re.I)
 CRASH = re.compile(r"\b(?:Syntax|Reference|Type|Range|Name|Attribute|Import|ModuleNotFound|Indentation)Error\b")
 # How each language's runners print an assertion that failed. Any other error is a crash.
@@ -616,6 +617,9 @@ def cmd_prove(repo, args):
                 ok, note = False, f"the break names {br['file']}, which does not exist"
             else:
                 ok, note = prove(path, test, br, cmd, tree, args.timeout, green)
+                if green[cmd][0] == NOT_HERE and not os.environ.get("CI"):
+                    left.setdefault(cmd, []).append(f'{path} "{test["name"]}": {tail(green[cmd][1]).split(chr(10))[-1].strip()}')
+                    continue
             print(f"{'RED ' if ok else 'FAIL'} {label}\n      {note}")
             proved += ok
             failed += not ok
