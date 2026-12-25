@@ -1,12 +1,14 @@
 // node --test tools/test/
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const lib = createRequire(import.meta.url)('../../assets/sheet-lib.js');
 
 // The template sits beside this worktree; read its real files when present.
-const T = new URL('../../../UniversalAppTemplate/', import.meta.url);
+// tools/run_tests.sh sets TEMPLATE_DIR when the template is not beside this folder.
+const T = process.env.TEMPLATE_DIR ? pathToFileURL(process.env.TEMPLATE_DIR + '/') : new URL('../../../UniversalAppTemplate/', import.meta.url);
 const real = (p) => existsSync(new URL(p, T)) ? readFileSync(new URL(p, T), 'utf8') : null;
 
 test('wrapped principle lines join, and the bold lead splits from the rest', () => {
