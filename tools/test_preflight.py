@@ -528,6 +528,18 @@ class Running(Planted):
                 self.assertEqual((why, os.environ.get("PLANTED_HOLDER")), ("", "1"))
         self.assertNotIn("PLANTED_HOLDER", os.environ)
 
+    # MEASURES (function): a check that says the computer is busy is neither passed nor failed
+    # IF RED (2): fix the reading of exit 75; a loaded computer would be told its code is broken
+    # SEEN RED: tools/preflight.py: `if not ok and what == f"exit {BUSY}":` -> `if False:`
+    # RUN: python3 tools/test_preflight.py Running.test_a_busy_check_is_not_a_failure
+    def test_a_busy_check_is_not_a_failure(self):
+        self.project(checks=[self.check(run="echo SKIPPED: load 9 is over 8; exit 75"), self.check("build", heavy=True)])
+        self.change()
+        code, out = self.tool()
+        self.assertEqual((code, self.runs()), (75, ["ran"]), out)
+        self.assertIn("not run (busy: SKIPPED: load 9 is over 8)", out)
+        self.assertEqual(len(P.State(self.app).read()["passed"]), 1)
+
     HANGS = "sleep 60 & echo $! > ../child; wait"
 
     # MEASURES (function): a check that hangs is stopped with everything it started

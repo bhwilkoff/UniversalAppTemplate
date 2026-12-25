@@ -969,7 +969,10 @@ def run(root, base=None, everything=False, listing=False) -> int:
         spoiled = dirty(root)
         if spoiled:
             ok, what = False, f"it changed tracked files: {some(spoiled)}"
-        if ok:
+        if not ok and what == f"exit {BUSY}":     # the check said it did not run: the computer is busy
+            busy += 1
+            line(name, f"not run (busy: {tail[-1].strip() if tail else 'try again later'})")
+        elif ok:
             remember = not base             # compared with something else, a pass says nothing about a push
             if remember:
                 state.add("passed", key)

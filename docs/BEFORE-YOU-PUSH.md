@@ -47,7 +47,7 @@ GitHub can time out while a long build runs inside a push.
 | `not here (no Java)` | This computer lacks something. | Push; GitHub will run it. Install the tool if it happens often. |
 | `GitHub only (...)` | It cannot run on your computer, and why. | Push; read that run. |
 | `not run (fix the light checks first)` | A quick check failed, so no build was started. | Fix the quick one. |
-| `not run (busy: ...)` | The computer stayed busy for 10 minutes. | Run it again later. Nothing was skipped silently. |
+| `not run (busy: ...)` | The computer stayed busy, or the check said so (exit code 75). | Run it again later. Nothing was skipped silently. |
 | `Commit first` | Files are changed and not committed. | Commit them, or put them away with `git stash`. |
 | `warning: not in this commit` | New files GitHub will not see. | Add them, or add them to `.gitignore`. |
 | `it changed tracked files` | A check rewrote a file, such as a generator. | Commit the new version if it is right. |
