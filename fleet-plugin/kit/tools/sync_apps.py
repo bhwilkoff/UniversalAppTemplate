@@ -33,6 +33,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -326,7 +327,8 @@ def rebuild_press(work: Path, written: list[str]) -> tuple[bool, str]:
         return False, ""
     if not ((work / "press/_press.json").is_file() and (work / "tools/press_page.py").is_file()):
         return False, ""
-    r = subprocess.run([sys.executable, "tools/press_page.py"], cwd=work, capture_output=True, text=True, timeout=300)
+    r = subprocess.run([sys.executable, "tools/press_page.py"], cwd=work, capture_output=True, text=True, timeout=300,
+                       env=no_token())
     problem = "" if r.returncode == 0 else clip(r.stderr or r.stdout or f"exit {r.returncode}", 300)
     if not git(work, "status", "--porcelain", "--", page).strip():
         return False, problem
@@ -334,24 +336,41 @@ def rebuild_press(work: Path, written: list[str]) -> tuple[bool, str]:
     return True, problem
 
 
+def no_token() -> dict:
+    """The environment for an app's own scripts, without the tokens in it. A sign-in stored on this
+    computer (gh, or Git's Keychain helper) still works for them, because they run as you."""
+    return {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+
+
 def checked_here(work: Path) -> str:
     """Why the app's own checks (tools/preflight.py) say this must not be pushed, or "". An app without
-    them is checked by GitHub alone. They run without the sign-in, on a clone thrown away afterwards."""
+    them is checked by GitHub alone."""
     tool = work / "tools/preflight.py"
     if not tool.is_file():
         return ""
-    env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    p = subprocess.Popen([sys.executable, str(tool)], cwd=work, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, env=no_token())
     try:
-        r = subprocess.run([sys.executable, str(tool)], cwd=work, capture_output=True, text=True, timeout=CHECK_LIMIT, env=env)
-    except subprocess.TimeoutExpired:
-        return f"its checks took over {CHECK_LIMIT // 60} minutes"
-    if r.returncode == 0:
+        out, _ = p.communicate(timeout=CHECK_LIMIT)
+    except BaseException as ex:
+        p.terminate()       # it stops the check it started; a kill would leave that one running
+        try:
+            out, _ = p.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out, _ = p.communicate()
+        if not isinstance(ex, subprocess.TimeoutExpired):
+            raise
+        at = re.findall(r"^  (\S.*?) +running\b", out, re.M)
+        return f"its checks took over {CHECK_LIMIT // 60} minutes" + (f", the last one in {at[-1]}" if at else "")
+    if p.returncode == 0:
         return ""
-    failed = re.findall(r"^  (\S.*?) +FAIL\b", r.stdout, re.M)
+    failed = re.findall(r"^  (\S.*?) +FAIL\b", out, re.M)
     if failed:
         return ("the app would fail its own checks (" + ", ".join(failed) + "). Fix that in the app or the template "
                 "first, then run this again")
-    return "its checks did not finish: " + clip((r.stdout + r.stderr).strip()[-300:] or f"exit {r.returncode}", 300)
+    said = clip(out.strip()[-300:] or f"exit {p.returncode}", 300)
+    return ("its checks did not pass: " if p.returncode == 1 else "its checks did not finish: ") + said
 
 
 def apply_plan(template: Template, plan: dict, repo: str, branch: str, work: Path, today: str,
@@ -628,6 +647,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
     if args.merge_ready:
         return merge_ready(entries, gh)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # so the checks stop and the clones go
     tmp = Path(tempfile.mkdtemp(prefix="hssync-"))
     code, plans = 0, []
     try:
@@ -645,8 +665,10 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 today = dt.date.today().isoformat()
                 res = apply_plan(template, plan, e["repository"], e["branch"], work, today, gh=gh)
-                print(f"  -> {res['action']}" + (f": {res['why']}" if res.get("why") else "")
-                      + (f"; pull request {res['url']} {res['pr_action']}" if res.get("pr") else ""))
+                print(f"  -> {e['name']}: {res['action']}" + (f": {res['why']}" if res.get("why") else "")
+                      + (f"; pull request {res['url']} {res['pr_action']}" if res.get("pr") else ""), flush=True)
+                if res["action"] == "not pushed":
+                    code = 1
                 if res.get("press_problem"):
                     print(f"  -> press page: {res['press_problem']}")
             except Exception as ex:  # one app never stops the rest

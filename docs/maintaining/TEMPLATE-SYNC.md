@@ -19,7 +19,7 @@ Copied to an app when its content differs from the template's main.
 
 Every synced path is also a shared file under the fleet's MERGE-POLICY and has no owner mark in its name, so a sync pull request keeps the automatic tier and may merge itself when checks pass.
 
-`tools/sync_apps.py` runs the app's own checks on the prepared branch before it pushes. When one fails it pushes nothing and names the check, so a shared file an app cannot take yet is fixed first and never arrives as a red run.
+`tools/sync_apps.py` runs the app's own checks on the prepared branch before it pushes. When one fails it pushes nothing and names the check, so a shared file an app cannot take yet is caught here, when this computer can run that check, and not by a red run.
 
 ## seeded
 
