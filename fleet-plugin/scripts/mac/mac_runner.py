@@ -56,6 +56,7 @@ EXPECT = ROOT / "expect.json"       # what the one job may be; read by the hook
 ASSIGNED = ROOT / "assigned.json"   # which run the hook let in, or turned away
 REFUSED = ROOT / "refused.json"     # runs whose job was turned away, owed a rerun of that job
 GAVE_UP = ROOT / "gave-up.json"     # queued GitHub jobs not to take again
+TAKEN_BACK = ROOT / "taken-back.json"   # runs the bot ran again, since run again as the owner
 LOG = ROOT / "mac-runner.log"
 LABEL = "org.humanshaped.mac-runner"
 PLIST = HOME / "Library" / "LaunchAgents" / (LABEL + ".plist")
@@ -627,6 +628,35 @@ def rerun_refused(github):
         write_json(REFUSED, owed)
 
 
+def take_back(github, repo, info, owner, settings):
+    """A run GitHub's bot started again (a retry after GitHub handed out no Mac) is refused here:
+    only the owner's runs come to this Mac, and here they run as the owner. So the owner's own
+    change is run again as the owner, the whole run, once, so its router asks this Mac first.
+    True when it was. GitHub's own retries elsewhere are left as they are."""
+    if (info.get("triggering_actor") or {}).get("login") != "github-actions[bot]":
+        return False
+    name = info.get("name") or ""
+    if refusal({**info, "triggering_actor": {"login": owner}}, owner, repo) \
+            or NEVER.search(name) or name in settings.get("skip", ()):
+        return False
+    done = read_json(TAKEN_BACK, {})
+    if str(info["id"]) in done:
+        return False
+    path = f"/repos/{repo}/actions/runs/{info['id']}"
+    if any(j["status"] == "in_progress" for j in github("GET", path + "/jobs?per_page=50")["jobs"]):
+        return False                                  # not while part of it is working
+    write_json(TAKEN_BACK, {**done, str(info["id"]): int(time.time())})
+    github("POST", path + "/cancel", missing={})
+    for _ in range(40):
+        github.cache.pop(path, None)
+        if github("GET", path).get("status") == "completed":
+            break
+        time.sleep(3)
+    github("POST", path + "/rerun", missing={})
+    say("run again as", owner + ":", repo, name, info["id"])
+    return True
+
+
 # ---------------------------------------------------------------- one job
 
 def job_environment():
@@ -941,6 +971,8 @@ def daemon():
                 for repo, info, label, asked in found:
                     key = (repo, label, asked, info["id"])
                     no = refusal(info, owner, repo) or (None if require_approval(github, repo) else "approval setting")
+                    if no and take_back(github, repo, info, owner, settings):
+                        break
                     if no:
                         if key not in served:
                             say("refused", repo, info["id"], no)
