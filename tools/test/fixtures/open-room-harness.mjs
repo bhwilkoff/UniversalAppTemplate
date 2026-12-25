@@ -14,6 +14,13 @@ const SCRIPTS = ['assets/ui.js', 'assets/panel-controls.js', 'assets/live-lib.js
   'assets/learner-glance.js', 'assets/part-card-lib.js', 'assets/part-card.js', 'assets/signals-lib.js', 'assets/signals.js', 'assets/rooms-view-lib.js', 'assets/pick-list.js',
   'assets/breakouts-lib.js', 'assets/room-posts-lib.js', 'assets/open-room.js', 'assets/breakouts.js'];
 
+// Every hash on its way, for settle() below.
+const hashing = new Set(), subtle = globalThis.crypto.subtle, digest = subtle.digest;
+Object.defineProperty(subtle, 'digest', { configurable: true, writable: true, value: function (...a) {
+  const p = digest.apply(subtle, a), done = p.then(() => {}, () => {}).then(() => { hashing.delete(done); });
+  hashing.add(done); return p;
+} });
+
 export function openRoomHost(o) {
   o = o || {};
   const w = makeWindow();
@@ -176,7 +183,12 @@ export function openRoomHost(o) {
   if (o.guest) w.OpenRoom.mount({ root, code: o.code || 'abc-defg-hij', side: null, stageHere: true, inRoom: !!o.inRoom, key: o.key || undefined, onMoment: (k) => moments.push(k), name: '', toStage() {} });
   else w.OpenRoom.mount({ root, code: 'abc-defg-hij', side: { startActivity: () => Promise.resolve() }, name: 'Host', member: false });
 
-  const settle = async () => { for (let i = 0; i < (o.worker ? 14 : 6); i++) await new Promise((r) => setImmediate(r)); };
+  // The relay's hashing is real work on another thread, so a busy computer can
+  // take longer than any fixed number of turns: wait for each one that is on its way.
+  const settle = async () => {
+    for (let i = 0; i < (o.worker ? 14 : 6); i++) await new Promise((r) => setImmediate(r));
+    for (let n = 0; o.worker && hashing.size && n < 200; n++) { await Promise.all(hashing); for (let i = 0; i < 14; i++) await new Promise((r) => setImmediate(r)); }
+  };
   // Moves the clock, running each timer as its moment comes, with the
   // promises it starts settled before the next.
   async function advance(ms) {
