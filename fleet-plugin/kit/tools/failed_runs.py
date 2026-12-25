@@ -1,14 +1,16 @@
 """Failed GitHub Actions runs a day, ours and GitHub's apart.
 
-A run counts when its final answer is failure: one that passed on a retry is not
-listed. Each is `ours` when a step of ours failed or a job timed out, and
-`not_started` when no bad job got past "Set up job", which is GitHub not giving
-the job a machine.
+A run counts when its final answer is one of FAILED: one that passed on a retry is
+not listed. Each is `ours` when a step of ours failed, a job timed out, or a machine
+took the job and could not set it up (a bad action reference), and `not_started` when
+no bad job got past "Set up job" otherwise, which is GitHub not giving it a machine.
 
 data/series/_failed_runs.json keeps the days in the fleet's time zone:
   {"days": {"2026-12-24": {"owner/name": {"ours": 1, "not_started": 0, "top": "Tests"}}}, "read_at": ...}
-A repository that could not be read is null for the day, never 0. A day with runs
-that could not be classified carries "unclassified", and is not measured.
+A repository that could not be read is null for the day, never 0; one that answers
+404 is gone or private and leaves the history. A day with runs past the cap carries
+"unclassified", one with a job that could not be read carries "unread_jobs". Neither
+is measured, and both are read again while the day is one the page shows.
 """
 from __future__ import annotations
 
@@ -27,13 +29,17 @@ CLASSIFY_CAP = 500
 PAGES = 10              # GitHub lists at most 1,000 runs for one filter
 GIVE_UP = 3             # job reads failing in a row, then this repository is not asked again
 FINE = ("success", "skipped", "neutral")
+FAILED = ("failure", "timed_out", "startup_failure")     # as src_workflows in collect.py
 
 
 def classify(jobs: list[dict]) -> str:
     """A failed run with no job that went wrong is a workflow that is itself broken: ours."""
     bad = [j for j in jobs if j.get("conclusion") not in FINE]
     for job in bad:
-        if job.get("conclusion") == "timed_out" or any(s.get("name") != "Set up job" for s in job.get("steps") or []):
+        steps = job.get("steps") or []
+        if job.get("conclusion") == "timed_out" or any(s.get("name") != "Set up job" for s in steps):
+            return "ours"
+        if job.get("runner_id") and any(s.get("conclusion") == "failure" for s in steps):
             return "ours"
     return "not_started" if bad else "ours"
 
@@ -79,14 +85,20 @@ def _start(day: dt.date, zone: ZoneInfo) -> str:
 
 
 def _list(api, repo: str, since: str) -> tuple[list[dict], bool]:
-    rows: list[dict] = []
-    query = urllib.parse.urlencode({"status": "failure", "created": f">={since}", "per_page": 100})
-    for page in range(1, PAGES + 1):
-        got = api(f"repos/{repo}/actions/runs?{query}&page={page}")["workflow_runs"]
-        rows += got
-        if len(got) < 100:
-            return rows, False
-    return rows, True
+    """The failed runs, once each (a new run moves one onto the next page), and where GitHub
+    stopped listing: the oldest time a capped list reached, or None."""
+    rows: dict = {}
+    cut: list[str] = []
+    for status in FAILED:
+        query = urllib.parse.urlencode({"status": status, "created": f">={since}", "per_page": 100})
+        for page in range(1, PAGES + 1):
+            got = api(f"repos/{repo}/actions/runs?{query}&page={page}")["workflow_runs"]
+            rows.update({r["id"]: r for r in got if r.get("conclusion") in FAILED})
+            if len(got) < 100:
+                break
+        else:
+            cut.append(min(r["created_at"] for r in got))
+    return list(rows.values()), max(cut, default=None)
 
 
 def read(api, repos: list[dict], previous: dict, tz: str, t: dt.datetime,
@@ -97,18 +109,40 @@ def read(api, repos: list[dict], previous: dict, tz: str, t: dt.datetime,
     today = t.astimezone(zone).date()
     days = {d: dict(row) for d, row in previous["days"].items()}
     read_before = _when(previous["read_at"]) if previous.get("read_at") else None
+    read_day = read_before.astimezone(zone).date() if read_before else today
+    oldest_shown = today - dt.timedelta(BACKFILL_DAYS)
     cache = previous.get("runs") or {}
     public, unread, windows, listed = [], [], {}, {}
+
+    def forget(repo):
+        for row in days.values():
+            row.pop(repo, None)
+
+    def wanting(repo, day):
+        row = previous["days"].get(day.isoformat(), {})
+        e = row.get(repo)
+        return e is None or bool(e.get("unclassified") or e.get("unread_jobs"))
 
     for r in repos:
         repo = r["repository"]
         history = any((row.get(repo) is not None) for row in previous["days"].values())
-        back = RECOUNT_DAYS - 1 if history else BACKFILL_DAYS
-        window = [today - dt.timedelta(n) for n in range(back, -1, -1)]
+        start = oldest_shown
+        if history:     # from the last reading's day, so a part day is never left as it was, and every gap
+            gaps = (oldest_shown + dt.timedelta(n) for n in range(BACKFILL_DAYS))
+            start = max(oldest_shown, min(today - dt.timedelta(RECOUNT_DAYS - 1), read_day,
+                                          next((d for d in gaps if wanting(repo, d)), today)))
+        window = [start + dt.timedelta(n) for n in range((today - start).days + 1)]
         try:
-            if api(f"repos/{repo}").get("private") is not False:
-                for row in days.values():
-                    row.pop(repo, None)
+            try:
+                seen_as = api(f"repos/{repo}")
+            except Exception as why:
+                if "HTTP 404" not in str(why):
+                    raise
+                forget(repo)
+                unread.append((repo, "gone, or private (GitHub answered 404); left out"))
+                continue
+            if seen_as.get("private") is not False:
+                forget(repo)
                 continue
             public.append(r)
             windows[repo] = window
@@ -126,7 +160,9 @@ def read(api, repos: list[dict], previous: dict, tz: str, t: dt.datetime,
     for created, repo, run in queue:
         key, attempt = str(run["id"]), run.get("run_attempt", 1)
         kind = cache[key][0] if key in cache and cache[key][1] == attempt else None
-        if kind is None and asked < cap and failed.get(repo, 0) < GIVE_UP:
+        if kind is None and failed.get(repo, 0) >= GIVE_UP:
+            kind = "unread_jobs"
+        elif kind is None and asked < cap:
             asked += 1
             try:
                 kind = classify(api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"])
@@ -135,9 +171,10 @@ def read(api, repos: list[dict], previous: dict, tz: str, t: dt.datetime,
                 if not failed.get(repo):
                     unread.append((repo, str(why)[:200]))
                 failed[repo] = failed.get(repo, 0) + 1
-        if kind:
+                kind = "unread_jobs"
+        if kind in ("ours", "not_started"):
             seen[key] = [kind, attempt]
-        kinds[key] = kind
+        kinds[key] = kind or "unclassified"
 
     for repo, window in windows.items():
         if repo not in listed:
@@ -149,15 +186,15 @@ def read(api, repos: list[dict], previous: dict, tz: str, t: dt.datetime,
                     row[repo] = None
             continue
         rows, cut = listed[repo]
-        oldest = min((_when(x["created_at"]).astimezone(zone).date() for x in rows), default=None) if cut else None
-        counts = {day: {"ours": {}, "not_started": {}, "unclassified": 0} for day in window}
+        oldest = _when(cut).astimezone(zone).date() if cut else None
+        counts = {day: {"ours": {}, "not_started": {}, "unclassified": 0, "unread_jobs": 0} for day in window}
         for run in rows:
             day = _when(run["created_at"]).astimezone(zone).date()
             if day not in counts:
                 continue
             kind = kinds[str(run["id"])]
-            if kind is None:
-                counts[day]["unclassified"] += 1
+            if kind in ("unclassified", "unread_jobs"):
+                counts[day][kind] += 1
             else:
                 name = run.get("name") or "a workflow"
                 counts[day][kind][name] = counts[day][kind].get(name, 0) + 1
@@ -168,8 +205,7 @@ def read(api, repos: list[dict], previous: dict, tz: str, t: dt.datetime,
             most = c["ours"] or c["not_started"]
             entry = {"ours": sum(c["ours"].values()), "not_started": sum(c["not_started"].values()),
                      "top": min(most, key=lambda n: (-most[n], n)) if most else None}
-            if c["unclassified"]:
-                entry["unclassified"] = c["unclassified"]
+            entry.update({k: c[k] for k in ("unclassified", "unread_jobs") if c[k]})
             days.setdefault(day.isoformat(), {})[repo] = entry
 
     first = (today - dt.timedelta(KEEP_DAYS - 1)).isoformat()
@@ -181,18 +217,22 @@ def read(api, repos: list[dict], previous: dict, tz: str, t: dt.datetime,
 def summary(state: dict, repos: list[dict], tz: str, t: dt.datetime, target: int) -> dict:
     """What the page needs: each day's totals, and the newest days by repository."""
     today = t.astimezone(ZoneInfo(tz)).date()
-    out, unclassified = [], 0
+    out, unclassified, unread_jobs = [], 0, 0
     for n in range(SHOWN_DAYS, -1, -1):
         date = (today - dt.timedelta(n)).isoformat()
         row = state["days"].get(date, {})
         entries = [row.get(r["repository"]) for r in repos]
-        missed = sum(e.get("unclassified", 0) for e in entries if e)
-        unclassified += missed
-        whole = bool(repos) and not missed and all(e is not None for e in entries)
+        past = sum(e.get("unclassified", 0) for e in entries if e)
+        jobs = sum(e.get("unread_jobs", 0) for e in entries if e)
+        unclassified, unread_jobs = unclassified + past, unread_jobs + jobs
+        whole = bool(repos) and not past and not jobs and all(e is not None for e in entries)
         day = {"date": date, **{k: sum(e[k] for e in entries) if whole else None for k in ("ours", "not_started")}}
+        if not whole:       # what was counted is still a floor, which can already be over the target
+            day["at_least"] = sum(e["ours"] for e in entries if e)
         if n < RECOUNT_DAYS:
             day["repositories"] = [{**r, **({k: e[k] for k in ("ours", "not_started", "top")}
-                                            if e and not e.get("unclassified") else {"ours": None, "not_started": None, "top": None})}
+                                            if e and not (e.get("unclassified") or e.get("unread_jobs")) else {"ours": None, "not_started": None, "top": None})}
                                    for r, e in zip(repos, entries)]
         out.append(day)
-    return {"target": target, "read_at": state.get("read_at"), "unclassified": unclassified, "days": out}
+    return {"target": target, "read_at": state.get("read_at"), "unclassified": unclassified,
+            "unread_jobs": unread_jobs, "days": out}

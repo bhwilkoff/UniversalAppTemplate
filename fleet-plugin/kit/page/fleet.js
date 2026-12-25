@@ -350,23 +350,28 @@ function failedRuns(data, now = new Date()) {
     bars.push({ date: d.date, ours: d.ours, over: d.ours != null && d.ours > target });
   }
   const yesterday = day(addDays(today, -1));
-  return { target, yesterday, today: day(today), bars, unclassified: f.unclassified || 0 };
+  /* Read before yesterday ended: its number is for part of the day, and says until when. */
+  const part = f.read_at && yesterday.ours != null && new Date(f.read_at).toLocaleDateString("en-CA", { timeZone: tz }) <= yesterday.date;
+  return { target, yesterday, today: day(today), bars, asOf: part ? fmtTime(f.read_at, tz) : null,
+    unclassified: f.unclassified || 0, unreadJobs: f.unread_jobs || 0 };
 }
 
 const failedRunsUrl = (repo) => `https://github.com/${repo}/actions?query=is%3Afailure`;
 
 function failedRunsSentence(f) {
   const got = f.yesterday.ours;
-  return `Failed runs yesterday: ${got == null ? "Not measured" : got}. Target: ${f.target} or fewer.`;
+  return `Failed runs yesterday: ${got == null ? "Not measured" : got}${f.asOf ? `, as of ${f.asOf}` : ""}. Target: ${f.target} or fewer.`;
 }
 
-/* One item when yesterday's failures of ours are over the target; it clears itself. */
+/* One item when yesterday's failures of ours are over the target; it clears itself. A day with a gap
+   still counts what was read: that much is already true. */
 function failedRunsAttention(data, now = new Date()) {
   const f = failedRuns(data, now), y = f.yesterday;
-  if (y.ours == null || y.ours <= f.target) return [];
+  const got = y.ours == null ? y.at_least : y.ours;
+  if (got == null || got <= f.target) return [];
   const most = (y.repositories || []).filter((r) => r.ours).sort((a, b) => b.ours - a.ours)[0];
   return [{ app: most ? most.app : "fleet", name: "Fleet", rule: "failed-runs", severity: "medium",
-    message: `${plural(y.ours, "failed run", "failed runs")} yesterday, over the target of ${f.target}.${most ? ` Most: ${most.name}, ${most.top}.` : ""}` }];
+    message: `${y.ours == null ? "At least " : ""}${plural(got, "failed run", "failed runs")} yesterday, over the target of ${f.target}.${most ? ` Most: ${most.name}, ${most.top}.` : ""}` }];
 }
 
 function evaluate(data, now, thresholds) {
@@ -1201,8 +1206,10 @@ if (typeof document !== "undefined") (function () {
       h("summary", {}, h("span", { class: "fline", text: failedRunsSentence(f) }),
         h("span", { class: "fchart" }, svg,
           h("span", { class: "nends", "aria-hidden": "true" }, h("span", { text: shortDay(f.bars[0].date) }), h("span", { text: shortDay(f.bars[f.bars.length - 1].date) })))),
+      failedRunsAttention(data).map((i) => h("p", { class: "fover", text: i.message })),
       failedDay("Yesterday", f.yesterday), failedDay("Today so far", f.today),
-      f.unclassified ? h("p", { class: "muted small", text: `${plural(f.unclassified, "older run was", "older runs were")} not classified.` }) : null);
+      f.unclassified ? h("p", { class: "muted small", text: `${plural(f.unclassified, "older run was", "older runs were")} not classified.` }) : null,
+      f.unreadJobs ? h("p", { class: "muted small", text: `${plural(f.unreadJobs, "run's job", "runs' jobs")} could not be read.` }) : null);
   }
 
   function failedDay(title, day) {

@@ -885,10 +885,16 @@ def src_fleet(root: Path, tz_name: str) -> dict:
     return out
 
 
-def src_failed_runs(manifest: dict, api, root: Path, t: dt.datetime, tz: str, files: dict | None, errors: list) -> dict:
+def src_failed_runs(manifest: dict, gh: GitHub, api, root: Path, t: dt.datetime, tz: str, files: dict | None, errors: list) -> dict:
     """Failed runs a day in every repository of the fleet (tools/failed_runs.py)."""
     repos = failed_runs.repositories(manifest)
-    state, public, unread = failed_runs.read(api, repos, failed_runs.load(root), tz, t)
+    gh_calls = []
+
+    def counted(path):
+        gh_calls.append(path)
+        return api(path)
+    state, public, unread = failed_runs.read(counted, repos, failed_runs.load(root), tz, t)
+    gh.calls += len(gh_calls)
     ids = {r["repository"]: r["app"] for r in repos}
     errors += [{"source": "failed runs", "app": ids[repo], "message": why} for repo, why in unread]
     if files is not None:
@@ -1243,7 +1249,7 @@ def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift
             a["next"]["candidates"] = handoffs.still_current(a["next"].get("candidates") or [], handoffs.retired_notes(root, a["id"]))
         a["standards"] = standards.compute(a, by_id.get(a["id"]), rollout_list or [], pulls)
     failed = isolated(errors, "fleet", "failed runs", lambda: src_failed_runs(
-        manifest, runs_api, root, t, week_cfg["time_zone"], files, errors)) if runs_api and not only else None
+        manifest, gh, runs_api, root, t, week_cfg["time_zone"], files, errors)) if runs_api and not only else None
     return {"collected_at": iso(t), "failed_runs": failed or {"target": failed_runs.target_of(manifest)}, "template": manifest["template"],
             "template_commit": sync_template.commit if sync_template else None,
             "api_calls": gh.calls, "errors": errors, "apps": apps,

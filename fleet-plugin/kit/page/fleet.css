@@ -142,6 +142,7 @@ table.surf td:nth-child(2) { white-space: nowrap; }
 .failed table.nrows { max-width: 560px; margin: 4px 0; }
 .failed table.nrows .num { width: 76px; white-space: normal; }
 .failed p { padding: 0; }
+.failed .fover { margin: 12px 0 0; }
 .block { display: block; }
 .go { display: inline-block; font-size: 13px; font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; text-decoration: none; }
 .go:hover { background: var(--surface-alt); }
