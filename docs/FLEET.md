@@ -127,6 +127,18 @@ as still true. Needs you became trustworthy only after every item was verified
 at its source, the true ones dated, and the parser rebuilt on fixtures from the
 apps' real files.
 
+## The number: failed runs a day
+
+The owner, December 24, 2026: "An occasional failure is okay, but dozens per
+day is not an effective or efficient way to build software." The fleet page
+shows yesterday's failed runs and the 14 days before, directly under the
+summary line. **The target is 5 or fewer failures of ours a day across the
+fleet** (`failed_runs_target` in `fleet.json` changes it). Jobs GitHub never
+started are counted apart, because no change of ours fixes them. A day that
+could not be read is a gap, never a zero. Over the target, the page names the
+repository and workflow that failed most. It is here so that a regression is
+noticed; how it is counted is in `fleet-plugin/kit/README.md`.
+
 ## Three channels from the template to the apps
 
 Each kind of file reaches the apps by the one channel that fits it.

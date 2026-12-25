@@ -30,6 +30,8 @@ from pathlib import Path
 ROOT = Path(os.environ.get("FLEET_ROOT") or Path(__file__).resolve().parent.parent).resolve()   # the data
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tiers  # noqa: E402
+import failed_runs
+import ghrest
 import handoffs
 import pathway
 import promotion
@@ -883,6 +885,23 @@ def src_fleet(root: Path, tz_name: str) -> dict:
     return out
 
 
+def src_failed_runs(manifest: dict, gh: GitHub, api, root: Path, t: dt.datetime, tz: str, files: dict | None, errors: list) -> dict:
+    """Failed runs a day in every repository of the fleet (tools/failed_runs.py)."""
+    repos = failed_runs.repositories(manifest)
+    gh_calls = []
+
+    def counted(path):
+        gh_calls.append(path)
+        return api(path)
+    state, public, unread = failed_runs.read(counted, repos, failed_runs.load(root), tz, t)
+    gh.calls += len(gh_calls)
+    ids = {r["repository"]: r["app"] for r in repos}
+    errors += [{"source": "failed runs", "app": ids[repo], "message": why} for repo, why in unread]
+    if files is not None:
+        files[failed_runs.FILE] = failed_runs.dump(state)
+    return failed_runs.summary(state, public, tz, t, failed_runs.target_of(manifest))
+
+
 # ---------------------------------------------------------------------- main
 
 def live_versions(pulse: dict | None, listing: dict | None) -> list[dict]:
@@ -1066,8 +1085,9 @@ def isolated(errors: list, app_id: str, source: str, fn):
 
 
 def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift: bool = True,
-            root: Path = ROOT, files: dict[str, str] | None = None) -> dict:
-    """The page's data. `files` receives the other files to write, by their path in the fleet."""
+            root: Path = ROOT, files: dict[str, str] | None = None, runs_api=None) -> dict:
+    """The page's data. `files` receives the other files to write, by their path in the fleet.
+    Failed runs are counted only with `runs_api` (ghrest.api), and only for the whole fleet."""
     t = now()
     entries = [e for e in manifest["apps"] if not only or e["id"] in only]
     errors: list[dict] = []
@@ -1228,7 +1248,9 @@ def collect(manifest: dict, gh: GitHub, only: set[str] | None = None, with_drift
         if a.get("next"):
             a["next"]["candidates"] = handoffs.still_current(a["next"].get("candidates") or [], handoffs.retired_notes(root, a["id"]))
         a["standards"] = standards.compute(a, by_id.get(a["id"]), rollout_list or [], pulls)
-    return {"collected_at": iso(t), "template": manifest["template"],
+    failed = isolated(errors, "fleet", "failed runs", lambda: src_failed_runs(
+        manifest, gh, runs_api, root, t, week_cfg["time_zone"], files, errors)) if runs_api and not only else None
+    return {"collected_at": iso(t), "failed_runs": failed or {"target": failed_runs.target_of(manifest)}, "template": manifest["template"],
             "template_commit": sync_template.commit if sync_template else None,
             "api_calls": gh.calls, "errors": errors, "apps": apps,
             "pull_requests": pulls, "weeks": week_list, "week_config": week_cfg,
@@ -1268,7 +1290,9 @@ def main() -> int:
     manifest = json.loads(MANIFEST.read_text())
     only = set(args.only.split(",")) if args.only else None
     files: dict[str, str] = {}
-    data = collect(manifest, GitHub(token()), only, not args.no_drift, files=files)
+    signed_in = token()     # `gh` reads the same sign-in; with none, failed runs are not measured
+    data = collect(manifest, GitHub(signed_in), only, not args.no_drift, files=files,
+                   runs_api=ghrest.api if signed_in else None)
     for a in data["apps"]:
         d = a["drift"]["measure"] if a.get("drift") else "no drift measure"
         lc = (a.get("github") or {}).get("last_commit") or {}
