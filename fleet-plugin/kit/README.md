@@ -23,4 +23,14 @@ An app's own series go in `fleet.json` as `pulse_series` (id, name, group, path,
 
 When an app joins, recover its older days from its own commits once: `FLEET_ROOT=<fleet> python3 tools/readings_backfill.py <app> <checkout>`.
 
+## Failed runs a day
+
+`tools/failed_runs.py` counts, in every public repository of `fleet.json` and the fleet's own, the GitHub Actions runs whose final answer was failure. Days are the fleet's time zone. It keeps 90 days in `data/series/_failed_runs.json`, recounts the last three at each collection, and fills the two weeks before on the first. It classifies at most 500 new runs at a time and says how many older ones it left.
+
+- **Ours:** a step of ours failed, or a job timed out. These count against the target, `failed_runs_target` in `fleet.json` (5 a day across the fleet when it is not set).
+- **GitHub never started:** no bad job got past "Set up job". Shown apart.
+- A repository that could not be read is not measured for that day, never 0, and so is the fleet's total.
+
+The first screen shows yesterday's number and 14 days of bars. Over the target, the list of what needs attention says it, for example: "6 failed runs yesterday, over the target of 5. Most: Two, Android Build."
+
 Tests are in `../tests/kit/`, on made-up apps.
