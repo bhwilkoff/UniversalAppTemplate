@@ -53,7 +53,7 @@ class PushGuard(Case):
     # MEASURES (function): a session cannot push work that has not passed here, however it words the push
     # IF RED (2): hold the plugin release; unchecked commits reach GitHub again, with an email for each failure
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `                common.deny(f"{reason}` -> `                str(f"{reason}`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_every_way_of_pushing_unchecked_work_is_denied
     def test_every_way_of_pushing_unchecked_work_is_denied(self):
         for command in ("git push", "git push -u origin work", "git push --no-verify", "git push origin HEAD:work",
                         "git push origin +work:refs/heads/work 2>&1 | tail -3", f"git -C {self.app} push",
@@ -67,7 +67,7 @@ class PushGuard(Case):
     # MEASURES (function): once the checks have passed, the push goes through
     # IF RED (3): pull the plugin release; no checked work could be pushed
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `        if names:` -> `        if True:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_checked_work_is_pushed
     def test_checked_work_is_pushed(self):
         self.prove()
         self.assertIsNone(self.guard("git push"))
@@ -78,7 +78,7 @@ class PushGuard(Case):
     # MEASURES (function): the branch being pushed is judged, not the one checked out
     # IF RED (2): hold the plugin release; unchecked branches could be pushed from a checked one
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `        out.append((commit or head, name.removeprefix("refs/heads/")))` -> `        out.append((head, name.removeprefix("refs/heads/")))`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_the_commit_named_is_the_one_judged
     def test_the_commit_named_is_the_one_judged(self):
         self.git("checkout", "-q", "main")
         self.prove()
@@ -88,7 +88,7 @@ class PushGuard(Case):
     # MEASURES (function): deleting a branch, pushing tags, and a dry run are not held up
     # IF RED (2): fix the reading of the push; releases and tidying would be refused
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `    if flags & {"--dry-run", "-n", "--delete", "-d", "--help", "-h"}:` -> `    if False:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_what_sends_no_code_passes
     def test_what_sends_no_code_passes(self):
         self.git("tag", "v1")
         for command in ("git push origin --delete work", "git push -d origin work", "git push origin :work",
@@ -99,7 +99,7 @@ class PushGuard(Case):
     # MEASURES (function): checking and pushing in one line is allowed only when a failed check stops the push
     # IF RED (2): hold the plugin release; a failing check could be followed by the push anyway
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `            if joint.strip("\n") == "&&":` -> `            if True:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_the_check_and_the_push_joined_by_and
     def test_the_check_and_the_push_joined_by_and(self):
         for command in (f"{PREFLIGHT} && git push", f"cd {self.app} && {PREFLIGHT} --all &&\n git push -u origin work",
                         f"{PREFLIGHT} --park && git push", f"{PREFLIGHT} 2>&1 && git push"):
@@ -112,7 +112,7 @@ class PushGuard(Case):
     # MEASURES (function): a run that checks nothing does not count as checking
     # IF RED (2): fix the reading of the command; `--list` before a push would pass unchecked work
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `or set(words[at + 1:]) & NOT_A_RUN:` -> `or False:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_listing_is_not_checking
     def test_listing_is_not_checking(self):
         for flag in ("--list", "--verify", "--help"):
             self.assertIsNotNone(self.guard(f"{PREFLIGHT} {flag} && git push"), flag)
@@ -121,7 +121,7 @@ class PushGuard(Case):
     # MEASURES (function): a commit and a push in one line are stopped, since nothing can have checked that commit
     # IF RED (2): hold the plugin release; most agent pushes are written this way
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `                    committed.add(root)` -> `                    pass`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_commit_and_push_at_once_is_denied
     def test_commit_and_push_at_once_is_denied(self):
         self.prove()
         for command in ("git commit -am x && git push", "git add -A; git commit -m x; git push origin work",
@@ -132,7 +132,7 @@ class PushGuard(Case):
     # MEASURES (function): parked work may be saved to its branch, and never to the main one
     # IF RED (2): fix parking; unfinished work would be refused, or reach the branch everyone builds from
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `and branch != preflight.base_name(preflight.Project(root))` -> ``
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_parked_work
     def test_parked_work(self):
         self.record(parked={self.head: 1})
         self.assertIsNone(self.guard("git push -u origin work"))
@@ -141,7 +141,7 @@ class PushGuard(Case):
     # MEASURES (function): a folder set in a variable on the same line is read, so the push there is judged
     # IF RED (2): hold the plugin release; agents write most pushes this way
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `    env = {**session_env(command), "PWD": cwd or ""}` -> `    env = None`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_a_folder_named_by_a_variable_is_judged
     def test_a_folder_named_by_a_variable_is_judged(self):
         for command in (f"S={self.tmp}; cd $S/app && git push", f'export S="{self.tmp}"\ngit -C "$S/app" push'):
             self.assertIsNotNone(self.guard(command, cwd=self.tmp), command)
@@ -149,7 +149,7 @@ class PushGuard(Case):
     # MEASURES (function): a folder the guard cannot know neither crashes it nor is judged as another one
     # IF RED (2): hold the plugin release; a crash lets every later rule go unchecked
     # SEEN RED: fleet-plugin/scripts/commit_guard.py: `if not folder or not os.path.isdir(folder) or not os.access(folder, os.X_OK):` -> `if False:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_a_folder_that_cannot_be_known_does_not_crash
     def test_a_folder_that_cannot_be_known_does_not_crash(self):
         for command in ("cd $NOT_SET/app && git push", 'git -C "$NOT_SET" push', "cd /no/such/folder && git push",
                         "W=$(mktemp -d); cd $W && git push"):
@@ -159,7 +159,7 @@ class PushGuard(Case):
     # MEASURES (function): other repositories, words about pushing, and the owner's off switch are left alone
     # IF RED (3): pull the plugin release; it would stop work everywhere on the machine
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `    if common.guards_off():` -> `    if False:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_everything_else_is_let_through
     def test_everything_else_is_let_through(self):
         for command in ("git status", "echo git push", "git commit -m 'then git push'", "git stash push",
                         "gh pr create --body 'a\ngit push\nb'"):
@@ -174,7 +174,7 @@ class PushGuard(Case):
     # MEASURES (function): a push or a check run through timeout, nice, env, or command is still seen
     # IF RED (3): stop; one extra word would walk around the guard
     # SEEN RED: fleet-plugin/scripts/commit_guard.py: `words = unwrap(words) if words[0] in WRAPPERS else words[1:]` -> `words = words[1:]`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_a_wrapped_push_is_seen
     def test_a_wrapped_push_is_seen(self):
         for command in ("timeout 60 git push", "nice -n 10 git push", "env A=1 git push", "command git push",
                         "timeout -k 5 60 env -u X git push"):
@@ -185,7 +185,7 @@ class PushGuard(Case):
     # MEASURES (function): a switch earlier in the line decides which branch is judged
     # IF RED (2): hold the plugin release; an unchecked branch could be pushed from a checked one
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `checked_out[root] = switched(verb, rest, folder, git, checked_out.get(root))` -> `pass`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_the_branch_switched_to_is_judged
     def test_the_branch_switched_to_is_judged(self):
         self.git("checkout", "-q", "main")
         self.prove()
@@ -197,7 +197,7 @@ class PushGuard(Case):
     # MEASURES (function): the guard refuses a broken workflow, as the hook does
     # IF RED (2): hold the plugin release; a session would push what Git's hook refuses
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `if findings:` -> `if False:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_a_workflow_that_breaks_the_rules_is_denied
     def test_a_workflow_that_breaks_the_rules_is_denied(self):
         self.prove()
         (self.app / ".github/workflows/new.yml").write_text(WORKFLOW)
@@ -207,7 +207,7 @@ class PushGuard(Case):
     # MEASURES (function): a check run on a folder the guard cannot know does not crash it
     # IF RED (2): hold the plugin release; a crash lets the push through unread
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `where = enter(folder, named[0]) if named[0] else None` -> `where = named[0]`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_a_root_that_cannot_be_known_does_not_crash
     def test_a_root_that_cannot_be_known_does_not_crash(self):
         for command in (f"{PREFLIGHT} --root $NOT_SET/app && git push", f"{PREFLIGHT} --root=$NOT_SET && git push"):
             self.assertIsNotNone(self.guard(command), command)
@@ -216,7 +216,7 @@ class PushGuard(Case):
     # MEASURES (function): after a merge and a pull, a push of what GitHub's main already has is let through
     # IF RED (3): pull the plugin release; ordinary pushes would be refused after every merge
     # SEEN RED: fleet-plugin/scripts/preflight.py: `if not project.manifest or published(project):` -> `if not project.manifest:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_what_github_already_has_is_pushed
     def test_what_github_already_has_is_pushed(self):
         self.git("checkout", "-q", "main")
         self.git("merge", "-q", "work")
@@ -230,7 +230,7 @@ class PushGuard(Case):
     # MEASURES (function): a run compared with another base does not count as the check
     # IF RED (2): fix the reading of the command; it records nothing, so the push would go unchecked
     # SEEN RED: fleet-plugin/scripts/push_guard.py: `if any(w.split("=")[0] == "--base" for w in words[at + 1:]):` -> `if False:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_a_run_with_another_base_is_not_checking
     def test_a_run_with_another_base_is_not_checking(self):
         for flag in ("--base main", "--base=HEAD"):
             self.assertIsNotNone(self.guard(f"{PREFLIGHT} {flag} && git push"), flag)
@@ -238,7 +238,7 @@ class PushGuard(Case):
     # MEASURES (function): the plugin runs the push guard before every shell command
     # IF RED (2): hold the plugin release; the guard would never be asked
     # SEEN RED: fleet-plugin/hooks/hooks.json: `${CLAUDE_PLUGIN_ROOT}/scripts/push_guard.py` -> `${CLAUDE_PLUGIN_ROOT}/scripts/commit_guard.py`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_the_plugin_starts_it
     # SOURCE RULE: Claude Code reads hooks.json; nothing else shows which guard it starts.
     def test_the_plugin_starts_it(self):
         hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"]
