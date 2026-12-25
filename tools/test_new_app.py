@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # The tests that read the folders new_app.py changes.
-AFTER = ["test_template_sync.py", "test_agentweb.py", "test_runs_of_show.py", "test_agent_files.py",
+AFTER = ["test_template_sync.py", "test_owners_browser.py", "test_runs_of_show.py", "test_agent_files.py",
          "test_outside_skills.py", "test_skill_licenses.py", "test_preflight.py"]
 
 

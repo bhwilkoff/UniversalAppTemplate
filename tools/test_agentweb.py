@@ -18,7 +18,6 @@ import unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-ROOT = TOOLS.parent
 TMP = Path(tempfile.mkdtemp(prefix="test-agentweb-")).resolve()
 os.environ.update(DEVICE_LEASE_DIR=str(TMP / "leases"), TMPDIR=str(TMP), AGENT_PROFILE_DIR=str(TMP / "profiles"), AGENT_BROWSER_OFFLINE="1")
 os.environ.pop("DEVICE_LEASE_HOLDER_PID", None)

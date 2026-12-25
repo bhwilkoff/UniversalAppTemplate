@@ -7,7 +7,7 @@
      "paths": ["index.html", "css/**", "js/**", "assets/**", "design-tokens.json", "tv.css", "tv.js",
                "docs/maintaining/WRITING.md", "tools/agentweb.py", "tools/devlease.py"],
      "run": "python3 tools/test_web_screen.py"},
-    {"name": "browser tool tests", "workflow": "tests.yml",
+    {"name": "browser tool tests", "workflow": "tests.yml", "needs": ["chrome-for-testing"],
      "paths": ["tools/agentweb.py", "tools/devlease.py"], "run": "python3 tools/test_agentweb.py"},
     {"name": "test cards and proofs", "workflow": "tests.yml", "needs": ["node"], "minutes": 45,
      "run": "python3 tools/testproof.py check --base \"$PREFLIGHT_BASE\" && python3 tools/testproof.py prove --base \"$PREFLIGHT_BASE\" --runner node,python3"},
