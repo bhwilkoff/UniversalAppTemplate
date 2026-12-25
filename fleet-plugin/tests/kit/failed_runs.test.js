@@ -78,7 +78,8 @@ test("a part day says as of", () => {
 // EXPECTS (copy): fleet-plugin/kit/README.md "At least"
 test("a gap still raises the alert at its floor", () => {
   const d = data(3);
-  d.failed_runs.days[0] = { date: "2026-06-29", ours: null, at_least: 12 };
+  // Two could not be read, so One is not known to have failed most.
+  d.failed_runs.days[0] = { date: "2026-06-29", ours: null, at_least: 12, repositories: [repo("One", 6, "Lint"), repo("Two", null, null)] };
   assert.deepStrictEqual(items(d).map((i) => i.message), ["At least 12 failed runs yesterday, over the target of 5."]);
 });
 

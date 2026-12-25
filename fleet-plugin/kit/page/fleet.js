@@ -369,7 +369,8 @@ function failedRunsAttention(data, now = new Date()) {
   const f = failedRuns(data, now), y = f.yesterday;
   const got = y.ours == null ? y.at_least : y.ours;
   if (got == null || got <= f.target) return [];
-  const most = (y.repositories || []).filter((r) => r.ours).sort((a, b) => b.ours - a.ours)[0];
+  // With a repository unread, which one failed most is not known.
+  const most = y.ours == null ? null : (y.repositories || []).filter((r) => r.ours).sort((a, b) => b.ours - a.ours)[0];
   return [{ app: most ? most.app : "fleet", name: "Fleet", rule: "failed-runs", severity: "medium",
     message: `${y.ours == null ? "At least " : ""}${plural(got, "failed run", "failed runs")} yesterday, over the target of ${f.target}.${most ? ` Most: ${most.name}, ${most.top}.` : ""}` }];
 }
