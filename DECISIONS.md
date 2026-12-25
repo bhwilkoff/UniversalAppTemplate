@@ -983,3 +983,25 @@ owner's own setting.
 
 **Who was in the room, who gains, who pays:** the owner asked; he gains a quiet inbox and one
 list per app; he gives up instant notice of a failure.
+
+## 069 - Run it here before GitHub runs it
+
+**Decision**: before a push, `python3 tools/preflight.py` runs what GitHub would run for what the
+branch changed. A Git hook and the fleet plugin's push guard hold the push until it passed.
+Unfinished work is parked on a branch with no pull request. Every workflow a push or pull request
+starts has a local check or a reason, none runs on every branch push, and every pull request run
+is cancelled by a newer commit. Nothing merges onto a red main except what passes the failing
+workflow. A run GitHub never started is a warning and a line in the open issue, and it is retried
+whether GitHub ended it as failed or cancelled.
+
+**Why**: the owner, December 24, 2026: "An occasional failure is okay, but dozens per day is not
+an effective or efficient way to build software." And: "This should be well documented and
+repeatable every time we are working on these apps." A count of eight days found 237 failed runs
+in ten repositories, most from code that had not been run before it was pushed.
+
+**How to apply**: a new workflow gets its check in `tools/preflight.json` in the same change
+(`docs/BEFORE-YOU-PUSH.md`). The daily number of failed runs is how to tell whether this works.
+
+**Who was in the room, who gains, who pays:** the owner asked; he and everyone who copies the
+template gain fewer failures and less waste; whoever pushes waits at their own computer for what
+GitHub used to do.

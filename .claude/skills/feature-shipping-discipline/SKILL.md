@@ -7,11 +7,11 @@ description: "Use when shipping any feature change, end to end, from reading doc
 
 ## What this covers
 
-Use as the end-to-end workflow for shipping any feature change. The sequence is read docs → propose with rule quote → build → validate (sim/test/build-verify) → bump version → commit message quotes user request → push (only on explicit authorization). Each step prevents a specific failure mode. Triggers on "ship a feature", "implement X", end-to-end workflow, before committing.
+Use as the end-to-end workflow for shipping any feature change. The sequence is read docs → propose with rule quote → build → validate (sim/test/build-verify) → bump version → commit message quotes user request → check before pushing → push (only on explicit authorization). Each step prevents a specific failure mode. Triggers on "ship a feature", "implement X", end-to-end workflow, before committing.
 
 ## The sequence
 
-Every feature change follows this seven-step sequence. Each step prevents a specific failure mode:
+Every feature change follows this eight-step sequence. Each step prevents a specific failure mode:
 
 1. **Read relevant docs** (DESIGN.md / DECISIONS.md / AGENTS.md / memory)
 2. **Propose the change** with the rule it implements quoted
@@ -19,7 +19,8 @@ Every feature change follows this seven-step sequence. Each step prevents a spec
 4. **Validate** — sim render / iOS build / web open in browser / etc.
 5. **Bump version** if the project version-tags (e.g., `AppVersion.xcconfig`)
 6. **Commit** with user request quoted in the message
-7. **Push** only on explicit authorization
+7. **Check** with `python3 tools/preflight.py`, which runs here what GitHub would run
+8. **Push** only on explicit authorization
 
 Skipping any step is where bugs and trust-erosion enter.
 
@@ -131,7 +132,19 @@ Why the user quote matters:
 
 Skipping consequence: commit history becomes opaque ("Hero Shot v7.3 — tweaks"). Hard to reason about what each version accomplished.
 
-## Step 7: Push only on explicit authorization
+## Step 7: Check before pushing
+
+```bash
+python3 tools/preflight.py
+```
+
+Where the repository has it, this runs the checks GitHub would run for what the branch changed, and remembers what passed. Run it in the background or with a 10 minute timeout, since an app build takes many minutes, and a rerun continues from what passed. A failure is fixed and committed before anything is pushed. Open the pull request when the work is finished. Depth: `docs/BEFORE-YOU-PUSH.md`.
+
+See a new test fail on this computer (`tools/testproof.py` breaks the code, runs the test, and puts it back). Never push a branch that is meant to be red; a proof only GitHub could run is reported as not seen red.
+
+Skipping consequence: GitHub becomes the compiler, and every mistake is an email and a wait.
+
+## Step 8: Push only on explicit authorization
 
 The user has to say "push" or "ship" or equivalent. Pushing without authorization is destructive trust-wise — you've committed to a remote artifact they may not be ready for.
 
@@ -153,6 +166,7 @@ Before pressing commit:
 - [ ] I can DESCRIBE what I observe — not just "it compiles"
 - [ ] Version is bumped (if applicable)
 - [ ] Commit message quotes the user's request
+- [ ] `python3 tools/preflight.py` passed on this commit
 - [ ] I have authorization to push (or am asking for it)
 
 If any box is unchecked, stop. The cost of the missing step is bigger than the cost of the next 30 seconds.

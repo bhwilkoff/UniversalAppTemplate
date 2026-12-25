@@ -11,7 +11,9 @@ cron means a whole missed day.
 This sweeper finds those runs and re-runs just their failed jobs. It is deliberately
 conservative; a run is only re-run when all of these hold:
 
-  * its conclusion is `failure` — or `cancelled` with ZERO jobs, see below,
+  * its conclusion is `failure` — or `cancelled` with ZERO jobs, see below, and then only
+    when a person did not start it by hand (a run a
+    workflow started is not a person's),
   * every bad job got no further than "Set up job", so none of our own steps ran,
   * it has been tried fewer than MAX_ATTEMPTS times,
   * it has rested since it last ended: SPACING_MINUTES, doubled for each later try,
@@ -24,10 +26,12 @@ Because "no step of ours ran" is the gate, a re-run can never repeat a side effe
 there was no side effect. A genuine code failure always shows a completed "Set up job"
 plus a failing step of ours, so it is never touched here.
 
-When a run is still never-started after MAX_ATTEMPTS, the sweep says so and FAILS, once:
-the run's id is recorded, and later sweeps list it without failing again, even after someone
-runs it again. A push or pull request run whose branch moved on, or whose pull request is
-closed, is never reported.
+When a run is still never-started after MAX_ATTEMPTS, the sweep warns, once, and stays green:
+a red sweep would be a second failure for one that is not ours (docs/CI-FLEET.md 5). The run's id
+is recorded, later sweeps list it without warning again, even after someone runs it again, and
+tools/report_failures.py keeps it in the one open issue. A push or pull request run whose branch
+moved on, or whose pull request is closed, is never reported. An error in the sweep itself still
+fails.
 
 SUPERSEDED RUNS (the second pass). 27 workflows share the `catalog-writers`
 concurrency group, several with 5.5-hour budgets, and GitHub keeps only ONE pending
@@ -57,8 +61,9 @@ the workflow files on disk and checked against what is currently active. If the 
 is busy the run is left alone; the sweeper ticks every 30 minutes and will get it once
 the lock frees.
 
-ONE RUN, AS SOON AS IT FAILS. GitHub runs a */30 cron hours apart, so the caller also
-starts this on `workflow_run: completed`, with ONLY_RUN_ID set to the run that failed.
+ONE RUN, AS SOON AS IT ENDS. GitHub runs a */30 cron hours apart, so the caller also
+starts this on `workflow_run: completed`, with ONLY_RUN_ID set to the run that failed or was
+cancelled (GitHub can end a job it never started either way).
 A real failure exits at once. A run GitHub never started is waited on here (10, 20, then
 40 minutes) and re-run; if that attempt fails too, its end starts this again. The cron
 stays as the backstop for anything the event misses.
@@ -95,6 +100,9 @@ SWEEP_FILE = "retry-infra-failures.yml"
 MAX_RERUNS = int(os.environ.get("MAX_RERUNS", "10"))
 ONLY_RUN_ID = os.environ.get("ONLY_RUN_ID", "")
 DRY_RUN = os.environ.get("DRY_RUN", "") not in ("", "0", "false")
+
+# A give-up is a warning: a red sweep would be a second failure for one that is not ours.
+GIVEN_UP_IS_GREEN = 0
 
 # Steps the runner harness contributes itself. Anything else is ours.
 HARNESS_STEPS = {"Set up job", "Complete job"}
@@ -291,15 +299,25 @@ def resting(run: dict) -> bool:
 
 
 def wait_for(repo: str, run_id: str) -> dict | None:
-    """The one run a failure event named, once it is ready for its next try.
+    """The one run an event named, once it is ready for its next try.
 
-    None when there is nothing to do: our own code failed, or someone else already
-    started it again. A run that is out of tries is returned at once, to be reported.
+    None when there is nothing to do: our own code failed, a job of ours was stopped midway,
+    a newer push replaced it, or someone else already started it again. A run that is out of
+    tries is returned at once, to be reported.
     """
     path = f"repos/{repo}/actions/runs/{run_id}"
     run = gh_json("api", path)
-    if run.get("conclusion") != "failure" or not never_ran_our_code(repo, run["id"]):
-        print(f"{run['name']} #{run['run_number']} is not a run GitHub failed to start. Nothing to do.")
+    nothing = f"{run['name']} #{run['run_number']} is not a run GitHub failed to start. Nothing to do."
+    if run.get("conclusion") == "cancelled":        # GitHub can end a job it never started this way
+        if by_hand(run) or supersession_shape(repo, run["id"]) is None:
+            print(nothing)
+            return None
+        unwanted = replaced(repo, run) or closed(repo, run)     # most are: say so before any wait
+        if unwanted:
+            print(f"{run['name']} #{run['run_number']} was cancelled and is no longer wanted. Nothing to do.")
+            return None
+    elif run.get("conclusion") != "failure" or not never_ran_our_code(repo, run["id"]):
+        print(nothing)
         return None
     if run.get("run_attempt", 1) < MAX_ATTEMPTS and resting(run):
         seconds = rest_left(run).total_seconds()
@@ -307,10 +325,15 @@ def wait_for(repo: str, run_id: str) -> dict | None:
               f"{MAX_ATTEMPTS}). Waiting {seconds / 60:.0f} minutes.", flush=True)
         time.sleep(seconds)
         later = gh_json("api", path)
-        if later.get("run_attempt") != run.get("run_attempt") or later.get("conclusion") != "failure":
+        if later.get("run_attempt") != run.get("run_attempt") or later.get("conclusion") not in ("failure", "cancelled"):
             print("It was started again while this waited. Nothing to do.")
             return None
     return run
+
+
+def by_hand(run: dict) -> bool:
+    """A person's own start. A workflow's `gh workflow run` is workflow_dispatch too, by a Bot."""
+    return run.get("event") == "workflow_dispatch" and (run.get("triggering_actor") or {}).get("type") != "Bot"
 
 
 def replaced(repo: str, run: dict) -> bool:
@@ -374,7 +397,7 @@ def recorded(repo: str, run: dict) -> bool:
     """True when this run's give-up was already reported.
 
     The record is an artifact named for the run, which the workflow uploads after the
-    one sweep that fails. Running the run again does not change its id.
+    one sweep that warns. Running the run again does not change its id.
     """
     try:
         found = gh_json("api", f"repos/{repo}/actions/artifacts?name=gave-up-{run['id']}&per_page=1")
@@ -407,7 +430,8 @@ def main() -> int:
     cutoff = datetime.now(timezone.utc) - timedelta(hours=LOOKBACK_HOURS)
     self_name = os.environ.get("GITHUB_WORKFLOW", "")
 
-    runs = [only] if only else gh_json(
+    stopped = bool(only) and only.get("conclusion") == "cancelled"   # one for the second pass
+    runs = ([] if stopped else [only]) if only else gh_json(
         "api", f"repos/{repo}/actions/runs?status=failure&per_page=100"
     )["workflow_runs"]
 
@@ -455,7 +479,7 @@ def main() -> int:
     groups = workflow_groups()
     busy = busy_groups(repo, groups)
     try:
-        cancelled = [] if only else gh_json(
+        cancelled = ([only] if stopped else []) if only else gh_json(
             "api", f"repos/{repo}/actions/runs?status=cancelled&per_page=100"
         )["workflow_runs"]
     except (RuntimeError, KeyError):
@@ -465,6 +489,8 @@ def main() -> int:
         created = parse_ts(run["created_at"])
         if created < cutoff or run["name"] == self_name:
             continue
+        if by_hand(run):
+            continue  # a person started it and a person, or their next one, cancelled it
         shape = supersession_shape(repo, run["id"])
         if shape is None:
             continue  # a real cancel — a running job was stopped. Leave it.
@@ -476,7 +502,7 @@ def main() -> int:
             if not healed_since(repo, run) and not moved_on(repo, run):
                 gave_up.append(run)
             continue
-        if resting(run):
+        if not only and resting(run):   # the one run has already had its wait
             skipped.append((run, "waiting before the next try"))
             continue
         group = groups.get(os.path.basename(run.get("path") or ""))
@@ -517,7 +543,7 @@ def main() -> int:
         lines.append(f"  GAVE UP after {run['run_attempt']} attempts, never started: "
                      f"{run['name']} #{run['run_number']} — {run['html_url']}")
     for run in fresh:
-        print(f"::error::Gave up on {run['name']} #{run['run_number']}: GitHub never started it "
+        print(f"::warning::Gave up on {run['name']} #{run['run_number']}: GitHub never started it "
               f"in {run['run_attempt']} attempts. {run['html_url']}")
     if not reran and not skipped and not gave_up:
         lines.append("  nothing to do — no infrastructure failures found.")
@@ -532,7 +558,7 @@ def main() -> int:
     if output and fresh and not DRY_RUN:
         with open(output, "a") as handed:   # the workflow records these
             handed.write(f"gave_up={json.dumps([run['id'] for run in fresh])}\n")
-    return 1 if fresh and not DRY_RUN else 0
+    return GIVEN_UP_IS_GREEN
 
 
 if __name__ == "__main__":

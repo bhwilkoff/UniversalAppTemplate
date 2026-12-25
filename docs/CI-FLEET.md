@@ -11,6 +11,14 @@ must mean something, and no run may destroy work, its own or another's.**
 
 ---
 
+## Prevention first
+
+The cheapest red run is the one that never starts. `python3 tools/preflight.py` runs on your
+computer what GitHub would run for the branch, a Git hook holds the push until it has, and its
+`--verify` rules keep a workflow from arriving without a local check, from running on every
+branch push, or from finishing a run a newer commit replaced (`docs/BEFORE-YOU-PUSH.md`).
+Everything below is for what is left.
+
 ## 1. The shared lock is the scarcest resource (D018/D057/D066)
 
 Workflows that mutate a shared accumulator (a catalog JSON, a published DB)
@@ -147,9 +155,14 @@ run through."*)
 
 ## 4. Dropped work heals itself (D048/D057/D095)
 
-`tools/retry_infra_failures.py` starts when a listed workflow fails
-(`workflow_run`), waits 10, 20, then 40 minutes on Ubuntu, and re-runs that run.
-A `*/30` cron is only the backstop: GitHub runs it hours apart. List every
+`tools/retry_infra_failures.py` starts when a listed workflow fails or is
+cancelled (`workflow_run`; GitHub can end a job it never started either way),
+waits 10, 20, then 40 minutes on Ubuntu, and re-runs that run. A cancelled run
+that a newer push replaced, or in which a step of ours had begun, ends at once
+and stays cancelled. So does a cancelled run that was started by hand: that is a
+person's cancel. A run that a workflow started with `gh workflow run` is not a person's, and is retried.
+A run it gives up on is a warning and a line in the
+open issue, not a second red run. A `*/30` cron is only the backstop: GitHub runs it hours apart. List every
 workflow that uses a Mac in the caller. It re-runs exactly
 three shapes, each carrying a no-side-effect proof:
 

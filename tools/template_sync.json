@@ -38,6 +38,11 @@
         "why": "Binding process docs named in docs/AGENT-RULES.md that hold no app facts."
       },
       {
+        "patterns": ["tools/preflight.py", "tools/test_preflight.py", "docs/BEFORE-YOU-PUSH.md"],
+        "add_missing": true,
+        "why": "The check every app runs before a push, the test that holds its workflows to it, and the page that explains it."
+      },
+      {
         "patterns": ["docs/TESTING.md", "docs/DESIGN-COPY-REVIEW.md", "docs/images/judge/**"],
         "add_missing": true,
         "why": "The test standard and the design and copy review, for every app and for the test-judge agent."
@@ -71,7 +76,7 @@
           "tools/*secret*", "tools/cf.sh", "tools/refresh-skills.sh",
           "tools/design_tokens.mjs", "tools/test_design_tokens.mjs", "tools/test_agent_files.py", "tools/test_agent_rules.py", "tools/test_version_contract.py",
           "tools/pulse_*.py", "tools/test_pulse_*", "tools/teaching_tables.py", "tools/test_runs_of_show.py",
-          "tools/template_sync.json", "tools/template_sync.py", "tools/test_template_sync.py"
+          "tools/template_sync.json", "tools/template_sync.py", "tools/test_template_sync.py", "tools/preflight.json"
         ],
         "add_missing": false,
         "why": "Generic device, TV, test, and CI tools, updated where an app already holds one. Left out: anything that names an app, a store, a signing key, a secret, or the design tokens, because every app edits those."
@@ -102,7 +107,7 @@
         "why": "Documents each app adapts: the owner's path and teaching text, runbooks with app identifiers, and the logs of what the app did differently."
       },
       {
-        "patterns": ["tools/asc*.py", "tools/test_asc_key.py", "tools/with_asc.sh", "tools/submit-*.sh", "tools/play-publish.py", "tools/play_promote.py", "tools/ci_make_signing_p12.py", "tools/app_config.py", "tools/set_app_identity.py", "tools/test_app_identity.py", "tools/render-app-icon.py", "tools/make_tv_banner.py", "tools/*secret*", "tools/cf.sh", "tools/refresh-skills.sh", "tools/design_tokens.mjs", "tools/test_design_tokens.mjs", "tools/test_agent_files.py", "tools/test_version_contract.py", "tools/pulse_*.py", "tools/test_pulse_*", "tools/teaching_tables.py", "tools/test_runs_of_show.py", "tools/README.md", "tools/template_sync.json", "tools/template_sync.py", "tools/test_template_sync.py", "pulse/**"],
+        "patterns": ["tools/asc*.py", "tools/test_asc_key.py", "tools/with_asc.sh", "tools/submit-*.sh", "tools/play-publish.py", "tools/play_promote.py", "tools/ci_make_signing_p12.py", "tools/app_config.py", "tools/set_app_identity.py", "tools/test_app_identity.py", "tools/render-app-icon.py", "tools/make_tv_banner.py", "tools/*secret*", "tools/cf.sh", "tools/refresh-skills.sh", "tools/design_tokens.mjs", "tools/test_design_tokens.mjs", "tools/test_agent_files.py", "tools/test_version_contract.py", "tools/pulse_*.py", "tools/test_pulse_*", "tools/teaching_tables.py", "tools/test_runs_of_show.py", "tools/README.md", "tools/template_sync.json", "tools/template_sync.py", "tools/test_template_sync.py", "tools/preflight.json", "pulse/**"],
         "why": "Tools that carry an app's identity, store setup, signing, credentials, or tokens; the sync tool itself; and the Pulse code, which each app configures."
       }
     ],
@@ -140,6 +145,9 @@
     {"path": "tools/test_agent_rules.py", "class": "synced"},
     {"path": "docs/CI-FLEET.md", "class": "synced"},
     {"path": "tools/devserve.py", "class": "synced"},
+    {"path": "tools/preflight.py", "class": "synced"},
+    {"path": "tools/preflight.json", "class": "seeded"},
+    {"path": "docs/BEFORE-YOU-PUSH.md", "class": "synced"},
     {"path": "tools/test_us_english.py", "class": "synced"},
     {"path": ".claude/skills/killer-ui/SKILL.md", "class": "synced"},
     {"path": "AGENTS.md", "class": "seeded"},

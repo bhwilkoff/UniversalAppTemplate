@@ -128,6 +128,9 @@ starts from your app.
 3. Tell it why your app exists (stage 00), then what you want and where
    the truth lives (stage 01). It will build the first version and put
    it live at an address anyone can open, on any device.
+4. From then on, the agent runs `python3 tools/preflight.py` before it
+   pushes, so that a mistake is caught on your computer and not in an
+   email from GitHub ([Before you push](docs/BEFORE-YOU-PUSH.md)).
 
 Everything else waits until you need it. `docs/path/talking-to-your-agent.md`
 is the one page to keep open while you work.
@@ -137,6 +140,7 @@ is the one page to keep open while you work.
 | Where | What it is |
 |---|---|
 | `AGENTS.md` | The agent's instructions: who the app is for, the rules, which skill to use when. `CLAUDE.md` and `GEMINI.md` both import it, so every agent reads the same file. |
+| [`docs/BEFORE-YOU-PUSH.md`](docs/BEFORE-YOU-PUSH.md), `tools/preflight.py` | One command that runs here what GitHub would run, and a hook that waits for it. |
 | `SCRATCHPAD.md`, `DECISIONS.md`, `PARITY.md`, `DEEP_LINKS.md` | The project's memory: current state, the reasons behind choices, what exists on which platform, and the link contract. |
 | `docs/path/` | The nine stages, and two companions: talking to your agent, and showing your work. |
 | `COURSE.md`, `docs/teaching/` | The cohort built on the stages (Cohort Prep, then five weeks), and a one-page guide for each of its live sessions. |

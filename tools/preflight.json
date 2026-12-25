@@ -1,0 +1,31 @@
+{
+  "pip": ["pyyaml", "pillow"],
+  "checks": [
+    {"name": "web tests", "workflow": "tests.yml", "needs": ["node"], "run": "bash tools/test_web.sh"},
+    {"name": "tools tests", "workflow": "tests.yml", "needs": ["node"], "run": "TOOLS_TESTS_LEAVE_OUT=test_web_screen.py bash tools/test_tools.sh", "minutes": 20},
+    {"name": "browser screen tests", "workflow": "tests.yml", "needs": ["chrome-for-testing"], "run": "python3 tools/test_web_screen.py"},
+    {"name": "test cards and proofs", "workflow": "tests.yml", "needs": ["node"], "minutes": 45,
+     "run": "python3 tools/testproof.py check --base \"$PREFLIGHT_BASE\" && python3 tools/testproof.py prove --base \"$PREFLIGHT_BASE\" --runner node,python3"},
+    {"name": "windows shell", "workflow": "tests.yml", "needs": ["dotnet"], "heavy": true, "minutes": 20,
+     "paths": ["windows/**", ".github/workflows/tests.yml"],
+     "run": "export DOTNET_CLI_USE_MSBUILD_SERVER=0 MSBUILDDISABLENODEREUSE=1 UseSharedCompilation=false && dotnet test windows/AppName.HeadlessTests && python3 tools/testproof.py prove --base \"$PREFLIGHT_BASE\" --runner dotnet"},
+    {"name": "fleet plugin tests", "workflow": "fleet-plugin.yml", "needs": ["node"], "minutes": 15,
+     "run": "(cd fleet-plugin/tests && python3 -m unittest) && python3 tools/test_app_only_device.py && node --test fleet-plugin/tests/kit/*.test.js"},
+    {"name": "the fleet repository's own tests", "workflow": "fleet-plugin.yml", "needs": ["fleet-checkout", "node"],
+     "paths": ["fleet-plugin/kit/**"],
+     "run": "export FLEET_KIT=\"$PWD/fleet-plugin/kit\" PYTHONDONTWRITEBYTECODE=1 && cd \"$FLEET_REPO\" && python3 -m unittest discover -s tests && node --test tests/*.test.js"},
+    {"name": "secrets check", "workflow": "secrets-check.yml",
+     "run": "python3 tools/test_no_secrets.py && python3 tools/test_secrets_sh.py"},
+    {"name": "skill descriptions", "workflow": "skill-descriptions.yml",
+     "run": "python3 tools/test_skill_descriptions.py"},
+    {"name": "design tokens", "workflow": "design-tokens.yml", "needs": ["node"],
+     "run": "node tools/test_design_tokens.mjs"},
+    {"name": "android build", "workflow": "android-build.yml", "needs": ["java", "android-sdk"], "heavy": true,
+     "run": "export GRADLE_OPTS='-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process' && python3 tools/test_version_contract.py && python3 tools/set_app_identity.py --check && sh android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest --no-daemon && python3 tools/testproof.py prove --base \"$PREFLIGHT_BASE\" --runner 'sh android/gradlew'"}
+  ],
+  "github_only": {
+    "apple-tests.yml": "The Apple tests need a simulator, which never runs on the owner's computer.",
+    "fleet-plugin-mac.yml": "Its real-signal test needs a clean macOS runner; its other test files run here in the fleet plugin tests.",
+    "fleet-plugin.yml": "Its real-signal test runs only on a GitHub runner; the rest runs here in the fleet plugin tests."
+  }
+}

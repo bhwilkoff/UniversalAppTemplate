@@ -214,6 +214,9 @@ the sync tool's `--merge-ready` step, in a fleet whose `fleet.json` sets
 confirms the tier, that no hold stands, and that every check is done and
 green, and it leaves one with no checks yet for the next run.
 
+`merge.py` also refuses while a workflow's last run on the base branch failed, unless the pull
+request passed that same workflow (`docs/BEFORE-YOU-PUSH.md`).
+
 ## The weekly reviewer and its budget
 
 A scheduled Claude cloud task, with no connectors, runs once a week after the

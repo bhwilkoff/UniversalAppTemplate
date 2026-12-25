@@ -52,6 +52,10 @@ per app, and link each app's pull request on its line so the tool can tick it.
 **Something about an app's public pages or promotion.** Check pages against
 the app's code and list store answers for the owner; do not write his lines.
 
+- **A red main stops merges.** While a workflow's last run on an app's main
+  branch failed, `merge.py` merges only a pull request that passes it
+  (`--fixes` for a workflow no pull request runs). Fix main first.
+
 ## Never
 
 - Never centralize an app's public pages (support, privacy, terms, deletion,

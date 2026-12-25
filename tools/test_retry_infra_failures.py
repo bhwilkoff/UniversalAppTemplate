@@ -114,19 +114,26 @@ class Sweep(unittest.TestCase):
 
     # MEASURES (function): the tries stop, and the owner is told the work never ran
     # IF RED (3): fix the report; a build could be abandoned in silence
-    # SEEN RED: tools/retry_infra_failures.py: `return 1 if fresh and not DRY_RUN else 0` -> `return 0`
+    # SEEN RED: tools/retry_infra_failures.py: `print(f"::warning::Gave up on` -> `str(f"::warning::Gave up on`
     def test_it_reports_when_it_gives_up(self):
         code, posted, out = sweep(run(run_attempt=4), NEVER)
-        self.assertEqual((code, posted), (1, []))
-        self.assertIn("::error::Gave up on Apple build #7", out)
+        self.assertEqual(posted, [])
+        self.assertIn("::warning::Gave up on Apple build #7", out)
 
-    # MEASURES (function): one give-up sends one failure, even after someone runs it again
-    # IF RED (2): fix the record; the owner would be mailed at every later firing
+    # MEASURES (function): a job GitHub never started does not send a second failure email from the sweep
+    # IF RED (2): fix the exit; the owner would be mailed about a failure that is not ours
+    # SEEN RED: tools/retry_infra_failures.py: `return GIVEN_UP_IS_GREEN` -> `return 1`
+    def test_giving_up_leaves_the_sweep_green(self):
+        self.assertEqual(sweep(run(run_attempt=4), NEVER)[0], 0)
+
+    # MEASURES (function): one give-up is said once, even after someone runs it again
+    # IF RED (2): fix the record; every later firing would warn again
     # SEEN RED: tools/retry_infra_failures.py: `if not recorded(repo, run)]` -> `]`
     def test_a_give_up_is_reported_once(self):
         for attempt in (4, 6):
             code, _, out = sweep(run(run_attempt=attempt, updated_at=ago(1)), NEVER, recorded=[1])
             self.assertEqual(code, 0)
+            self.assertNotIn("::warning::", out)
             self.assertIn(f"GAVE UP after {attempt} attempts", out)
 
     # MEASURES (function): a give-up is written down, so the next firing knows it was heard
@@ -143,10 +150,10 @@ class Sweep(unittest.TestCase):
     def test_a_give_up_on_old_code_is_not_reported(self):
         last = run(run_attempt=4, head_branch="fix/x")
         for head in ("new", None):
-            self.assertEqual(sweep(last, NEVER, head=head)[0], 0)
+            self.assertNotIn("::warning::", sweep(last, NEVER, head=head)[2])
         pr = run(run_attempt=4, event="pull_request", head_branch="fix/x")
-        self.assertEqual(sweep(pr, NEVER, pulls=["closed"])[0], 0)
-        self.assertEqual(sweep(pr, NEVER, pulls=["open"])[0], 1)
+        self.assertNotIn("::warning::", sweep(pr, NEVER, pulls=["closed"])[2])
+        self.assertIn("::warning::", sweep(pr, NEVER, pulls=["open"])[2])
 
     # MEASURES (function): tries are spread out further each time, so one bad hour does not spend them all
     # IF RED (2): fix the spacing
@@ -174,7 +181,7 @@ class Sweep(unittest.TestCase):
 
     # MEASURES (function): a build someone already started again is left alone
     # IF RED (2): fix the second look; it would count a try twice
-    # SEEN RED: tools/retry_infra_failures.py: `if later.get("run_attempt") != run.get("run_attempt") or later.get("conclusion") != "failure":` -> `if False:`
+    # SEEN RED: tools/retry_infra_failures.py: `if later.get("run_attempt") != run.get("run_attempt") or` -> `if False and`
     def test_a_run_restarted_during_the_wait_is_left_alone(self):
         later = run(run_attempt=2, conclusion=None)
         self.assertEqual(sweep(run(updated_at=ago(1)), NEVER, only="1", after=later)[1], [])
@@ -184,8 +191,9 @@ class Sweep(unittest.TestCase):
     # SEEN RED: tools/retry_infra_failures.py: `if run.get("run_attempt", 1) < MAX_ATTEMPTS and resting(run):` -> `if resting(run):`
     def test_the_last_try_is_reported_without_waiting(self):
         slept = []
-        code, posted, _ = sweep(run(run_attempt=4, updated_at=ago(1)), NEVER, only="1", slept=slept)
-        self.assertEqual((slept, code, posted), ([], 1, []))
+        _, posted, out = sweep(run(run_attempt=4, updated_at=ago(1)), NEVER, only="1", slept=slept)
+        self.assertEqual((slept, posted), ([], []))
+        self.assertIn("::warning::Gave up", out)
 
     # MEASURES (function): a Mac build that GitHub drops is picked up by the failure event
     # IF RED (2): add the workflow's name to the retry caller; it would wait hours for the cron
@@ -202,9 +210,63 @@ class Sweep(unittest.TestCase):
                  for text in [path.read_text()] if mac.search(text)}
         self.assertEqual(names - listed, set())
 
+    # MEASURES (function): a Mac job GitHub never started and ended "cancelled" is retried at once, not hours later
+    # IF RED (2): fix the wait for a cancelled run; it would sit until a late cron finds it
+    # SEEN RED: tools/retry_infra_failures.py: `if run.get("conclusion") == "cancelled":` -> `if False:`
+    def test_a_cancelled_run_that_never_started_is_retried_by_its_event(self):
+        slept = []
+        _, posted, _ = sweep(run(conclusion="cancelled", updated_at=ago(1)), {"conclusion": "cancelled", "steps": []},
+                             only="1", slept=slept)
+        self.assertEqual((posted, len(slept)), (["repos/o/r/actions/runs/1/rerun"], 1))
+
+    # MEASURES (function): a run a newer push replaced ends in seconds and is left cancelled
+    # IF RED (2): fix the check before the wait; every replaced push would hold a job for ten minutes
+    # SEEN RED: tools/retry_infra_failures.py: `if unwanted:` -> `if False:`
+    def test_a_cancelled_run_a_newer_push_replaced_is_not_waited_on(self):
+        slept = []
+        _, posted, _ = sweep(run(conclusion="cancelled", updated_at=ago(1)), {"conclusion": "cancelled", "steps": []},
+                             newer=[run(id=2, created_at=ago(5))], only="1", slept=slept)
+        self.assertEqual((posted, slept), ([], []))
+
+    # MEASURES (function): a run someone stopped while our own step was running stays stopped
+    # IF RED (2): fix the shape check before the wait; the sweep would undo a person's cancel
+    # SEEN RED: tools/retry_infra_failures.py: `if by_hand(run) or supersession_shape(repo, run["id"]) is None:` -> `if by_hand(run):`
+    def test_a_cancelled_run_stopped_midway_is_left_alone(self):
+        slept = []
+        job = {"conclusion": "cancelled", "steps": [{"name": "Set up job", "conclusion": "success"},
+                                                    {"name": "Build", "conclusion": "cancelled"}]}
+        _, posted, _ = sweep(run(conclusion="cancelled", updated_at=ago(1)), job, only="1", slept=slept)
+        self.assertEqual((posted, slept), ([], []))
+
+    # MEASURES (function): a run a person started and cancelled stays cancelled, by the event and by the cron
+    # IF RED (2): fix the check of who started it; the sweep would undo a person's cancel
+    # SEEN RED: tools/retry_infra_failures.py: `return run.get("event") == "workflow_dispatch"` -> `return False`
+    def test_a_cancel_of_a_run_started_by_hand_stands(self):
+        slept = []
+        mine = run(conclusion="cancelled", event="workflow_dispatch", updated_at=ago(90))
+        _, posted, _ = sweep(mine, {"conclusion": "cancelled", "steps": []}, only="1", slept=slept)
+        self.assertEqual((posted, slept), ([], []))
+
+    # MEASURES (function): a run a workflow started is not a person's cancel, and is retried
+    # IF RED (2): fix the check of who started it; work one workflow hands to another would be lost
+    # SEEN RED: tools/retry_infra_failures.py: `and (run.get("triggering_actor") or {}).get("type") != "Bot"` -> ``
+    def test_a_cancelled_run_a_workflow_started_is_retried(self):
+        theirs = run(conclusion="cancelled", event="workflow_dispatch", updated_at=ago(90),
+                     triggering_actor={"type": "Bot"})
+        _, posted, _ = sweep(theirs, {"conclusion": "cancelled", "steps": []}, only="1", slept=[])
+        self.assertEqual(posted, ["repos/o/r/actions/runs/1/rerun"])
+
+    # MEASURES (function): a cancelled Mac run starts the sweep at all
+    # IF RED (2): put "cancelled" back in the caller's condition; the sweep never hears of these runs
+    # SEEN RED: .github/workflows/retry-infra-failures.yml: `["failure","cancelled"]` -> `["failure"]`
+    def test_a_cancelled_run_starts_the_sweep(self):
+        caller = (pathlib.Path(__file__).resolve().parent.parent / ".github/workflows/retry-infra-failures.yml").read_text()
+        condition = re.search(r"sweep:\n\s+if: (.*)", caller)[1]
+        self.assertEqual(re.findall(r'"(\w+)"', condition), ["failure", "cancelled"])
+
     # MEASURES (function): an old push is not re-run over the newer one that replaced it
     # IF RED (2): fix the replaced check; it would cancel the newer build
-    # SEEN RED: tools/retry_infra_failures.py: `if run.get("event") not in ("push", "pull_request"):` -> `if True:`
+    # SEEN RED: tools/retry_infra_failures.py: `return any(r["id"] != run["id"]` -> `return False and any(r["id"] != run["id"]`
     def test_a_replaced_push_is_left_alone(self):
         newer = [run(id=2, created_at=ago(60))]
         self.assertEqual(sweep(run(), NEVER, newer=newer)[1], [])

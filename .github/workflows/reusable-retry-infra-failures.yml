@@ -63,7 +63,8 @@ jobs:
           ONLY_RUN_ID: ${{ inputs.run_id }}
         run: python3 .sweeper/tools/retry_infra_failures.py
 
-  # A give-up fails the sweep once. This is the record that stops the next firing failing too.
+  # A give-up warns once and leaves the sweep green: the run was never ours to fail. This is the
+  # record that stops the next firing warning again; report_failures.py keeps it in the open issue.
   record:
     needs: sweep
     if: ${{ !cancelled() && needs.sweep.outputs.gave_up != '' }}
