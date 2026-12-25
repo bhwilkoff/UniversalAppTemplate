@@ -4,8 +4,9 @@
 The template's manifest (tools/template_sync.json on its main branch) names the
 `synced` class. For every app made from the template, this tool finds the synced
 files whose content differs from the template's main, prepares the branch
-`fleet/template-sync` with those files and a `.template-version` stamp, and opens
-or updates ONE pull request titled "Template sync". `--merge-ready` then squash-merges each
+`fleet/template-sync` with those files and a `.template-version` stamp, runs the app's
+own checks on it (tools/preflight.py), and only when they pass opens or updates ONE
+pull request titled "Template sync". `--merge-ready` then squash-merges each
 such pull request that is automatic, passed all its checks, and is not held.
 
 It writes nothing outside the synced class, skips a path the app keeps on purpose
@@ -55,6 +56,7 @@ CO_AUTHOR = "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>"
 # The fleet owner's own words for the sync commit, and the session to link: fleet.json
 # "sync_commit" {"note", "session"}, both optional. main() fills this in.
 COMMIT_EXTRA: dict = {}
+CHECK_LIMIT = 3600      # seconds for one app's own checks before its sync is pushed
 
 
 # ------------------------------------------------------------- the manifest
@@ -332,6 +334,26 @@ def rebuild_press(work: Path, written: list[str]) -> tuple[bool, str]:
     return True, problem
 
 
+def checked_here(work: Path) -> str:
+    """Why the app's own checks (tools/preflight.py) say this must not be pushed, or "". An app without
+    them is checked by GitHub alone. They run without the sign-in, on a clone thrown away afterwards."""
+    tool = work / "tools/preflight.py"
+    if not tool.is_file():
+        return ""
+    env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
+    try:
+        r = subprocess.run([sys.executable, str(tool)], cwd=work, capture_output=True, text=True, timeout=CHECK_LIMIT, env=env)
+    except subprocess.TimeoutExpired:
+        return f"its checks took over {CHECK_LIMIT // 60} minutes"
+    if r.returncode == 0:
+        return ""
+    failed = re.findall(r"^  (\S.*?) +FAIL\b", r.stdout, re.M)
+    if failed:
+        return ("the app would fail its own checks (" + ", ".join(failed) + "). Fix that in the app or the template "
+                "first, then run this again")
+    return "its checks did not finish: " + clip((r.stdout + r.stderr).strip()[-300:] or f"exit {r.returncode}", 300)
+
+
 def apply_plan(template: Template, plan: dict, repo: str, branch: str, work: Path, today: str,
                push: bool = True, gh: str | None = "gh") -> dict:
     """Write the plan into a clone of the app and push the branch. Returns what happened."""
@@ -364,6 +386,9 @@ def apply_plan(template: Template, plan: dict, repo: str, branch: str, work: Pat
             and git(work, "rev-parse", f"origin/{BRANCH}~1", check=False).strip() == git(work, "rev-parse", f"origin/{branch}").strip():
         return {"action": "nothing", "why": "the branch already holds exactly this"}
     note = {"press_problem": press_problem} if press_problem else {}
+    why = checked_here(work)
+    if why:
+        return {"action": "not pushed", "why": why, **note}
     if not push:
         return {"action": "prepared", **note}
     git(work, "push", "--quiet", *([f"--force-with-lease={BRANCH}:{lease}"] if lease else []), "origin", BRANCH)

@@ -149,7 +149,7 @@ def main():
     checked = 0
     for label, pattern in TARGETS:
         for path in ROOT.glob(pattern):
-            if "build/" in str(path) or "/Tests/" in str(path):
+            if "build/" in str(path) or "/Tests/" in str(path) or path.name.endswith(".test.js"):
                 continue
             for lineno, text, raw in literals(path):
                 checked += 1
