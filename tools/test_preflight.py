@@ -263,7 +263,7 @@ class Running(Planted):
 
     # MEASURES (feature): a failing check stops the push, shows its end, and runs again next time
     # IF RED (3): stop; broken work would be remembered as passed
-    # SEEN RED: tools/preflight.py: `        if ok:` -> `        if True:`
+    # SEEN RED: tools/preflight.py: `        elif ok:` -> `        elif True:`
     # RUN: python3 tools/test_preflight.py Running.test_a_failure_is_shown_and_never_remembered
     def test_a_failure_is_shown_and_never_remembered(self):
         self.project(checks=[self.check(run="echo ran >> ../runs; seq 100; exit 3")])

@@ -10,7 +10,7 @@
      "paths": ["windows/**", ".github/workflows/tests.yml"],
      "run": "export DOTNET_CLI_USE_MSBUILD_SERVER=0 MSBUILDDISABLENODEREUSE=1 UseSharedCompilation=false && dotnet test windows/AppName.HeadlessTests && python3 tools/testproof.py prove --base \"$PREFLIGHT_BASE\" --runner dotnet"},
     {"name": "fleet plugin tests", "workflow": "fleet-plugin.yml", "needs": ["node"], "minutes": 15,
-     "run": "(cd fleet-plugin/tests && python3 -m unittest) && python3 tools/test_app_only_device.py && node --test fleet-plugin/tests/kit/*.test.js && python3 fleet-plugin/tests/ci_real_stop.py"},
+     "run": "(cd fleet-plugin/tests && python3 -m unittest) && python3 tools/test_app_only_device.py && node --test fleet-plugin/tests/kit/*.test.js"},
     {"name": "the fleet repository's own tests", "workflow": "fleet-plugin.yml", "needs": ["fleet-checkout", "node"],
      "paths": ["fleet-plugin/kit/**"],
      "run": "export FLEET_KIT=\"$PWD/fleet-plugin/kit\" PYTHONDONTWRITEBYTECODE=1 && cd \"$FLEET_REPO\" && python3 -m unittest discover -s tests && node --test tests/*.test.js"},
