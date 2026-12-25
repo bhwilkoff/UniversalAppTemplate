@@ -165,6 +165,31 @@ class WhatAJobMayDo(unittest.TestCase):
         self.assertEqual(m.limited(["-version"]), ["-version"])
 
 
+class ABotRetryComesBackAsTheOwner(unittest.TestCase):
+    # MEASURES (function): with the Mac lent, a retry the bot started runs again under the owner's name, once; a
+    # stranger's run or a store build is never started again from here
+    # IF RED (3): stop; jobs would wait on GitHub while the Mac sits idle, or someone else's code would be run again
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `if str(info["id"]) in done:` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_once_as_the_owner_and_only_the_owners(self):
+        posts = []
+        class Hub:
+            cache = {}
+            def __call__(self, method, path, body=None, missing=None):
+                if method == "POST":
+                    posts.append(path.rsplit("/", 1)[-1])
+                return {"jobs": [{"status": "queued"}], "status": "completed"}
+        bot = run_info(triggering_actor={"login": "github-actions[bot]"}, name="Apple plays check")
+        stranger = run_info(id=8, actor={"login": "x"}, triggering_actor={"login": "github-actions[bot]"}, name="Tests")
+        store = run_info(id=9, triggering_actor={"login": "github-actions[bot]"}, name="App Store build (cloud)")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(m, "TAKEN_BACK", Path(tmp) / "t.json"), \
+                redirect_stdout(io.StringIO()):
+            self.assertTrue(m.take_back(Hub(), REPO, bot, OWNER, {}))
+            for other in (bot, stranger, store, run_info(id=10)):
+                self.assertFalse(m.take_back(Hub(), REPO, other, OWNER, {}))
+        self.assertEqual(posts, ["cancel", "rerun"])
+
+
 class TheSetupIsRemembered(unittest.TestCase):
     last = {"repos": ["me/app"], "named": True, "hosted": True, "tests": True, "skip": ["Docs"], "order": ["fix/a"]}
 

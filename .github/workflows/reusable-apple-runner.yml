@@ -18,7 +18,7 @@ on:
   workflow_call:
     inputs:
       local:
-        description: "May run on the owner's own Mac: compiles only, with no simulator, test, signing, or secret"
+        description: "May run on the owner's own Mac: compiles and macOS unit tests, never a simulator, signing, or a secret"
         type: boolean
         default: false
     outputs:

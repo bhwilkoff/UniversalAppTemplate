@@ -21,6 +21,12 @@ exception is chosen by the owner: on a Mac with `mac-runner` switched off, app b
 GitHub.
 Everything below is for what is left.
 
+**On the owner's Mac, a job runs as the owner** (the owner, December 25, 2026). While `mac-runner`
+is on, only runs the owner started come to it, and GitHub records them under the owner's name. When
+GitHub's bot has started a run again and it waits for a Mac, the runner starts the whole run again
+as the owner, once. A session that reruns a job by hand does it with the owner's `gh` sign-in.
+This is about the local Mac only: GitHub's own machines retry however GitHub needs.
+
 ## 1. The shared lock is the scarcest resource (D018/D057/D066)
 
 Workflows that mutate a shared accumulator (a catalog JSON, a published DB)
