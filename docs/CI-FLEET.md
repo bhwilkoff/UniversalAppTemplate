@@ -16,7 +16,9 @@ must mean something, and no run may destroy work, its own or another's.**
 The cheapest red run is the one that never starts. `python3 tools/preflight.py` runs on your
 computer what GitHub would run for the branch, a Git hook holds the push until it has, and its
 `--verify` rules keep a workflow from arriving without a local check, from running on every
-branch push, or from finishing a run a newer commit replaced (`docs/BEFORE-YOU-PUSH.md`).
+branch push, or from finishing a run a newer commit replaced (`docs/BEFORE-YOU-PUSH.md`). The one
+exception is chosen by the owner: on a Mac with `mac-runner` switched off, app builds are left to
+GitHub.
 Everything below is for what is left.
 
 ## 1. The shared lock is the scarcest resource (D018/D057/D066)

@@ -1005,3 +1005,19 @@ in ten repositories, most from code that had not been run before it was pushed.
 **Who was in the room, who gains, who pays:** the owner asked; he and everyone who copies the
 template gain fewer failures and less waste; whoever pushes waits at their own computer for what
 GitHub used to do.
+
+## 070 - App builds run before a push only while the Mac runner is on
+
+**Decision**: on a Mac that set up `mac-runner`, `tools/preflight.py` runs the checks marked
+`heavy` (Gradle, Xcode, and the like) only while the switch is on. While it is off they are named
+as skipped, never recorded as passed, and the push goes through on the light checks, so GitHub
+finds any build error. A computer that never set up `mac-runner` builds as before. This narrows 069.
+
+**Why**: the owner, December 25, 2026, asked whether app builds should run on this Mac before each
+push or on GitHub: "Only when runner is on."
+
+**How to apply**: mark `heavy` only what is an app build. After a push with a skipped build, read
+that run. The switch is `~/.mac-runner/on`; a setup is `~/.mac-runner/config.json`.
+
+**Who was in the room, who gains, who pays:** the owner asked; he keeps his Mac to himself while
+the runner is off; a build error then shows as a failed run on GitHub.
