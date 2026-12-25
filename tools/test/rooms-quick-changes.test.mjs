@@ -1,0 +1,121 @@
+// Changing an answer several times quickly on a slow connection. The browser's
+// own client (assets/room-client.js) talks to the real worker over a line that
+// holds every message until the test lets it go, so each change is made before
+// the room has echoed the one before. What a person last chose is what the room
+// holds and what their screen goes on showing.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { roomsWorker } from './fixtures/rooms-worker-harness.mjs';
+
+const require = createRequire(import.meta.url);
+const A = require('../../assets/addon-lib.js');
+const SRC = readFileSync(new URL('../../assets/room-client.js', import.meta.url), 'utf8');
+
+const W = await roomsWorker();
+after(() => W.stop());
+let n = 0;
+const tick = () => new Promise((res) => setTimeout(res, 0));
+
+// One phone on a slow line: up holds what it said, down what the room sent it.
+async function phone(q) {
+  const code = 'qck-' + String.fromCharCode(97 + n++) + 'bcd-xyz';
+  const host = await W.hello(code, { secret: 'host'.padEnd(20, code), name: 'Host', role: 'panel' });
+  await W.say(code, host, { t: 'start', title: 'T' });
+  await W.say(code, host, Object.assign({ t: 'ask' }, q));
+  const server = W.connect(code), up = [];
+  let socket = null, read = 0, mine = null;
+  const env = {
+    WebSocket: class { constructor() { this.readyState = 1; socket = this; } send(d) { up.push(d); } close() {} },
+    setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, Promise,
+    localStorage: { getItem: () => null, setItem() {} },
+    crypto: { getRandomValues: (b) => b.fill(7) }, location: { hostname: 'humanshaped.org' }
+  };
+  env.window = env;
+  env.RoomLib = { socket: () => 'wss://x', retryDelay: () => 1, steady: () => false };
+  env.MEET_ADDON = { rooms: 'x' };
+  vm.createContext(env);
+  vm.runInContext(SRC, env);
+  const client = env.RoomClient.connect({ code, role: 'panel', on: { welcome: (m) => { mine = m.mine; }, mine: (m) => { mine = m; } } });
+  const p = {
+    code, host, client, server,
+    id: () => W.object(code).room.room.question.id,
+    held: () => W.object(code).room.room.answers,
+    // What the page's next press is worked out from.
+    mine: () => (mine ? JSON.parse(JSON.stringify(mine.answer)) : null),
+    async deliverUp(k = 1) { while (k-- && up.length) await W.say(code, server, JSON.parse(up.shift())); },
+    deliverDown(k = 1) { while (k-- && read < server.got.length) socket.onmessage({ data: JSON.stringify(server.got[read++]) }); },
+    async settle() { while (up.length || read < server.got.length) { await p.deliverUp(Infinity); p.deliverDown(Infinity); } await tick(); }
+  };
+  socket.onopen();
+  await p.settle();
+  return p;
+}
+const MULTI = { kind: 'multi', prompt: 'Any?', choices: ['a', 'b', 'c'] };
+// The page's own rule for a press on a multi choice (assets/open-room.js).
+async function press(p, c) {
+  const picks = (p.mine() || {}).picks || [];
+  p.client.send({ t: 'answer', id: p.id(), picks: picks.includes(c) ? picks.filter((x) => x !== c) : picks.concat([c]) });
+  await tick();
+}
+const only = (p) => Object.values(p.held())[0];
+
+test('two quick presses on a multi choice keep both', async () => {
+  const p = await phone(MULTI);
+  await press(p, 1); await press(p, 2);
+  assert.deepEqual(p.mine(), { picks: [1, 2] });
+  await p.settle();
+  assert.deepEqual(only(p).picks, [1, 2]);
+});
+
+test('a last change that takes a pick off is not lost', async () => {
+  const p = await phone(MULTI);
+  await press(p, 1); await press(p, 2); await press(p, 1);
+  await p.settle();
+  assert.deepEqual(only(p).picks, [2]);
+  assert.deepEqual(p.mine(), { picks: [2] });
+});
+
+test('an earlier answer coming back late does not replace the newer one on screen', async () => {
+  const p = await phone({ kind: 'choice', prompt: 'Which?', choices: ['a', 'b', 'c'] });
+  for (const c of [1, 2, 3]) { p.client.send({ t: 'answer', id: p.id(), choice: c }); await tick(); }
+  await p.deliverUp(1); p.deliverDown(Infinity);
+  assert.deepEqual(p.mine(), { choice: 3 });
+  await p.settle();
+  assert.deepEqual(p.mine(), { choice: 3 });
+});
+
+test('an answer the room refuses is taken back off the screen', async () => {
+  const p = await phone({ kind: 'choice', prompt: 'Which?', choices: ['a', 'b'] });
+  p.client.send({ t: 'answer', id: p.id(), choice: 1 }); await p.settle();
+  p.client.send({ t: 'answer', id: p.id(), choice: 9 }); await p.settle();
+  assert.deepEqual(p.mine(), { choice: 1 });
+});
+
+test('changes past the room’s rate limit do not stay on screen as if they were in', async () => {
+  const p = await phone({ kind: 'choice', prompt: 'Which?', choices: ['a', 'b'] });
+  for (let i = 0; i < 45; i++) p.client.send({ t: 'answer', id: p.id(), choice: 1 + (i % 2) });
+  await p.settle();
+  assert.deepEqual(p.mine(), { choice: only(p).choice });
+});
+
+test('the same person’s answer from another device still shows', async () => {
+  const p = await phone({ kind: 'choice', prompt: 'Which?', choices: ['a', 'b'] });
+  p.client.send({ t: 'answer', id: p.id(), choice: 1 }); await p.settle();
+  const other = await W.hello(p.code, { secret: '07'.repeat(16), name: '', role: 'stage' });
+  await W.say(p.code, other, { t: 'answer', id: p.id(), choice: 2 });
+  await p.settle();
+  assert.deepEqual(p.mine(), { choice: 2 });
+});
+
+test('a stage’s hand is not taken for someone else’s answer when its own earlier sends come back', () => {
+  const said = [];
+  const held = (mine, over) => ({ id: 'k', mine, whole: true, at: 1000, over: JSON.stringify(over), said });
+  // A, then B, then back to A before anything has come back.
+  said.push('[1,0]', '[0,1]');
+  assert.equal(A.handOr(held([1, 0], []), 'k', [1, 0], 1200), 'saved', 'the first A comes back');
+  // A new change, C, not yet sent; then B comes back.
+  assert.equal(A.handOr(held([2, 0], [1, 0]), 'k', [0, 1], 1300), 'hand');
+});

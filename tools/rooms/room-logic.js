@@ -102,6 +102,18 @@ export function anonymous(pub) {
   return out;
 }
 
+// Who is sent what the answers add up to: everyone once it is revealed, and,
+// where people see the answers after answering, a person whose own is in. The
+// worker sends the leader's devices everything.
+export function seesAnswers(room, pid) {
+  const q = room.question;
+  return !q || !!q.reveal || (!!q.seeAfter && !!room.answers[pid]);
+}
+// A view for everyone else: how many have answered, and nothing they answered.
+export function withoutAnswers(view) {
+  return view.summary ? Object.assign({}, view, { summary: { total: view.summary.total } }) : view;
+}
+
 // What an attendee's phone is sent in a room in person (research/inroom,
 // LIMITS.md): the anonymous view cut to what its screen draws for the moment
 // on. No list of people (the count stays in `here`), no ideas or board prompt

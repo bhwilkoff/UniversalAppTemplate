@@ -42,7 +42,7 @@ test('150 attendees: each phone is sent a slim view, and the numbers say how muc
   assert.equal(room.board, '');
   assert.deepEqual(room.goals, []); assert.equal(room.purpose, ''); assert.equal(room.when, '');
   assert.equal(room.question.choices.length, 6, 'the question is whole');
-  assert.equal(room.summary.total, 40); assert.equal(room.summary.counts.length, 6, 'and so are its counts');
+  assert.deepEqual(room.summary, { total: 40 }, 'how many answered, and no counts before they are revealed');
   assert.ok(room.here >= 151, 'the count of tabs stays');
   const text = JSON.stringify(phones[3].last('room'));
   NAMES.forEach((n) => assert.ok(!text.includes(n), 'no name on a phone: ' + n));
@@ -58,6 +58,7 @@ test('150 attendees: each phone is sent a slim view, and the numbers say how muc
   const l = lead.last('room').room;
   assert.ok(l.people.some((p) => p.name.startsWith('Alexandria')), 'the leader still reads names');
   assert.equal(l.notes.length, 10); assert.ok(l.notes.some((n) => n.name), 'and the ideas’ names');
+  assert.equal(l.summary.counts.length, 6, 'and the counts');
   for (const v of [proj, stage]) {
     const r = v.last('room').room;
     assert.ok(r.people.length >= 150 && r.people.every((p) => p.name === ''), 'the projector and a stage have the anonymous list');
@@ -132,12 +133,12 @@ test('a leader’s second device and a phone showing the stage keep the full ano
   assert.equal(second.last('room').room.people.every((p) => p.name === ''), true, 'it is anonymous as it was');
 });
 
-test('Meet and Zoom rooms receive exactly what they did: the full view, names and all, the same for everyone', async () => {
+test('Meet and Zoom rooms receive the full view, names and all, but unrevealed counts go to the host alone', async () => {
   const code = 'slm-gggg-hhh';
   const { lead, phones, stage } = await fixture(code, true);
   const w = W.object(code).room.pub();
-  assert.deepEqual(phones[5].last('room').room, JSON.parse(JSON.stringify(w)), 'a phone in a call has the whole view');
-  assert.deepEqual(lead.last('room').room, phones[5].last('room').room);
+  assert.deepEqual(phones[5].last('room').room, JSON.parse(JSON.stringify(Object.assign({}, w, { summary: { total: 40 } }))), 'a phone in a call has the whole view, without the unrevealed counts');
+  assert.deepEqual(lead.last('room').room, JSON.parse(JSON.stringify(w)));
   assert.deepEqual(stage.last('room').room, phones[5].last('room').room);
   assert.ok(phones[5].last('room').room.people.some((p) => p.name.startsWith('Alexandria')), 'names are in it, as in a call they always were');
   assert.equal(phones[5].last('room').room.notes.length, 10);

@@ -3037,7 +3037,8 @@
       var kind = q.kind;
       // The results, once revealed, or once this person has answered a
       // question that lets each person see the answers after answering.
-      var sees = !!a && (q.reveal || q.seeAfter === true);
+      // The room sends the results only once it has this person's answer.
+      var sees = !!a && (q.reveal || q.seeAfter === true && Object.keys(room.summary || {}).length > 1);
       // A change not sent yet hides what answering showed until it is sent
       // (See the answers after answering, rule 7). Choices, dots, and marks
       // send as they are pressed, so only words, an order, and a sort hold one.
