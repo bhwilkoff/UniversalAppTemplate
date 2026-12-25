@@ -56,6 +56,8 @@ mac-runner off --now    # stop the running one and run it again on GitHub
 
 **The setup is remembered.** A bare `mac-runner on` keeps the repositories named with `--repo` and the last `--hosted`, `--tests`, `--skip`, and `--first` choices. `--no-hosted` and `--no-tests` turn one off.
 
+**Off also means no app builds before a push.** Where `mac-runner` has been set up, `tools/preflight.py` runs the checks marked `heavy` only while it is on. While it is off they are named as skipped, never recorded as passed, and GitHub builds them (`docs/BEFORE-YOU-PUSH.md`).
+
 **Updating never stops a job.** `mac-runner on` leaves a live background program running; it picks up the new setup and code between jobs.
 
 **Tests are off unless asked for**, and then only with `-destination platform=macOS`. With `--tests` a macOS test run opens the app (or its test host) on your screen, where it can take focus and play sound. `xcodebuild` has no option to run it in the background, and UI tests drive the real screen.

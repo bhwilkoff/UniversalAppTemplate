@@ -25,8 +25,10 @@
      "run": "python3 tools/test_skill_descriptions.py"},
     {"name": "design tokens", "workflow": "design-tokens.yml", "needs": ["node"],
      "run": "node tools/test_design_tokens.mjs"},
+    {"name": "version and identity", "workflow": "android-build.yml",
+     "run": "python3 tools/test_version_contract.py && python3 tools/set_app_identity.py --check"},
     {"name": "android build", "workflow": "android-build.yml", "needs": ["java", "android-sdk"], "heavy": true,
-     "run": "export GRADLE_OPTS='-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process' && python3 tools/test_version_contract.py && python3 tools/set_app_identity.py --check && sh android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest --no-daemon && python3 tools/testproof.py prove --base \"$PREFLIGHT_BASE\" --runner 'sh android/gradlew'"}
+     "run": "export GRADLE_OPTS='-Dorg.gradle.daemon=false -Dkotlin.compiler.execution.strategy=in-process' && sh android/gradlew -p android :app:assembleDebug :app:testDebugUnitTest --no-daemon && python3 tools/testproof.py prove --base \"$PREFLIGHT_BASE\" --runner 'sh android/gradlew'"}
   ],
   "github_only": {
     "apple-tests.yml": "The Apple tests need a simulator, which never runs on the owner's computer.",

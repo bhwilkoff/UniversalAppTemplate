@@ -164,7 +164,7 @@ def main(data):
         return
     cwd = enter(os.getcwd(), data.get("cwd") or ".")
     env = {**session_env(command), "PWD": cwd or ""}
-    committed, checked_out = set(), {}
+    committed, checked_out, unbuilt = set(), {}, []
     for chain in chains(command):
         checked = set()                 # repositories the checks run for, earlier in this chain
         for words in simple_commands(chain, env):
@@ -198,10 +198,30 @@ def main(data):
                 continue
             if root in checked:
                 continue
-            reason = refused(root, pushed(rest, folder, git, checked_out.get(root)), root in committed)
+            refs = pushed(rest, folder, git, checked_out.get(root))
+            reason = refused(root, refs, root in committed)
             if reason:
                 common.deny(f"{reason}\n{common.SWITCH}")
                 return
+            unbuilt += left_to_github(root, refs)
+    if unbuilt:
+        note = (f"Not built here, because mac-runner is off: {', '.join(dict.fromkeys(unbuilt))}. GitHub will find "
+                "any build error, so read that run after the push.")
+        common.add_context(note)
+
+
+def left_to_github(root, refs):
+    """The app builds these pushes leave to GitHub."""
+    import preflight
+    out = []
+    for commit, branch in refs:
+        if commit and not (preflight.parked(root, commit) and branch != base_of(root)):
+            try:
+                project = preflight.Project(root, commit)
+                out += preflight.unbuilt(project) if project.manifest else []
+            except preflight.Error:
+                pass                        # `refused` has already said what cannot be read
+    return out
 
 
 def base_of(root):

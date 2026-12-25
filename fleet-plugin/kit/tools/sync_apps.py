@@ -342,9 +342,9 @@ def no_token() -> dict:
     return {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
 
 
-def checked_here(work: Path) -> str:
+def checked_here(work: Path, note: dict | None = None) -> str:
     """Why the app's own checks (tools/preflight.py) say this must not be pushed, or "". An app without
-    them is checked by GitHub alone."""
+    them is checked by GitHub alone. An app build the checks left to GitHub is put in `note`."""
     tool = work / "tools/preflight.py"
     if not tool.is_file():
         return ""
@@ -364,6 +364,9 @@ def checked_here(work: Path) -> str:
         at = re.findall(r"^  (\S.*?) +running\b", out, re.M)
         return f"its checks took over {CHECK_LIMIT // 60} minutes" + (f", the last one in {at[-1]}" if at else "")
     if p.returncode == 0:
+        said = next((t for t in out.splitlines() if t.startswith("Not built here")), "")
+        if said and note is not None:
+            note["unbuilt"] = said
         return ""
     failed = re.findall(r"^  (\S.*?) +FAIL\b", out, re.M)
     if failed:
@@ -405,7 +408,7 @@ def apply_plan(template: Template, plan: dict, repo: str, branch: str, work: Pat
             and git(work, "rev-parse", f"origin/{BRANCH}~1", check=False).strip() == git(work, "rev-parse", f"origin/{branch}").strip():
         return {"action": "nothing", "why": "the branch already holds exactly this"}
     note = {"press_problem": press_problem} if press_problem else {}
-    why = checked_here(work)
+    why = checked_here(work, note)
     if why:
         return {"action": "not pushed", "why": why, **note}
     if not push:
@@ -669,6 +672,8 @@ def main(argv: list[str] | None = None) -> int:
                       + (f"; pull request {res['url']} {res['pr_action']}" if res.get("pr") else ""), flush=True)
                 if res["action"] == "not pushed":
                     code = 1
+                if res.get("unbuilt"):
+                    print(f"  -> {res['unbuilt']}")
                 if res.get("press_problem"):
                     print(f"  -> press page: {res['press_problem']}")
             except Exception as ex:  # one app never stops the rest
