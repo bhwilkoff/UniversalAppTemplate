@@ -1,0 +1,41 @@
+{
+  "base": "site",
+  "checks": [
+    {
+      "name": "Press page",
+      "workflow": "press.yml",
+      "run": "python3 tools/test_press_page.py"
+    },
+    {
+      "name": "Agent instructions stay short and safe",
+      "workflow": "tests.yml",
+      "run": "python3 tools/test_agent_rules.py"
+    },
+    {
+      "name": "Every site test",
+      "workflow": "tests.yml",
+      "needs": [
+        "npm"
+      ],
+      "minutes": 15,
+      "run": "bash tools/run_tests.sh && cd tools/session-recorder && npm run check"
+    },
+    {
+      "name": "The server functions type-check",
+      "workflow": "tests.yml",
+      "paths": [
+        "supabase/**",
+        "assets/**",
+        "tools/**"
+      ],
+      "needs": [
+        "deno"
+      ],
+      "run": "sh tools/check-functions.sh"
+    }
+  ],
+  "github_only": {
+    "tests.yml": "The access rules need a throwaway Postgres, and the check of every page at every width takes half an hour.",
+    "codeql.yml": "GitHub's own security scan runs there after a merge."
+  }
+}
