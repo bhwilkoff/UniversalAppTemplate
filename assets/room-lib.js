@@ -466,7 +466,9 @@
       var q = room.question, isHost = room.host === c.you;
       // A projector shows what the host reveals, and is never answered on.
       var hide = !isHost && !c.mine && !c.projector;
-      var results = {}; results[q.id] = room.summary || { total: 0 };
+      // Seeing after answering: until this person's answer has reached the
+      // room, it sends how many have answered and no results to draw.
+      var results = {}; if (!(q.seeAfter && room.summary && Object.keys(room.summary).length < 2)) results[q.id] = room.summary || { total: 0 };
       // Place your stones, placed again after talking: the first time's stones, as a line.
       var was = q.kind === 'spend' && q.of && room.first && room.first.id === q.of && room.first.summary ? { id: q.of, state: 'closed', kind: q.kind, prompt: q.prompt, choices: q.choices, points: q.points } : null;
       if (was) results[q.of] = room.first.summary;

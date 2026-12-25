@@ -3,7 +3,7 @@
 // It keeps no accounts, and a room is erased when its host ends it or a day
 // after its last change. Sockets hibernate, so an idle room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { hostQuiz, boardPublic, quizMineOf, nickMineOf, sureOf, apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, photoItem, photosShown, notePulse, pulsePublic, pulseOn, shardRoom, unshardRoom, gbRestore } from './room-logic.js';
+import { hostQuiz, boardPublic, quizMineOf, nickMineOf, sureOf, apply, blank, publicRoom, hostAnswers, hostWorks, siteOk, frameVerdict, watchCounts, REACTIONS, LIMITS, breakoutView, hostRooms, hostPlaces, roomOfCode, breakoutCodes, noteSeen, stopScreen, claimScreen, hereOf, roleOf, PROJECTOR_MAY, shortOk, newShort, keyHashOk, anonymous, slim, mineOf, missCount, missNote, JOIN_MISSES, JOIN_WINDOW, pairTokenOk, pairsLive, pairTake, PAIR_MS, PAIR_MAX, LEADERS_MAX, tableOf, hostTables, gboardOf, hostGboards, gboardShown, seesAnswers, withoutAnswers, photoItem, photosShown, notePulse, pulsePublic, pulseOn, shardRoom, unshardRoom, gbRestore } from './room-logic.js';
 
 const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const DAY = 86400000, MAX_SOCKETS = 600, READY_MS = 6 * 3600000, READY_BYTES = 600000;
@@ -448,6 +448,7 @@ export class Room extends DurableObject {
   isLeadSocket(who) { return this.isHostSocket(who) || (who.lead === true && who.role !== 'projector' && who.role !== 'breakout' && who.role !== 'watch' && who.role !== 'stage'); }
   pubFor(who, full) {
     full = full || this.pub();
+    if (!this.isLeadSocket(who) && !seesAnswers(this.room, who.pid)) full = withoutAnswers(full);
     if (!(this.seal && this.seal.inperson) || this.isHostSocket(who)) return full;
     return this.isAttendeePhone(who) ? this.slimOf(anonymous(full), who.pid) : anonymous(full);
   }
@@ -488,8 +489,12 @@ export class Room extends DurableObject {
   flush() {
     const full = this.pub(), out = JSON.stringify({ t: 'room', room: full });
     const anonRoom = this.seal && this.seal.inperson ? anonymous(full) : null;
-    const anon = anonRoom ? JSON.stringify({ t: 'room', room: anonRoom }) : out;
-    const slimBody = anonRoom ? JSON.stringify({ t: 'room', room: this.slimOf(anonRoom, null) }) : null, stagesOn = anonRoom ? anonRoom.stages || [] : [];
+    const stagesOn = anonRoom ? anonRoom.stages || [] : [];
+    // Everyone else's view, with the answers and without, each made once.
+    const made = {}, make = (k, f) => made[k] || (made[k] = f());
+    const view = (sees) => make('view' + sees, () => (sees ? anonRoom || full : withoutAnswers(anonRoom || full)));
+    const anon = (sees) => make('anon' + sees, () => (sees && !anonRoom ? out : JSON.stringify({ t: 'room', room: view(sees) })));
+    const slimBody = (sees) => make('slim' + sees, () => JSON.stringify({ t: 'room', room: this.slimOf(view(sees), null) }));
     const words = hostAnswers(this.room), works = hostWorks(this.room), now = Date.now();
     const rooms = this.room.breakout ? hostRooms(this.room, this.presence()) : null;
     const places = hostPlaces(this.room, this.presence());
@@ -504,13 +509,13 @@ export class Room extends DurableObject {
     this.sockets().forEach((s) => {
       // A panel in a breakout room's call gets its room's part alone.
       if (s.who.role === 'breakout') { this.send(s.ws, { t: 'breakout', b: breakoutView(this.room, s.who.from, s.who.pid, now) }); return; }
-      const host = this.isHostSocket(s.who);
-      if (!host && slimBody && this.isAttendeePhone(s.who)) {
-        const body = stagesOn.includes(s.who.pid) && stagesOn[0] !== s.who.pid ? JSON.stringify({ t: 'room', room: this.slimOf(anonRoom, s.who.pid) }) : slimBody;
+      const host = this.isHostSocket(s.who), lead = this.isLeadSocket(s.who), sees = lead || seesAnswers(this.room, s.who.pid);
+      if (!host && anonRoom && this.isAttendeePhone(s.who)) {
+        const body = stagesOn.includes(s.who.pid) && stagesOn[0] !== s.who.pid ? JSON.stringify({ t: 'room', room: this.slimOf(view(sees), s.who.pid) }) : slimBody(sees);
         // A phone is sent nothing when its view has not changed; every flush
         // is at least 150 ms after the last, so a burst is one message.
         if (this.roomSent.get(s.ws) !== body) { this.roomSent.set(s.ws, body); try { s.ws.send(body); } catch (e) { /* it has gone */ } }
-      } else try { s.ws.send(host ? out : anon); } catch (e) { /* it has gone */ }
+      } else try { s.ws.send(host ? out : anon(sees)); } catch (e) { /* it has gone */ }
       if (rooms && host) this.send(s.ws, { t: 'rooms', rooms });
       if (words && host) this.send(s.ws, Object.assign({ t: 'words' }, words));
       if (works && host) this.send(s.ws, Object.assign({ t: 'works' }, works));
@@ -766,7 +771,7 @@ export class Room extends DurableObject {
       ws.serializeAttachment(me);
       if (me.pid === this.room.host && me.role !== 'projector') this.room.hostLeft = null;
       const a = this.room.answers[me.pid], q = this.room.question;
-      this.send(ws, { t: 'welcome', you: me.pid, mine: q && a ? { id: q.id, answer: a } : null, lead: me.lead === true });
+      this.send(ws, { t: 'welcome', you: me.pid, mine: q && a ? { id: q.id, answer: a } : null, asking: q && q.open ? q.id : null, lead: me.lead === true });
       const own = this.seal && this.seal.inperson ? mineOf(this.room, me.pid) : null;
       if (own && own.first) this.send(ws, { t: 'mine', mine: own });
       if (this.room.tables && me.role !== 'projector') { const tb = tableOf(this.room, me.pid); if (tb) this.send(ws, { t: 'table', table: tb }); }
@@ -806,7 +811,11 @@ export class Room extends DurableObject {
     // before) asks for a one-time token; the second device presents it.
     if (m.t === 'pairmint') return this.pairMint(ws, me);
     if (m.t === 'pair') return this.pairRedeem(ws, me, m.token);
-    if (!this.allowed(ws, me.pid === this.room.host, m.t === 'strokes' || m.t === 'pointer' || m.t === 'tableStroke')) return;
+    // An answer the client numbered is always heard back, taken or not, with
+    // that number: until then its screen shows what the person last chose.
+    const ack = m.t === 'answer' && Number.isInteger(m.n) ? m.n : null;
+    const heard = () => { if (ack != null) this.send(ws, { t: 'mine', mine: mineOf(this.room, me.pid), ack }); };
+    if (!this.allowed(ws, me.pid === this.room.host, m.t === 'strokes' || m.t === 'pointer' || m.t === 'tableStroke')) return heard();
     // Where someone's pointer is on the drawing: passed to the other stages
     // and never kept.
     if (m.t === 'pointer') {
@@ -869,7 +878,7 @@ export class Room extends DurableObject {
     const codes = breakoutCodes(this.room);
     const room = me.role === 'breakout' ? roomOfCode(this.room, me.from) : null;
     const did = apply(this.room, { pid: me.pid, name: me.name, lead: me.lead === true, leaders: this.sockets().filter((x) => x.who.lead === true).map((x) => x.who.pid), hostHere: here.hostHere, isHere: (id) => pids.has(id), present: here.people, room }, m, Date.now(), { blocked: String(this.env.BLOCKED_REPOS || '').toLowerCase().split(' ').filter(Boolean), linked: !!this.liveLink(), keyed: !!(this.seal && this.seal.keyHash), inperson: !!(this.seal && this.seal.inperson) });
-    if (did.error) return this.send(ws, { t: 'error', text: did.error });
+    if (did.error) { this.send(ws, { t: 'error', text: did.error }); return heard(); }
     if (this.seal && this.seal.inperson) this.saveSoon();
     if (m.t === 'groups') await this.relink(codes, breakoutCodes(this.room));
     if (m.t === 'start') { try { await this.ctx.storage.delete('ready'); } catch (e) { /* storage refused */ } }
@@ -886,7 +895,8 @@ export class Room extends DurableObject {
     if (did.myWork !== undefined) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'myWork', url: did.myWork }); });
     if (did.quizMine) this.sendMyQuiz();
     if (did.sureMine) this.sendMySure(me.pid);
-    if (did.mine) this.sockets().forEach((s) => { if (s.who.pid === me.pid) this.send(s.ws, { t: 'mine', mine: did.mine }); });
+    if (did.mine) this.sockets().forEach((s) => { if (s.who.pid === me.pid && !(ack != null && s.ws === ws)) this.send(s.ws, { t: 'mine', mine: did.mine }); });
+    heard();
     if (did.places) {
       const places = hostPlaces(this.room, this.presence());
       this.sockets().forEach((s) => { if (places && s.who.pid === this.room.host && s.who.role !== 'breakout') this.send(s.ws, Object.assign({ t: 'places' }, places)); });

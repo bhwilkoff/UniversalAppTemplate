@@ -22,8 +22,26 @@
   function connect(o) {
     var on = o.on || {}, ws = null, closed = false, swapping = false, tries = 0, openedAt = 0, ping = null, queue = [], you = null, name = o.name || savedName(), retry = null, heard = 0;
     var mySecret = secret();
+    // Answers sent and not yet heard back. On a slow line a person changes their
+    // answer again before the last one returns, so the page is told what they
+    // last chose, never an earlier one on its way back.
+    var waiting = [], asked = 0, told = null, STALE = 60000;
+    function latest() {
+      var w = waiting[waiting.length - 1];
+      return Object.assign({}, told && told.id === w.id ? told : {}, { id: w.id, answer: w.answer });
+    }
+    function sending(m) {
+      var answer = JSON.parse(JSON.stringify(m));
+      delete answer.t; delete answer.id;
+      m = Object.assign({}, m, { n: ++asked });
+      waiting.push({ n: asked, id: m.id, answer: answer, at: Date.now() });
+      // After the press that sent it has finished with what was there before.
+      Promise.resolve().then(function () { if (waiting.length && on.mine) on.mine(latest()); });
+      return m;
+    }
     function status(s) { if (on.status) on.status(s); }
     function send(m) {
+      if (m.t === 'answer') m = sending(m);
       var s = JSON.stringify(m);
       if (ws && ws.readyState === 1 && you) ws.send(s); else queue.push(s);
     }
@@ -37,13 +55,34 @@
         try { m = JSON.parse(e.data); } catch (x) { return; }
         if (m.t === 'welcome') {
           you = m.you; status('on');
-          if (on.welcome) on.welcome(m);
+          // What went out before a dropped line is in this welcome or lost;
+          // what is still queued is about to go.
           var q = queue; queue = [];
+          var queued = q.map(function (s) { return JSON.parse(s).n; });
+          var lost = waiting.filter(function (w) { return queued.indexOf(w.n) < 0; }), last = lost[lost.length - 1];
+          waiting = waiting.filter(function (w) { return queued.indexOf(w.n) >= 0; });
+          // The newest one goes again, unless a newer one is about to, or the
+          // room holds something this connection never sent: another device's.
+          // Words are compared as the room keeps them, trimmed.
+          var held = function (x, id) { return JSON.stringify(x && x.id === id ? x.answer : null, function (k, v) { return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : v; }); };
+          // Only into the question still up, and only soon: a later session
+          // in the same call numbers its questions from the start again.
+          if (!waiting.length && last && m.asking === last.id && Date.now() - last.at < STALE && [told].concat(lost).some(function (x) { return held(x, last.id) === held(m.mine, last.id); })) {
+            waiting = [last];
+            q.push(JSON.stringify(Object.assign({ t: 'answer', id: last.id, n: last.n }, last.answer)));
+          }
+          told = m.mine;
+          if (waiting.length) m.mine = latest();
+          if (on.welcome) on.welcome(m);
           q.forEach(function (s) { ws.send(s); });
         } else if (m.t === 'room' && on.room) on.room(m.room);
         else if (m.t === 'talk' && on.talk) on.talk(m.text, m.v);
         else if (m.t === 'html' && on.html) on.html(m.html, m.v);
-        else if (m.t === 'mine' && on.mine) on.mine(m.mine);
+        else if (m.t === 'mine') {
+          if (m.ack) waiting = waiting.filter(function (w) { return w.n > m.ack; });
+          told = m.mine;
+          if (on.mine) on.mine(waiting.length ? latest() : m.mine);
+        }
         else if (m.t === 'words' && on.words) on.words(m);
         else if (m.t === 'works' && on.works) on.works(m.works);
         else if (m.t === 'places' && on.places) on.places(m.places);

@@ -429,7 +429,8 @@
     if (!held || held.id !== id) return 'saved';
     var is = JSON.stringify(saved);
     // All caught up: what was sent before is no longer on its way back.
-    if (is === JSON.stringify(held.mine)) { held.said.length = 0; return 'saved'; }
+    // Only what was sent up to this has come back: later sends are still on their way.
+    if (is === JSON.stringify(held.mine)) { held.said.splice(0, held.said.indexOf(is) + 1); return 'saved'; }
     if (is !== '[]' && is !== held.over && held.said.indexOf(is) < 0) return 'other';
     return !held.whole || now - held.at < 6000 ? 'hand' : 'saved';
   }
