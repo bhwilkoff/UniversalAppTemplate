@@ -137,25 +137,34 @@ them is a conversation.
    ![Antigravity's answer after reading AGENTS.md: you remain the judge, decider, and tester, and no files have been changed](../images/agents/antigravity-first-answer.png)
 
    A good first answer tells you what it read, what it needs from you, and that it has not changed anything yet.
-7. **Ask for your app's name and its address:**
+7. **Ask for the check that runs before every push:**
+
+   > Please turn on this repository's Git hooks and run
+   > `python3 tools/preflight.py --list`, and tell me in a sentence or two
+   > what it will check before you push.
+
+   From then on a mistake is caught on your computer, before GitHub
+   sends you an email about it ([Before you push](../BEFORE-YOU-PUSH.md)).
+
+8. **Ask for your app's name and its address:**
 
    > Please change the web app's name everywhere it shows to [your
    > app's name], push it, turn on GitHub Pages for this repository,
    > and tell me the address when it is live.
 
-8. **Open that address on any device you have,** a phone, a tablet, or
+9. **Open that address on any device you have,** a phone, a tablet, or
    the computer you are working on. That is the first win: your app's
    own name, at its own address, wherever there is a browser.
    It is also how you know the agent is really working: not because it
    said so, but because you can see the name on your own screen.
 
-<!-- Steps 4 and 5, the last two sentences of step 8, and the cloud
+<!-- Steps 4 and 5, the last two sentences of step 9, and the cloud
 paragraph's Chromebook lines were written by Claude on October 7, 2026,
 from docs/research/curriculum/03-claude-code-and-antigravity.md, and
 await Ben's review. -->
 
 **If you only have a phone, a Chromebook, or an iPad, or would rather
-work in the cloud,** steps 3 to 7 happen at claude.ai/code instead, in a
+work in the cloud,** steps 3 to 8 happen at claude.ai/code instead, in a
 browser or in the Claude
 phone app. Connect your GitHub account there, choose your new
 repository, and send the same two requests. In the cloud, the agent
@@ -220,7 +229,7 @@ can change it later.
    models rather than to a large company. Keep its key in your terminal,
    never in a file in your repository.
 
-**Then make the same first two requests** from step 6 and step 7 above.
+**Then make the same first requests** from steps 6, 7, and 8 above.
 A small model does exactly what you ask rather than what you meant, so
 ask for one thing at a time, and if it writes a command, run it yourself
 and tell it what happened. When your app's name shows up at its address,

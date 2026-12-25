@@ -24,10 +24,12 @@ Because "no step of ours ran" is the gate, a re-run can never repeat a side effe
 there was no side effect. A genuine code failure always shows a completed "Set up job"
 plus a failing step of ours, so it is never touched here.
 
-When a run is still never-started after MAX_ATTEMPTS, the sweep says so and FAILS, once:
-the run's id is recorded, and later sweeps list it without failing again, even after someone
-runs it again. A push or pull request run whose branch moved on, or whose pull request is
-closed, is never reported.
+When a run is still never-started after MAX_ATTEMPTS, the sweep warns, once, and stays green:
+a red sweep would be a second failure for one that is not ours (docs/CI-FLEET.md 5). The run's id
+is recorded, later sweeps list it without warning again, even after someone runs it again, and
+tools/report_failures.py keeps it in the one open issue. A push or pull request run whose branch
+moved on, or whose pull request is closed, is never reported. An error in the sweep itself still
+fails.
 
 SUPERSEDED RUNS (the second pass). 27 workflows share the `catalog-writers`
 concurrency group, several with 5.5-hour budgets, and GitHub keeps only ONE pending
@@ -95,6 +97,9 @@ SWEEP_FILE = "retry-infra-failures.yml"
 MAX_RERUNS = int(os.environ.get("MAX_RERUNS", "10"))
 ONLY_RUN_ID = os.environ.get("ONLY_RUN_ID", "")
 DRY_RUN = os.environ.get("DRY_RUN", "") not in ("", "0", "false")
+
+# A give-up is a warning: a red sweep would be a second failure for one that is not ours.
+GIVEN_UP_IS_GREEN = 0
 
 # Steps the runner harness contributes itself. Anything else is ours.
 HARNESS_STEPS = {"Set up job", "Complete job"}
@@ -374,7 +379,7 @@ def recorded(repo: str, run: dict) -> bool:
     """True when this run's give-up was already reported.
 
     The record is an artifact named for the run, which the workflow uploads after the
-    one sweep that fails. Running the run again does not change its id.
+    one sweep that warns. Running the run again does not change its id.
     """
     try:
         found = gh_json("api", f"repos/{repo}/actions/artifacts?name=gave-up-{run['id']}&per_page=1")
@@ -517,7 +522,7 @@ def main() -> int:
         lines.append(f"  GAVE UP after {run['run_attempt']} attempts, never started: "
                      f"{run['name']} #{run['run_number']} — {run['html_url']}")
     for run in fresh:
-        print(f"::error::Gave up on {run['name']} #{run['run_number']}: GitHub never started it "
+        print(f"::warning::Gave up on {run['name']} #{run['run_number']}: GitHub never started it "
               f"in {run['run_attempt']} attempts. {run['html_url']}")
     if not reran and not skipped and not gave_up:
         lines.append("  nothing to do — no infrastructure failures found.")
@@ -532,7 +537,7 @@ def main() -> int:
     if output and fresh and not DRY_RUN:
         with open(output, "a") as handed:   # the workflow records these
             handed.write(f"gave_up={json.dumps([run['id'] for run in fresh])}\n")
-    return 1 if fresh and not DRY_RUN else 0
+    return GIVEN_UP_IS_GREEN
 
 
 if __name__ == "__main__":

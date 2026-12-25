@@ -119,6 +119,12 @@ The runbooks are `docs/CLOUD-SUBMISSION.md` (build, sign, upload) and
 | `media_scan.swift` | Apple Vision faces and text for a list of images, so a person knows where to look before media goes public. Points, never decides (`media-privacy-review`). |
 | `photos_export.applescript` | Exports originals and Live Photo clips from macOS Photos by UUID, fetching from iCloud as needed. |
 
+## Before every push
+
+| Tool | What it does |
+|---|---|
+| `preflight.py`, `preflight.json`, `test_preflight.py` | Runs here what GitHub would run for what the branch changed, and holds every workflow to having a local check (`docs/BEFORE-YOU-PUSH.md`). |
+
 ## Tests
 
 Every `test_*` file runs with no devices and no network. The rule for

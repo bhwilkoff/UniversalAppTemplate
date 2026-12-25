@@ -15,6 +15,10 @@ and no run may destroy work — its own or another's.**
 
 ## When writing or editing a workflow
 
+0. **Add its local check in the same change** (`tools/preflight.json`), or a
+   `github_only` reason; `python3 tools/preflight.py --verify` also refuses a
+   push trigger on every branch and a pull request run nothing cancels
+   (`docs/BEFORE-YOU-PUSH.md`).
 1. **Mutates shared data?** Use the compute/apply split —
    `docs/templates/split-writer-workflow-template.yml` is the copyable shape.
    The lock (one shared concurrency group, `cancel-in-progress: false`) is held

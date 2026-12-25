@@ -12,7 +12,7 @@ if "PUT" in sys.argv:
     open(os.environ["MERGED"], "w").write(" ".join(sys.argv[2:]))
     print("{}"); sys.exit(0)
 for end, body in json.load(open(os.environ["ANSWERS"])).items():
-    if path.endswith(end):
+    if (end in sys.argv[2]) if "?" in end else path.endswith(end):
         print(json.dumps(body)); sys.exit(0)
 sys.exit(1)
 """
@@ -52,19 +52,35 @@ class Merge(Case):
         self.env.update(PATH=f"{self.tmp / 'bin'}{os.pathsep}{self.env['PATH']}",
                         ANSWERS=str(self.tmp / "answers.json"), MERGED=str(self.tmp / "merged"))
 
-    def merge(self, checks=(("test", "completed", "success"),), runs=(), comments=(), workflows=1, updated="2020-01-01T00:00:00Z"):
+    def merge(self, checks=(("test", "completed", "success"),), runs=(), comments=(), workflows=1, updated="2020-01-01T00:00:00Z",
+              on_main=(), head=(), jobs=(), off=(), args=()):
+        """on_main: (workflow id, conclusion), newest first. head: the same for the pull request's own commit."""
+        steps = {run_id: [{"name": "Set up job", "conclusion": "success"}, {"name": "Build", "conclusion": "failure"}]
+                 for run_id in range(100)}
+        steps.update(dict(jobs))
         answers = {
-            "pulls/7": {"number": 7, "state": "open", "updated_at": updated, "head": {"sha": "abc12345", "ref": "b"}},
+            "actions/runs?branch=main&event=push": {"workflow_runs": [
+                {"id": n, "workflow_id": w, "status": "completed" if c else "in_progress", "conclusion": c,
+                 "created_at": f"2026-12-{20 - n:02d}T00:00:00Z", "html_url": f"https://x/run/{n}"}
+                for n, (w, c) in enumerate(on_main)]},
+            **{f"actions/runs/{n}/jobs": {"jobs": [{"steps": steps[n]}] if steps[n] is not None else []}
+               for n in range(len(on_main))},
+            "pulls/7": {"number": 7, "state": "open", "updated_at": updated, "head": {"sha": "abc12345", "ref": "b"},
+                        "base": {"ref": "main"}},
             "issues/7/comments": [{"body": b, "author_association": a} for b, a in comments],
             "check-runs": {"check_runs": [{"name": n, "status": s, "conclusion": c} for n, s, c in checks]},
             "commits/abc12345/status": {"statuses": []},
-            "actions/runs": {"workflow_runs": [{"name": n, "status": s, "conclusion": c} for n, s, c in runs]},
-            "actions/workflows": {"total_count": workflows},
+            "actions/runs": {"workflow_runs": [{"name": n, "status": s, "conclusion": c} for n, s, c in runs]
+                                              + [{"name": f"W{w}", "workflow_id": w, "status": "completed", "conclusion": c}
+                                                 for w, c in head]},
+            "actions/workflows": {"total_count": workflows, "workflows": [
+                {"id": w, "name": f"W{w}", "state": "disabled_manually" if w in off else "active"} for w in range(1, 4)]},
         }
         (self.tmp / "answers.json").write_text(json.dumps(answers))
         import subprocess, sys
         from helpers import SCRIPTS
-        r = subprocess.run([sys.executable, str(SCRIPTS / "merge.py"), "7", "-R", "o/r"], env=self.env,
+        (self.tmp / "merged").unlink(missing_ok=True)
+        r = subprocess.run([sys.executable, str(SCRIPTS / "merge.py"), "7", "-R", "o/r", *args], env=self.env,
                            cwd=self.tmp, capture_output=True, text=True, timeout=60)
         merged = (self.tmp / "merged").exists()
         return r.returncode, merged, r.stdout
@@ -94,6 +110,60 @@ class Merge(Case):
                                        comments=[("Held for a joke", "NONE"), ("Held: wait", "OWNER"), ("Released", "OWNER")])
         self.assertEqual((code, merged), (0, True), out)
         self.assertIn("sha=abc12345", (self.tmp / "merged").read_text())
+
+
+class RedBase(Merge):
+    test_nothing_unfinished_failed_or_held_merges = test_a_green_pull_request_merges_at_the_commit_read = None
+
+    # MEASURES (function): while a workflow on main is failing, nothing else is merged onto it, and the run is linked
+    # IF RED (2): hold the plugin release; failures pile up on main and every branch inherits them
+    # SEEN RED: fleet-plugin/scripts/merge.py: `    if blocking:` -> `    if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py
+    def test_a_red_main_stops_merges(self):
+        for result in ("failure", "timed_out", "startup_failure"):
+            code, merged, out = self.merge(on_main=[(1, result), (2, "success")])
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn("main is red: W1 (https://x/run/0). Fix that first; a pull request that passes", out)
+
+    # MEASURES (function): only each workflow's newest run that says something decides whether main is red
+    # IF RED (2): fix the choice of run; fixed failures would block, or cancelled runs would hide real ones
+    # SEEN RED: fleet-plugin/scripts/merge.py: `flow in decided or` -> ``
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py
+    def test_the_newest_run_that_says_something_decides(self):
+        self.assertEqual(self.merge(on_main=[(1, "success"), (1, "failure")])[:2], (0, True))
+        for hiding in ("cancelled", "skipped", None):
+            self.assertEqual(self.merge(on_main=[(1, hiding), (1, "failure")])[:2], (1, False), hiding)
+
+    # MEASURES (function): a run GitHub never started, and a workflow that is turned off, do not block
+    # IF RED (2): fix the reading; a busy day at GitHub would stop every merge
+    # SEEN RED: fleet-plugin/scripts/merge.py: `(result in RED and ran_a_step(repo, run))` -> `result in RED`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py
+    def test_a_run_that_never_started_does_not_block(self):
+        never = [{"name": "Set up job", "conclusion": "failure"}, {"name": "Build", "conclusion": "skipped"}]
+        for jobs in (None, [], never):
+            self.assertEqual(self.merge(on_main=[(1, "failure")], jobs={0: jobs})[:2], (0, True), jobs)
+        self.assertEqual(self.merge(on_main=[(1, "failure")], off=[1])[:2], (0, True))
+
+    # MEASURES (function): the pull request that passes the failing workflow is the one that may merge
+    # IF RED (1): fix it at once; the fix for a red main could never be merged
+    # SEEN RED: fleet-plugin/scripts/merge.py: `        if run["workflow_id"] in passed:` -> `        if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py
+    def test_the_fix_may_merge(self):
+        self.assertEqual(self.merge(on_main=[(1, "failure")], head=[(1, "success")])[:2], (0, True))
+        self.assertEqual(self.merge(on_main=[(1, "failure")], head=[(2, "success")])[:2], (1, False))
+
+    # MEASURES (function): a fix for a workflow that only runs after a merge is let through by name, and it is said
+    # IF RED (2): fix --fixes; such a workflow could never be repaired through a pull request
+    # SEEN RED: fleet-plugin/scripts/merge.py: `        if run["name"] in fixes:` -> `        if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py
+    def test_fixes_lets_one_through_by_name(self):
+        both = [(1, "failure"), (2, "failure")]
+        code, merged, out = self.merge(on_main=both, args=["--fixes", "W1"])
+        self.assertEqual((code, merged), (1, False), out)
+        self.assertIn("main is red: W2", out)
+        code, merged, out = self.merge(on_main=both, args=["--fixes", "W1", "--fixes", "W2"])
+        self.assertEqual((code, merged), (0, True), out)
+        self.assertIn("Letting through the red W1", out)
 
 
 class Variables(Case):

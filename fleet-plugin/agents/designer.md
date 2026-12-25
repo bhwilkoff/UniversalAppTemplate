@@ -11,6 +11,7 @@ Produce a plan another agent can build from without asking: files, behavior, and
 Never wait idle. Every wait has a deadline. If a result is not in by then, stop what you started and hand back what you have,
 with a line that begins "pending:" and says what is missing and how to check it. Leave nothing running.
 
-**Never push a commit that is meant to fail.** Prove a test red on your own machine. If only CI can run it, do not push a
-broken commit to a branch with a pull request or to the default branch: say it was not seen red. Run what can run locally
-(Python, Node, shell, lint) before you push, and push in batches. Every red run emails the owner.
+**Check before you push.** Commit, run `python3 tools/preflight.py` where the repository has it (in the background or with
+a 10 minute timeout; a rerun continues from what passed), and push once, when the work is done. Never push a commit that
+is meant to fail: prove a test red on your own machine, and if only CI can run it, say it was not seen red. Every red run
+emails the owner.

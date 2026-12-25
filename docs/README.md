@@ -57,6 +57,7 @@ fits.
 **04. Seeing it work**
 
 - `AUTONOMOUS-FLEET-TESTING.md`: the method. The ladder, the bench and its roles, leases, leaving the room as you found it, honest verdicts.
+- `BEFORE-YOU-PUSH.md`: the one command that runs here what GitHub would run, what each thing it says means, parking unfinished work, and the red-main rule.
 - `TESTING.md`: what a test is for, its card, and the proof that it can fail.
 - `DESIGN-COPY-REVIEW.md`: the questions a second reader answers about a changed screen or sentence.
 - `DEVICE-HARNESSES.md`: the catalog. Every platform's tools, commands and traps.

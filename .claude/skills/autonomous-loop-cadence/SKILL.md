@@ -27,7 +27,8 @@ Single-platform project: use `feature-shipping-discipline` instead.
    unverified fix on another.
 3. **Verify by external observation** (glass, audio meter, re-downloaded
    artifact, store API). The agent is never the tester.
-4. **Commit and push the verified unit.** `git commit -F` with a quoted
+4. **Commit, check, and push the verified unit.** Run `python3 tools/preflight.py`
+   after the commit and before the push (`docs/BEFORE-YOU-PUSH.md`). `git commit -F` with a quoted
    heredoc (`<<'EOF'`), never `-m` with backticks. Quote the owner's
    request verbatim.
 5. **Log** in the session entry: verified vs merely fixed vs shipped.

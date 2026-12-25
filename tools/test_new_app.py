@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # The tests that read the folders new_app.py changes.
 AFTER = ["test_template_sync.py", "test_agentweb.py", "test_runs_of_show.py", "test_agent_files.py",
-         "test_outside_skills.py", "test_skill_licenses.py"]
+         "test_outside_skills.py", "test_skill_licenses.py", "test_preflight.py"]
 
 
 def copy_of_template(to: Path, origin: str) -> Path:
@@ -80,6 +80,8 @@ class FreshCopy(unittest.TestCase):
         for name in AFTER:
             r = subprocess.run([sys.executable, str(self.app / "tools" / name)], capture_output=True, text=True,
                                timeout=240, env={**os.environ, "CI": ""})
+            if r.returncode == 75 and not os.environ.get("CI"):
+                continue        # a browser test that waits while this computer is busy; CI runs it
             self.assertEqual(r.returncode, 0, f"{name}: {(r.stdout + r.stderr)[-600:]}")
 
     # MEASURES (feature): a new app opens with the fleet's brief, guards, and commands, with nothing to install by hand
@@ -89,6 +91,23 @@ class FreshCopy(unittest.TestCase):
         settings = json.loads((self.app / ".claude/settings.json").read_text())
         self.assertIs(settings["enabledPlugins"].get("fleet@universal-app-skills"), True)
         self.assertIn("universal-app-skills", settings["extraKnownMarketplaces"])
+
+
+    # MEASURES (feature): a new app's push waits for its checks, with nothing to turn on by hand
+    # IF RED (2): hold the merge; copies would push unchecked work and be mailed a failure for it
+    # SEEN RED: tools/new_app.py: `"config", "core.hooksPath", ".githooks"]` -> `"config", "--get", "core.hooksPath"]`
+    def test_the_copy_turns_the_git_hooks_on(self):
+        got = subprocess.run(["git", "-C", str(self.app), "config", "core.hooksPath"], capture_output=True, text=True)
+        self.assertEqual(got.stdout.strip(), ".githooks")
+        self.assertIn("core.hooksPath", self.done.stdout)
+
+    # MEASURES (function): a new app's list of checks names no workflow the copy no longer has
+    # IF RED (2): hold the merge; every push from a new app would be refused on day one
+    # SEEN RED: tools/new_app.py: `    drop_checks(root, gone)` -> `    pass`
+    def test_the_copys_checks_match_its_workflows(self):
+        r = subprocess.run([sys.executable, str(self.app / "tools/preflight.py"), "--verify"],
+                           capture_output=True, text=True, timeout=60, cwd=self.app)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 class InTheTemplate(unittest.TestCase):

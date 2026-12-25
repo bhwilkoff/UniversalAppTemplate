@@ -7,10 +7,12 @@ Run once, in your copy, then commit:
 
 It removes the fleet plugin's source (your copy already turns the published
 plugin on in .claude/settings.json), the template's research and building
-notes, and itself. A link to a removed page is pointed at the template on
+notes, and itself. It turns on the Git hooks, so nothing is pushed before it
+passed here (docs/BEFORE-YOU-PUSH.md). A link to a removed page is pointed at the template on
 GitHub, so no link goes dead. It refuses to run in the template.
 """
 import argparse
+import json
 import os
 import re
 import shutil
@@ -61,6 +63,18 @@ def rewritten(root: Path, path: Path, gone: set[str]) -> str | None:
     return None if new == text else new
 
 
+def drop_checks(root: Path, gone: set[str]) -> None:
+    """Take out of tools/preflight.json what belongs to the workflows this removes."""
+    path = root / "tools/preflight.json"
+    if not path.is_file():
+        return
+    names = {Path(g).name for g in gone if g.startswith(".github/workflows/")}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["checks"] = [c for c in data.get("checks", []) if c.get("workflow") not in names]
+    data["github_only"] = {k: v for k, v in data.get("github_only", {}).items() if k not in names}
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dry-run", action="store_true")
@@ -92,6 +106,12 @@ def main(argv=None) -> int:
             shutil.rmtree(p)
     for rel in files:
         (root / rel).unlink(missing_ok=True)
+    drop_checks(root, gone)
+    hooks = subprocess.run(["git", "-C", str(root), "config", "core.hooksPath", ".githooks"], capture_output=True, text=True)
+    if hooks.returncode:
+        print("The Git hooks are not on. In your copy, run: git config core.hooksPath .githooks")
+    else:
+        print("Turned on the Git hooks (core.hooksPath is .githooks): a push waits until it passed here.")
     return 0
 
 
