@@ -5,6 +5,7 @@
 
 Each case plants a small repository with one product file and one test, then runs the real tool on it.
 """
+import os
 import subprocess
 import sys
 import tempfile
@@ -34,8 +35,9 @@ class TestProof(unittest.TestCase):
         (root / name).write_text(test)
         return root
 
-    def tool(self, root, *args):
-        r = subprocess.run([sys.executable, str(TOOL), "--root", str(root), *args], capture_output=True, text=True)
+    def tool(self, root, *args, env=None):
+        r = subprocess.run([sys.executable, str(TOOL), "--root", str(root), *args], capture_output=True, text=True,
+                           env={**os.environ, **(env or {})})
         return r.returncode, r.stdout + r.stderr
 
     def refused(self, words, test, **kw):
@@ -241,12 +243,24 @@ class TestProof(unittest.TestCase):
 
     # MEASURES (function): a test this machine cannot prove is named, not passed over
     # IF RED (2): hold the merge; Swift and Kotlin tests would look proved when nothing ran them
-    # SEEN RED: tools/testproof.py: `{sum(map(len, left.values()))} NOT PROVED HERE` -> `all good`
+    # SEEN RED: tools/testproof.py: `{sum(map(len, left.values())) + len(not_here)} NOT PROVED HERE` -> `all good`
     def test_what_was_not_proved_is_said(self):
         code, out = self.tool(self.repo(HEAD + CARD + GOOD), "prove", "--runner", "python3")
         self.assertEqual(code, 0, out)
         self.assertIn("1 NOT PROVED HERE", out)
         self.assertIn("need `node shop.test.js`", out)
+
+    # MEASURES (function): a test that cannot run on this computer does not hold a push, and is named; CI still fails it
+    # IF RED (2): hold the merge; a new owner with no test browser could not push a change to a page
+    # SEEN RED: tools/testproof.py: `green[cmd][0] == NOT_HERE and not` -> `False and not`
+    # RUN: python3 tools/test_testproof.py -k test_a_test_this_computer_cannot_run_is_left_to_ci
+    def test_a_test_this_computer_cannot_run_is_left_to_ci(self):
+        root = self.repo(HEAD + CARD + GOOD + "console.log('no browser here'); process.exit(75);\n")
+        code, out = self.tool(root, "prove", env={"CI": ""})
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 NOT PROVED HERE", out)
+        self.assertRegex(out, r"(?m)^SKIP .*no browser here")
+        self.assertEqual(self.tool(root, "prove", env={"CI": "true"})[0], 1)
 
     # MEASURES (function): code that no longer loads is not taken for a test that noticed
     # IF RED (3): stop trusting every proof made since; any typo would count as a proof
