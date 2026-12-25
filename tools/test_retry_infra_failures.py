@@ -230,7 +230,7 @@ class Sweep(unittest.TestCase):
 
     # MEASURES (function): a run someone stopped while our own step was running stays stopped
     # IF RED (2): fix the shape check before the wait; the sweep would undo a person's cancel
-    # SEEN RED: tools/retry_infra_failures.py: `if supersession_shape(repo, run["id"]) is None:` -> `if False:`
+    # SEEN RED: tools/retry_infra_failures.py: `if by_hand(run) or supersession_shape(repo, run["id"]) is None:` -> `if by_hand(run):`
     def test_a_cancelled_run_stopped_midway_is_left_alone(self):
         slept = []
         job = {"conclusion": "cancelled", "steps": [{"name": "Set up job", "conclusion": "success"},
