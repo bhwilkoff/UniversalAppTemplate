@@ -75,6 +75,14 @@ for (const inperson of [false, true]) {
   });
 }
 
+test('taking every pick off is no answer, so it brings no results', async () => {
+  const r = await room(false);
+  const ann = await r.join('Ann', 'panel');
+  await r.ask({ kind: 'multi', prompt: 'Any?', choices: ['a', 'b'], seeAfter: true });
+  await r.say(ann, { t: 'answer', id: r.host.last('room').room.question.id, picks: [] });
+  assert.deepEqual(leaked(ann), []);
+});
+
 test('a second device that leads a room in person has the results', async () => {
   const r = await room(true);
   const second = await r.join('Second', 'panel', { key: r.key }), ann = await r.join('Ann', 'panel');

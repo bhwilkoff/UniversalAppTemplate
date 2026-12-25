@@ -107,7 +107,9 @@ export function anonymous(pub) {
 // worker sends the leader's devices everything.
 export function seesAnswers(room, pid) {
   const q = room.question;
-  return !q || !!q.reveal || (!!q.seeAfter && !!room.answers[pid]);
+  const a = room.answers[pid];
+  // Every pick taken off again is no answer.
+  return !q || !!q.reveal || (!!q.seeAfter && !!a && !(a.picks && !a.picks.length));
 }
 // A view for everyone else: how many have answered, and nothing they answered.
 export function withoutAnswers(view) {

@@ -25,7 +25,8 @@ async function phone(q) {
   const host = await W.hello(code, { secret: 'host'.padEnd(20, code), name: 'Host', role: 'panel' });
   await W.say(code, host, { t: 'start', title: 'T' });
   await W.say(code, host, Object.assign({ t: 'ask' }, q));
-  const server = W.connect(code), up = [];
+  let server = W.connect(code);
+  const up = [];
   let socket = null, read = 0, mine = null;
   const env = {
     WebSocket: class { constructor() { this.readyState = 1; socket = this; } send(d) { up.push(d); } close() {} },
@@ -40,7 +41,15 @@ async function phone(q) {
   vm.runInContext(SRC, env);
   const client = env.RoomClient.connect({ code, role: 'panel', on: { welcome: (m) => { mine = m.mine; }, mine: (m) => { mine = m; } } });
   const p = {
-    code, host, client, server,
+    code, host, client,
+    // The line dies with everything on it, and the client connects again.
+    async drop() {
+      up.length = 0; socket.onclose();
+      server = W.connect(code); read = 0;
+      await new Promise((res) => setTimeout(res, 5));
+      socket.onopen();
+      await p.settle();
+    },
     id: () => W.object(code).room.room.question.id,
     held: () => W.object(code).room.room.answers,
     // What the page's next press is worked out from.
@@ -76,6 +85,35 @@ test('a last change that takes a pick off is not lost', async () => {
   await p.settle();
   assert.deepEqual(only(p).picks, [2]);
   assert.deepEqual(p.mine(), { picks: [2] });
+});
+
+test('taking off the only pick, then pressing another, keeps only the other', async () => {
+  const p = await phone(MULTI);
+  await press(p, 1); await p.settle();
+  await press(p, 1); await press(p, 2);
+  await p.settle();
+  assert.deepEqual(only(p).picks, [2]);
+  assert.deepEqual(p.mine(), { picks: [2] });
+});
+
+test('a change the line dropped with is sent again on reconnecting', async () => {
+  const p = await phone(MULTI);
+  await press(p, 1); await p.settle();
+  await press(p, 3);
+  await p.drop();
+  assert.deepEqual(only(p).picks, [1, 3]);
+  assert.deepEqual(p.mine(), { picks: [1, 3] });
+});
+
+test('a change lost with the line does not overwrite a newer one from another device', async () => {
+  const p = await phone({ kind: 'choice', prompt: 'Which?', choices: ['a', 'b', 'c'] });
+  p.client.send({ t: 'answer', id: p.id(), choice: 1 }); await p.settle();
+  p.client.send({ t: 'answer', id: p.id(), choice: 2 }); await tick();
+  const other = await W.hello(p.code, { secret: '07'.repeat(16), name: '', role: 'stage' });
+  await W.say(p.code, other, { t: 'answer', id: p.id(), choice: 3 });
+  await p.drop();
+  assert.equal(only(p).choice, 3);
+  assert.deepEqual(p.mine(), { choice: 3 });
 });
 
 test('an earlier answer coming back late does not replace the newer one on screen', async () => {

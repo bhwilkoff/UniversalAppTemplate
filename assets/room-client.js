@@ -34,8 +34,6 @@
       var answer = JSON.parse(JSON.stringify(m));
       delete answer.t; delete answer.id;
       m = Object.assign({}, m, { n: ++asked });
-      // Nothing chosen is refused by the room, so it is never shown as chosen.
-      if (Object.keys(answer).every(function (k) { return Array.isArray(answer[k]) && !answer[k].length; })) return m;
       waiting.push({ n: asked, id: m.id, answer: answer });
       // After the press that sent it has finished with what was there before.
       Promise.resolve().then(function () { if (waiting.length && on.mine) on.mine(latest()); });
@@ -61,7 +59,15 @@
           // what is still queued is about to go.
           var q = queue; queue = [];
           var queued = q.map(function (s) { return JSON.parse(s).n; });
+          var lost = waiting.filter(function (w) { return queued.indexOf(w.n) < 0; }), last = lost[lost.length - 1];
           waiting = waiting.filter(function (w) { return queued.indexOf(w.n) >= 0; });
+          // The newest one goes again, unless a newer one is about to, or the
+          // room holds something this connection never sent: another device's.
+          var held = function (x, id) { return JSON.stringify(x && x.id === id ? x.answer : null); };
+          if (!waiting.length && last && [told].concat(lost).some(function (x) { return held(x, last.id) === held(m.mine, last.id); })) {
+            waiting = [last];
+            q.push(JSON.stringify(Object.assign({ t: 'answer', id: last.id, n: last.n }, last.answer)));
+          }
           told = m.mine;
           if (waiting.length) m.mine = latest();
           if (on.welcome) on.welcome(m);
