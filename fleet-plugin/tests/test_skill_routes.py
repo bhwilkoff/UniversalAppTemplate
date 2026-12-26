@@ -16,6 +16,9 @@ SKILLS = TEMPLATE / ".claude" / "skills"
 DATA = json.loads((PLUGIN / "routes.json").read_text())
 ROUTER = skill_routes.Router(DATA)
 KUI = {"screen", "review", "system"}         # the killer-ui commands that do a design skill's job
+OLDER_APPLE_NAMES = {"callkit-voip", "cloudkit-sync", "codable-patterns", "eventkit-calendar", "homekit-matter",
+                     "ios-security", "live-activities", "mapkit-location", "metrickit-diagnostics", "musickit-audio",
+                     "passkit-wallet", "pencilkit-drawing", "photos-camera-media", "realitykit-ar"}
 
 
 def own_skills():
@@ -64,17 +67,15 @@ class EverySkill(unittest.TestCase):
         named = {s for source in sources for s in source.get("formerly_copied", [])}
         self.assertEqual(sorted(named - routed_names()), [])
 
-    # MEASURES (function): a skill installed on this machine from a marketplace the template uses, new or
-    # renamed by its author, is noticed before agents work without it. It skips where none is installed, as in CI.
+    # MEASURES (function): a skill installed here from a marketplace the template uses, or a name all-ios-skills
+    # 2.0.0 installs under, has a row. CI has nothing installed, so there the older names are what it checks.
     # IF RED (2): give it a row: its own, or `same_as` when it is another name for a routed skill
     # SEEN RED: fleet-plugin/routes.json: `{"skill": "callkit-voip",` -> `{"skill": "callkit-voipx",`
     def test_every_installed_skill_has_a_route(self):
         ours = json.loads((TEMPLATE / ".claude" / "settings.json").read_text())["extraKnownMarketplaces"]
         present = {p.parent.name for key, folder in skill_routes.installs().items() if key.split("@")[-1] in ours
                    for p in folder.glob("skills/*/SKILL.md") if "disable-model-invocation: true" not in p.read_text()}
-        if not present:
-            self.skipTest("no skill from the template's marketplaces is installed here")
-        self.assertEqual(sorted(present - routed_names()), [])
+        self.assertEqual(sorted((present | OLDER_APPLE_NAMES) - routed_names()), [])
 
 
 class Table(unittest.TestCase):
