@@ -5,7 +5,10 @@
 after a failed check merged anyway. merge_guard.py sends every merge here. Reads through REST with
 the signed-in `gh`, then squash-merges the exact commit it read. Nothing merges onto a red base: while
 a workflow's last run on the base branch failed, only a pull request that passes that workflow may
-merge, or one let through by name with --fixes for a workflow that runs only after a merge.
+merge, or one let through by name with --fixes for a workflow that runs only after a merge. Nor does a
+change merge when nobody who worked on it loaded the skills its files need (routes.json).
+
+    python3 merge.py for-pr 12 -R owner/name    # say which skills a pull request needs; merges nothing
 """
 import argparse
 import datetime as dt
@@ -13,7 +16,12 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common  # noqa: E402
+import skill_routes  # noqa: E402
 
 PASSED = {"success", "neutral", "skipped"}
 SETTLE = 120    # seconds a new head may take to start its workflows
@@ -21,6 +29,8 @@ INSIDERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 RED = {"failure", "timed_out", "startup_failure"}
 HARNESS = {"Set up job", "Complete job"}     # steps GitHub adds itself
 RERUN_DAYS = 30                              # GitHub cannot run an older run again
+SKILLS_LINE = re.compile(r"^Skills:[ \t]*(.+)$", re.M)
+MIN_LINES = 5                                # a smaller change to one kind of file asks for no skill
 
 
 def gh(path, *args):
@@ -107,6 +117,71 @@ def red_on(repo, branch, now):
     return sorted(red, key=lambda r: r["name"])
 
 
+def skills_needed(repo, pr, router, at_least=MIN_LINES):
+    """[(skill, SKILL.md or None, files)] the pull request's changed files need and this computer can name."""
+    changes = []
+    for f in pages(f"repos/{repo}/pulls/{pr['number']}/files"):
+        if f.get("status") == "removed":
+            continue
+        added = [line[1:] for line in (f.get("patch") or "").splitlines() if line.startswith("+")]
+        changes.append((f["filename"], "\n".join(added), f.get("additions", 0) + f.get("deletions", 0)))
+    where = skill_routes.Where(router)
+    out = []
+    for skill, _, files in skill_routes.needed_by(router, changes, at_least)[0]:
+        found = where(skill)
+        if found:
+            out.append((skill, found[1], files))
+    return out
+
+
+def skills_loaded(repo, pr, router):
+    """The skills named on a `Skills:` line in the commits, the description, or an insider's comment,
+    and those this computer recorded for its commits."""
+    commits = pages(f"repos/{repo}/pulls/{pr['number']}/commits")
+    texts = [c["commit"]["message"] for c in commits] + [pr.get("body") or ""]
+    texts += [c.get("body") or "" for c in pages(f"repos/{repo}/issues/{pr['number']}/comments")
+              if c.get("author_association") in INSIDERS]
+    named = [word for text in texts for line in SKILLS_LINE.findall(text.replace("\r", ""))
+             for word in re.findall(r"[\w:.-]+", line)]
+    shas = {c.get("sha") for c in commits}
+    try:
+        with open(common.state_dir() / "skills" / "commits.jsonl") as f:
+            for row in f:
+                record = json.loads(row)
+                if record.get("head") in shas:
+                    named += record.get("skills") or []
+    except (OSError, ValueError):
+        pass
+    return {router.name(n.strip(".")) for n in named}
+
+
+def unread_skills(repo, pr):
+    """Why the skills check holds the pull request, or None. A table that cannot be read stops no merge."""
+    try:
+        router = skill_routes.load()
+        since = router.limits.get("merge_since")
+    except (OSError, ValueError, KeyError, TypeError, re.error) as err:
+        print(f"The skills check was skipped: the routing table cannot be read ({type(err).__name__}).")
+        return None
+    head = pr.get("head") or {}
+    if (not since or (pr.get("created_at") or "") < since or (pr.get("user") or {}).get("type") == "Bot"
+            or (head.get("ref") == "fleet/template-sync" and (head.get("repo") or {}).get("full_name") == repo)):
+        return None
+    needed = skills_needed(repo, pr, router)
+    if not needed:
+        return None
+    loaded = skills_loaded(repo, pr, router)
+    missing = [n for n in needed if not router.met(n[0], loaded)]
+    if not missing:
+        return None
+    said = "; ".join(f"{files[0]}" + (f" (and {len(files) - 1} more)" if len(files) > 1 else "")
+                     + f" needs {skill}" for skill, _, files in missing)
+    read = ", ".join(path or skill for skill, path, _ in missing)
+    return (f"{said}, and nobody who worked on this loaded it. Launch fleet:reviewer: `Review {repo}#{pr['number']} "
+            f"against these skills: {read}`. Fix what it finds, then comment `Skills: "
+            f"{', '.join(s for s, _, _ in missing)}` and what it found, and merge again")
+
+
 def waiting(repo, pr, now, fixes=()):
     """Why the pull request may not merge yet, or None."""
     sha = pr["head"]["sha"]
@@ -147,10 +222,35 @@ def waiting(repo, pr, now, fixes=()):
         return (f"{base} is red: {', '.join(r['name'] for r in blocking)} ({', '.join(r['url'] for r in blocking)}). "
                 "Fix that first; a pull request that passes the same workflow may merge. If this one fixes a "
                 f'workflow no pull request runs, merge it with --fixes "{blocking[0]["name"]}"')
-    return None
+    return unread_skills(repo, pr)
+
+
+def for_pr(argv):
+    ap = argparse.ArgumentParser(prog="merge.py for-pr", description="The skills a pull request's files need.")
+    ap.add_argument("number", type=int)
+    ap.add_argument("-R", "--repo")
+    a = ap.parse_args(argv)
+    try:
+        repo = a.repo or this_repository()
+        router = skill_routes.load()
+        pr = gh(f"repos/{repo}/pulls/{a.number}")
+        needed = skills_needed(repo, pr, router, at_least=0)
+        loaded = skills_loaded(repo, pr, router) if needed else set()
+        for skill, path, files in needed:
+            print(f"{skill} ({'loaded' if router.met(skill, loaded) else 'not loaded'}): {path or 'no file here'}")
+            print("  for " + ", ".join(files[:5]) + (f" and {len(files) - 5} more" if len(files) > 5 else ""))
+        if not needed:
+            print(f"No skill is needed for {repo}#{a.number}.")
+        return 0
+    except (RuntimeError, OSError, subprocess.TimeoutExpired, KeyError, ValueError) as err:
+        print(f"Not done: {err}")
+        return 1
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["for-pr"]:
+        return for_pr(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("number", type=int)
     ap.add_argument("-R", "--repo")
