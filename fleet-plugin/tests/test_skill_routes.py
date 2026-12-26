@@ -16,6 +16,9 @@ SKILLS = TEMPLATE / ".claude" / "skills"
 DATA = json.loads((PLUGIN / "routes.json").read_text())
 ROUTER = skill_routes.Router(DATA)
 KUI = {"screen", "review", "system"}         # the killer-ui commands that do a design skill's job
+OLDER_APPLE_NAMES = {"callkit-voip", "cloudkit-sync", "codable-patterns", "eventkit-calendar", "homekit-matter",
+                     "ios-security", "live-activities", "mapkit-location", "metrickit-diagnostics", "musickit-audio",
+                     "passkit-wallet", "pencilkit-drawing", "photos-camera-media", "realitykit-ar"}
 
 
 def own_skills():
@@ -27,6 +30,11 @@ def own_skills():
     for path in sorted(SKILLS.glob("*/SKILL.md")):
         if "disable-model-invocation: true" not in path.read_text() and path.parent.name not in theirs:
             yield path.parent.name, description(path)
+
+
+def routed_names():
+    """Every name the table answers to: a row, another name for one, or an Apple bundle's skill."""
+    return {r["skill"] for r in DATA["routes"]} | set(ROUTER.home)
 
 
 @unittest.skipUnless(SKILLS.is_dir(), "the plugin build has no skills beside it")
@@ -50,6 +58,24 @@ class EverySkill(unittest.TestCase):
             if triggers and name not in [s for s, _ in ROUTER.for_brief("", triggers)]:
                 missed.append(name)
         self.assertEqual(missed, [])
+
+    # MEASURES (function): an Apple skill the template once held a copy of, and now installs from its author, still has a row
+    # IF RED (2): add it to `swift.plugins` or as a `same_as` row in the same pull request
+    # SEEN RED: fleet-plugin/routes.json: `"ios-hardware-skills@swift-ios-skills": ["accessorysetupkit",` -> `"ios-hardware-skills@swift-ios-skills": [`
+    def test_every_outside_skill_has_a_route(self):
+        sources = json.loads((SKILLS / "OUTSIDE-SKILLS.json").read_text())["sources"].values()
+        named = {s for source in sources for s in source.get("formerly_copied", [])}
+        self.assertEqual(sorted(named - routed_names()), [])
+
+    # MEASURES (function): a skill installed here from a marketplace the template uses, or a name all-ios-skills
+    # 2.0.0 installs under, has a row. CI has nothing installed, so there the older names are what it checks.
+    # IF RED (2): give it a row: its own, or `same_as` when it is another name for a routed skill
+    # SEEN RED: fleet-plugin/routes.json: `{"skill": "callkit-voip",` -> `{"skill": "callkit-voipx",`
+    def test_every_installed_skill_has_a_route(self):
+        ours = json.loads((TEMPLATE / ".claude" / "settings.json").read_text())["extraKnownMarketplaces"]
+        present = {p.parent.name for key, folder in skill_routes.installs().items() if key.split("@")[-1] in ours
+                   for p in folder.glob("skills/*/SKILL.md") if "disable-model-invocation: true" not in p.read_text()}
+        self.assertEqual(sorted((present | OLDER_APPLE_NAMES) - routed_names()), [])
 
 
 class Table(unittest.TestCase):
@@ -110,9 +136,15 @@ class Table(unittest.TestCase):
         self.assertEqual(sorted(skills), sorted(set(skills)))
         for r in DATA["routes"]:
             for other in [*r.get("satisfied_by", []), *([r["same_as"]] if "same_as" in r else [])]:
-                self.assertIn(other, set(skills) | KUI, r["skill"])
+                self.assertIn(other, set(skills) | set(ROUTER.home) | KUI, r["skill"])
             for pattern in [*r.get("words", []), *r.get("prompt_words", []), *r.get("code", [])]:
                 re.compile(pattern)
+
+    # MEASURES (function): loading a skill by its author's older name counts as loading the current one
+    # IF RED (2): fix the `same_as` row; an agent that loaded the skill would still be refused
+    # SEEN RED: fleet-plugin/routes.json: `"same_as": "callkit"` -> `"same_as": "cloudkit"`
+    def test_older_names_count(self):
+        self.assertTrue(ROUTER.met("callkit", {ROUTER.name("all-ios-skills:callkit-voip")}))
 
     # MEASURES (function): every Apple framework skill the table can name has the bundle that loads it
     # IF RED (2): add the skill to its bundle; agents would be told a name that does not load
