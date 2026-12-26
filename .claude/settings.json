@@ -1,17 +1,21 @@
 {
+  "skillListingBudgetFraction": 0.03,
+  "skillListingMaxDescChars": 320,
   "extraKnownMarketplaces": {
     "swift-ios-skills": {
       "source": {
         "source": "github",
         "repo": "dpearson2699/swift-ios-skills"
-      }
+      },
+      "autoUpdate": true
     },
     "universal-app-skills": {
       "source": {
         "source": "github",
         "repo": "bhwilkoff/universal-app-skills",
         "ref": "v1"
-      }
+      },
+      "autoUpdate": true
     }
   },
   "enabledPlugins": {
