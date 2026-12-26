@@ -149,6 +149,10 @@ marketplace and enables the plugins in its settings, and carries no copies of
 the owner's skills. Copies were removed from each app only after the plugins
 were seen loading in a cloud session.
 
+**A new skill gets a row in `fleet-plugin/routes.json` in the same pull request.** The fleet plugin names
+each piece of work's skills from that table; a skill with no row is one no agent is told about, and the
+plugin's tests fail on it.
+
 *Incident:* a plugin marketplace declared only in a repository's settings did
 not load in cloud sessions, while plugins added to the owner's account did.
 Add the plugins to the account as well, and check in a real cloud session

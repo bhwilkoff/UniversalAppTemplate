@@ -16,6 +16,7 @@ The first line is needed once on a machine that has never added the marketplace;
 | `/fleet:runner`, `mac-runner on`, `off`, `status` | Lends this Mac to your own GitHub compile jobs, one at a time. See "The Mac as a runner" |
 | `/fleet:upstream` | Opens a template pull request for a lesson learned in an app, and leaves the app's copy alone |
 | `fleet:builder`, `fleet:device`, `fleet:reviewer`, `fleet:designer`, `fleet:debugger`, `fleet:deep`, `fleet:logs`, `fleet:test-judge` | Agents with a fixed model and effort |
+| Skill guard | Names the skills a piece of work needs (`routes.json`) when a prompt arrives and when an agent starts, and refuses a first write to a file whose skill is not loaded, once (a long write goes through and is told). `merge.py` checks that somebody loaded them. An app's own rows go in its `.claude/skill-routes.json` |
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
 | Device guard | Denies a command that addresses a bench device without a lease (`scripts/lease.py`), an `adb` that names no device, and any command that touches a device marked never. Where `mac_focus` is `"never"`, also applies `scripts/mac/focus_rules.py` |
 | Wait guard | Denies a wait with no deadline: a loop that sleeps with no counter, clock, or `timeout`; any wait over two hours; and a dev server, `tail -f`, or `gh run watch` that nothing ends. The refusal gives the bounded form |
@@ -119,7 +120,7 @@ This prevents accidents. It is not proof that the owner answered: an agent that 
 
 ## Not covered
 
-These are guard rails, not a sandbox. Agents started by a workflow script or a skill with `context: fork` do not go through the Agent tool. What a script does inside (a simulator it starts, a device it defaults to) is not seen, and an agent that sets out to get around a guard can.
+These are guard rails, not a sandbox. Agents started by a workflow script or a skill with `context: fork` do not go through the Agent tool: the skill guard's start and write hooks may still reach them, but no brief is matched. What a script does inside (a simulator it starts, a device it defaults to) is not seen, and an agent that sets out to get around a guard can.
 
 ## Tests
 
