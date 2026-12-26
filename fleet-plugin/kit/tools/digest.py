@@ -93,7 +93,7 @@ def git_count(since: dt.datetime, until: dt.datetime) -> int | None:
 
 
 def build(data: dict, usage: dict | None, name: str, start: dt.datetime, end: dt.datetime, tz: ZoneInfo,
-          needs: list[dict] | None, commits: int | None, repo: str) -> str:
+          needs: list[dict] | None, commits: int | None, repo: str, skills: dict | None = None) -> str:
     apps = [a for a in data["apps"] if a.get("kind") == "app" and a.get("active") is not False]
     out = [f"# Fleet digest, {name}", "",
            f"From {clock(start, tz)} to {clock(end, tz)}, {tz.key} time, a Monday to Monday week. "
@@ -143,6 +143,14 @@ def build(data: dict, usage: dict | None, name: str, start: dt.datetime, end: dt
     else:
         out += ["The collected data has no weeks."]
     out += [""]
+    read = skills
+    if read and read.get("writers"):
+        n, of = read["writers_loaded"], read["writers"]
+        rowless = len(read.get("no_row") or [])
+        out += [f"Skills: {n} of {of} agents ({round(100 * n / of)}%) that wrote a file needing a skill loaded one, "
+                f"in the {read['days']} days to {day(read['date'])}."
+                + (f" {plural(rowless, 'skill has', 'skills have')} no row in the routing table." if rowless else "")
+                + f" Source: [`data/skills.json`](https://github.com/{repo}/blob/main/data/skills.json).", ""]
 
     out += ["## Waiting on the owner", ""]
     if needs is None:
@@ -218,11 +226,14 @@ def main(argv=None) -> int:
     data = json.loads(data_path.read_text())
     usage_path = ROOT / "data" / "usage.json"
     usage = json.loads(usage_path.read_text()) if usage_path.exists() else None
+    skills_path = ROOT / "data" / "skills.json"
+    readings = json.loads(skills_path.read_text()).get("readings") if skills_path.exists() else None
     tz = ZoneInfo((data.get("week_config") or {}).get("time_zone", "UTC"))
     now = dt.datetime.now(dt.timezone.utc)
     name, start, end = week_window(args.week, now, tz)
     text = build(data, usage, name, start, end, tz, needs_you(data_path), git_count(start, end),
-                 data.get("fleet_repository") or os.environ.get("GITHUB_REPOSITORY", ""))
+                 data.get("fleet_repository") or os.environ.get("GITHUB_REPOSITORY", ""),
+                 readings[-1] if readings else None)
     if args.stdout:
         print(text)
         return 0
