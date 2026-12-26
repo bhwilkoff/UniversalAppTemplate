@@ -1,6 +1,6 @@
 {
  "about": "Which skill each kind of work needs. need: a write to a matching path (or, with code, matching text) waits until the skill is loaded. hint: named once, never refused. words: named when a brief or a prompt says it. prompt_words: the same, for a person's own prompt only. The order inside a group is its priority. Every folder in .claude/skills has a row.",
- "limits": {"named": 3, "per_refusal": 2, "refusals": 2, "hints": 2, "merge": 4},
+ "limits": {"merge_since": "2026-12-28", "named": 3, "per_refusal": 2, "refusals": 2, "hints": 2, "merge": 4},
  "ignore": ["**/node_modules/**", "**/build/**", "**/dist/**", "**/vendor/**", "**/*.min.js", "**/*.lock", "**/fixtures/**", "**/__pycache__/**", "**/.claude/skills/**"],
  "routes": [
   {"skill": "roku-brightscript-app", "group": "platform", "need": ["roku/**/*.brs", "roku/**/*.xml", "roku/manifest"], "words": ["roku", "brightscript", "scenegraph"]},
