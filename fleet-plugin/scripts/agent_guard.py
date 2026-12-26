@@ -5,7 +5,8 @@ PreToolUse on Agent denies a launch when
   1. no model is named and the agent's definition does not fix one;
   2. it is a fork (which always inherits) from a session not on Sonnet or Haiku;
   3. it would be one more Fable, or Opus, than this machine allows at once;
-  4. it comes from inside a Fable agent.
+  4. it comes from inside a Fable agent;
+  5. this Mac is short of memory, swap, disk, or processor time (mac/devlease.py).
 
 The same script, on SubagentStart, SubagentStop, PostToolUse, PostToolUseFailure,
 and PermissionDenied, keeps the count in ~/.humanshaped/fleet/agents/. SubagentStart
@@ -191,6 +192,13 @@ def check(data: dict) -> None:
             return deny(f"the launch of {agent_type} names no model. {FIX}")
         if not named_model(model):
             return deny(f"'{model}' does not say which model runs. {FIX}")
+
+    lease = common.devlease()
+    short = lease.mac_busy(work="agent")
+    if short:
+        return common.deny(f"Blocked by the fleet resource guard: this Mac is short ({short}), and another agent would "
+                           "make it worse. Do this part yourself without building, or finish what is running and launch "
+                           f"it in a few minutes. `python3 {lease.__file__} machine` shows what is left. {common.SWITCH}")
 
     fam = family(model)
     allowed = limits()

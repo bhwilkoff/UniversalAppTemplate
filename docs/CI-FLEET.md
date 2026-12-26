@@ -27,6 +27,41 @@ GitHub's bot has started a run again and it waits for a Mac, the runner starts t
 as the owner, once. A session that reruns a job by hand does it with the owner's `gh` sign-in.
 This is about the local Mac only: GitHub's own machines retry however GitHub needs.
 
+## Stay within what this computer and GitHub have
+
+The owner, December 25, 2026: "The whole point of a sustainable development process is one that
+understands the resources at its disposal (both locally and cloud-based) and makes sure to stay
+within them." That day a session, two agents, and the Mac runner were all compiling at once. The
+load reached 220 on eight cores, swap was full, and a Kotlin daemon nobody was watching ran for
+more than two hours. Each tool had a limit of its own, and none knew about the others.
+
+**One build at a time on a Mac, whatever it is for, and only when the Mac has room.**
+
+- **One place knows the limits:** `tools/devlease.py`, the same file in every repository and in the
+  fleet plugin. `python3 tools/devlease.py machine` says what is left. A build starts only below a
+  load of one per core, with 20 percent of memory free (4 GB at most), swap under three quarters of
+  memory, and 20 GB of disk.
+  The Mac runner takes a job up to a load of two per core (the owner, December 25, 2026); the one
+  slot is what keeps repositories from building on top of each other.
+- **One slot,** the `mac-heavy` lease. `preflight.py`, the Mac runner, and
+  `devlease.py build` all take it, and it is free again as soon as its holder ends or dies.
+- **A build by hand goes through it:** `python3 tools/devlease.py build -- ./gradlew :app:lintRelease`.
+  It waits up to 10 minutes for room, uses a quarter of the cores, starts no Kotlin daemon, ends after
+  30 minutes (`--minutes`), and stops only what it started. Exit 75 means it never ran. The sizes are
+  set in the environment, so `gradle.properties` stays right for GitHub. A script that calls
+  `xcodebuild` passes on `-jobs "$MAC_BUILD_JOBS"`.
+- **A session cannot forget.** The fleet plugin refuses `gradlew` and `xcodebuild` run directly, and
+  hands back the command to use. Runs on a real device are allowed while the Mac has room and the
+  slot is free. It also refuses to launch an agent when the load is over two per core, memory is
+  under half the build limit, swap is larger than memory, or disk is under 5 GB.
+- **GitHub has limits too.** The session brief prints this Mac's room and the GitHub API requests
+  left. A loop that polls every few seconds can spend the hour's 5,000 by itself, so wait with
+  `gh event listen`, or poll once a minute.
+
+A limit that cannot be measured holds nothing back, a CI machine is never limited, and the owner's
+guards-off switch turns the refusals off. The numbers were chosen for an 8 GB, 8-core Mac and grow
+with the machine; change them in `limits()`, nowhere else.
+
 ## 1. The shared lock is the scarcest resource (D018/D057/D066)
 
 Workflows that mutate a shared accumulator (a catalog JSON, a published DB)
