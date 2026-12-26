@@ -1021,3 +1021,22 @@ that run. The switch is `~/.mac-runner/on`; a setup is `~/.mac-runner/config.jso
 
 **Who was in the room, who gains, who pays:** the owner asked; he keeps his Mac to himself while
 the runner is off; a build error then shows as a failed run on GitHub.
+
+## 071 - One build at a time on a Mac, and only when it has room
+
+**Decision**: `tools/devlease.py` holds the only limits for a shared Mac (load, memory, swap, disk,
+scaled to the machine) and its only build slot (`mac-heavy`). Preflight, the Mac runner, and builds
+by hand (`devlease.py build`) all go through both. The fleet plugin refuses a direct `gradlew` or
+`xcodebuild` build and an agent launched onto a Mac in trouble. The brief prints what this Mac and
+the GitHub API have left.
+
+**Why**: the owner, December 25, 2026, after the load reached 220 with swap full: "How do we make
+sure that this kind of overload doesn't happen again?" Three tools each kept a limit of their own,
+and the builds that did the damage went through none of them.
+
+**How to apply**: change a limit in `limits()`, nowhere else. A repository's own build script starts
+itself through `python3 tools/devlease.py build -- ...`. Local sizes go in the environment, never in
+`gradle.properties`, which GitHub also uses. What cannot be measured holds nothing back.
+
+**Who was in the room, who gains, who pays:** the owner asked; he keeps a Mac that answers while
+agents work; a session waits its turn, and the runner takes a job less often on a busy Mac.

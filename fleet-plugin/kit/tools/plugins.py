@@ -7,8 +7,8 @@ entry in an app's settings is left as it is. A managed plugin on the list is set
 true. One that is off the list is set to false where the app turns it on now, and
 left out otherwise, so the user-level setting governs it.
 
-Each list is the four core plugins plus the plugin of every skill the app `uses`, each with
-the file that shows it. A named file that is gone is an error. Repositories that are not apps
+Each list is the core plugins (the fleet plugin and every skill plugin) plus the Swift bundle of
+every skill the app `uses`, each with the file that shows it. A named file that is gone is an error. Repositories that are not apps
 are entries of kind `tool` like the rest.
 
 It reads each app's settings from its local checkout at origin/<branch> (fetch first)
@@ -39,7 +39,9 @@ def managed(cfg: dict) -> set[str]:
 
 def change(settings: dict, wanted: list[str], cfg: dict) -> dict:
     """The entries to set, as {"enabledPlugins": {...}, "extraKnownMarketplaces": {...}}.
-    Both are empty when the app's settings already match its list."""
+    Both are empty when the app's settings already match its list. The `core` plugins are on in every app,
+    whether its list names them or not, and the owner's marketplace keeps itself up to date."""
+    wanted = list(dict.fromkeys([*cfg.get("core", []), *wanted]))
     unknown = sorted(set(wanted) - managed(cfg))
     if unknown:
         raise ValueError(f"not a plugin this fleet manages: {', '.join(unknown)}")
@@ -52,6 +54,11 @@ def change(settings: dict, wanted: list[str], cfg: dict) -> dict:
     register = {name: {"source": {"source": "github", "repo": repo, **refs.get(name, {})}}
                 for name, repo in markets.items()
                 if name not in known and any(n.endswith(f"@{name}") for n in wanted)}
+    mine = cfg["marketplace"]
+    if any(n.endswith(f"@{mine}") for n in wanted):
+        entry = register.get(mine) or known[mine]
+        if "autoUpdate" not in entry:           # an owner who wrote false keeps it
+            register[mine] = {**entry, "autoUpdate": True}
     return {"enabledPlugins": dict(sorted(enabled.items())), "extraKnownMarketplaces": register}
 
 

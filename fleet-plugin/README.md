@@ -19,6 +19,8 @@ The first line is needed once on a machine that has never added the marketplace;
 | Model guard | Denies an agent launch that names no model, a fork from a costly session, one Fable too many, and a launch from inside a Fable agent |
 | Device guard | Denies a command that addresses a bench device without a lease (`scripts/lease.py`), an `adb` that names no device, and any command that touches a device marked never. Where `mac_focus` is `"never"`, also applies `scripts/mac/focus_rules.py` |
 | Wait guard | Denies a wait with no deadline: a loop that sleeps with no counter, clock, or `timeout`; any wait over two hours; and a dev server, `tail -f`, or `gh run watch` that nothing ends. The refusal gives the bounded form |
+| Build guard | On a Mac somebody works on, denies `gradlew`, `gradle`, or `xcodebuild` that compiles or tests outside `scripts/mac/devlease.py build`, and hands back that command. A run on a real device is allowed unless the Mac is short or a build has the slot. Not seen: a build inside a Python script, or a shell script outside the temporary folders |
+| Resource guard | Denies an agent launch while the Mac is in trouble: load over two per core, or almost no memory, swap, or disk left. The brief prints what this Mac and the GitHub API have left (the template's `docs/CI-FLEET.md`) |
 | Leftovers, `/fleet:cleanup` | Writes down what each command leaves running, stops exactly that when the agent or session ends, and lists in the brief whatever else seems left. See "What sessions leave running" |
 | Commit guard | In a repository with `tools/testproof.py`, denies a commit whose new tests have no card or cannot fail (the template's `docs/TESTING.md`) |
 | Push guard | In a repository with `tools/preflight.json`, denies `git push` of a commit whose checks have not passed here and that is not parked, and says what to run (`docs/BEFORE-YOU-PUSH.md`) |
@@ -52,7 +54,7 @@ mac-runner off          # no new job; a running one finishes
 mac-runner off --now    # stop the running one and run it again on GitHub
 ```
 
-"Runner on" and "runner off", said to Claude, mean these commands. It stays on through sleep and restarts (a launch agent that starts at login) until it is turned off. One job at a time, at low priority, with `xcodebuild -jobs 2`, and none while on battery, short of memory or disk, or loaded.
+"Runner on" and "runner off", said to Claude, mean these commands. It stays on through sleep and restarts (a launch agent that starts at login) until it is turned off. One job at a time, at low priority, with `xcodebuild -jobs 2`, and none while on battery, while a local build is running, or while the Mac is short of memory, swap, disk, or processor time. A job holds the same `mac-heavy` slot local builds take, so the two never run together.
 
 **The setup is remembered.** A bare `mac-runner on` keeps the repositories named with `--repo` and the last `--hosted`, `--tests`, `--skip`, and `--first` choices. `--no-hosted` and `--no-tests` turn one off.
 

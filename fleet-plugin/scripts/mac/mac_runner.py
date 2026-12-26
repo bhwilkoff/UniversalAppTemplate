@@ -39,6 +39,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))     # `python3 -I` leaves it out
+import devlease  # noqa: E402  this Mac's limits and its one build slot
+
+devlease.OWNER = "mac-runner"
 HOME = Path(os.environ.get("MAC_RUNNER_REAL_HOME") or Path.home())
 ROOT = Path(os.environ.get("MAC_RUNNER_ROOT") or HOME / ".mac-runner")
 BIN = ROOT / "bin"
@@ -71,9 +75,7 @@ ASK_STEP = "Ask the Mac runner"     # the step name in reusable-apple-runner.yml
 PREFIX = "hsmac-"
 EVENTS = ("push", "pull_request", "workflow_dispatch", "schedule")
 POLICY = "all_external_contributors"
-MIN_FREE_MEMORY = 25                # percent
-MIN_FREE_DISK = 30                  # GB
-MAX_LOAD_PER_CPU = 2.0
+MAX_LOAD_PER_CPU = 2.0      # the owner, 2026-12-25; one build slot keeps repositories from stacking
 CLAIM_WAIT = 240                    # a registered runner that gets no job is withdrawn
 CONNECT_WAIT = 90                   # a runner that has not connected by then is being blocked
 JOB_LIMIT = 2 * 60 * 60
@@ -246,28 +248,18 @@ def never_connected(output, seconds):
 
 
 def unhealthy(facts):
-    """Why the Mac is needed for something else right now, or None."""
-    if not facts["ac"]:
+    """Why the Mac is needed for something else right now, or None. The limits are the ones every
+    local build keeps (devlease.py)."""
+    if facts.get("battery"):
         return "on battery"
-    if facts["pressure"] >= 4:
-        return "memory pressure is critical"
-    if facts["free_memory"] < MIN_FREE_MEMORY:
-        return f"only {facts['free_memory']}% of memory free"
-    if facts["free_disk"] < MIN_FREE_DISK:
-        return f"only {facts['free_disk']} GB of disk free"
-    if facts["load"] > MAX_LOAD_PER_CPU * facts["cpus"]:
-        return f"load is {facts['load']:.0f}"
-    return None
+    if facts.get("building"):
+        return "a build is running here: " + facts["building"]
+    return devlease.short_of(facts, max_load=MAX_LOAD_PER_CPU * facts.get("cpus", 8)) or None
 
 
 def measure():
-    pressure = run("sysctl", "-n", "kern.memorystatus_vm_pressure_level").stdout.strip()
-    free = re.search(r"free percentage:\s*(\d+)", run("memory_pressure", "-Q").stdout)
-    return {"ac": "AC Power" in run("pmset", "-g", "batt").stdout,
-            "pressure": int(pressure or 4),
-            "free_memory": int(free.group(1)) if free else 0,
-            "free_disk": int(shutil.disk_usage(str(HOME)).free / 1e9),
-            "load": os.getloadavg()[0], "cpus": os.cpu_count() or 1}
+    return {**devlease.measure(), "battery": "Battery Power" in run("pmset", "-g", "batt").stdout,
+            "building": devlease.slot_holder()}
 
 
 # ---------------------------------------------------------------- shims and hook
@@ -360,9 +352,10 @@ def install_self():
     BIN.mkdir(parents=True, exist_ok=True)
     me, target = Path(__file__).resolve(), BIN / "mac_runner.py"
     if me != target.resolve():
-        fresh = target.with_suffix(".new")           # a running job reads this file: swap it whole
-        shutil.copy2(me, fresh)
-        fresh.replace(target)
+        for name in ("devlease.py", me.name):        # what this file imports goes first
+            fresh = BIN / (name + ".new")            # a running job reads these: swap them whole
+            shutil.copy2(me.with_name(name), fresh)
+            fresh.replace(BIN / name)
     write_shims()
     COMMAND.parent.mkdir(parents=True, exist_ok=True)
     COMMAND.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{target}" "$@"\n')
@@ -928,10 +921,13 @@ def daemon():
     say("started for", ", ".join(repos))
     offered, since = True, None
     me = Path(__file__).resolve()
-    started_as = digest(me)
+
+    def code():
+        return digest(me), digest(me.with_name("devlease.py"))
+    started_as = code()
     tidy_up()
     while ON.exists() or read_json(CLAIMED, {}) or read_json(RERUN, {}) or read_json(REFUSED, {}):
-        if digest(me) not in (started_as, ""):       # between jobs only: `serve` blocks this loop
+        if "" not in code() and code() != started_as:         # between jobs only: `serve` blocks this loop
             say("updated; restarting")
             os.execv(sys.executable, [sys.executable, "-u", str(me), "daemon"])
         try:
@@ -987,13 +983,14 @@ def daemon():
                         runs, safe = takeable(github, repo, label, owner, settings)
                         if not safe:                 # GitHub could hand this runner a job it must not have
                             continue
-                    served.add(key)
-                    withdraw(github, repos)          # busy: others go straight to GitHub
-                    renewed.clear()
-                    offered = False
-                    cooling[key] = time.time() + COOL_OFF     # stands if it fails or nothing comes
-                    if serve(github, owner, repo, info, label, asked, install_runner(github), runs):
-                        del cooling[key]
+                    with devlease.hold([devlease.SLOT], task=f"job in {repo}"):
+                        served.add(key)
+                        withdraw(github, repos)      # busy: others go straight to GitHub
+                        renewed.clear()
+                        offered = False
+                        cooling[key] = time.time() + COOL_OFF     # stands if it fails or nothing comes
+                        if serve(github, owner, repo, info, label, asked, install_runner(github), runs):
+                            del cooling[key]
                     break
         except Exception as error:                   # one bad answer never ends the daemon
             say("error:", type(error).__name__, error)

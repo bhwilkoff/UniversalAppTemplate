@@ -10,7 +10,8 @@
     "app-data",
     "app-shipping",
     "app-learning",
-    "app-social"
+    "app-social",
+    "fleet"
   ],
   "apple_repo": "dpearson2699/swift-ios-skills",
   "apple_marketplace": "swift-ios-skills",
@@ -28,10 +29,14 @@
     "apple-kit-skills"
   ],
   "core": [
+    "fleet@universal-app-skills",
     "app-method@universal-app-skills",
     "app-platforms@universal-app-skills",
+    "app-tv@universal-app-skills",
     "app-data@universal-app-skills",
-    "app-shipping@universal-app-skills"
+    "app-shipping@universal-app-skills",
+    "app-learning@universal-app-skills",
+    "app-social@universal-app-skills"
   ],
   "skill_home": {
     "androidtv-compose-focus": "app-tv@universal-app-skills",

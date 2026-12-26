@@ -45,49 +45,7 @@ SKIPPED, TOOK_FOCUS, TIMED_OUT, UNWATCHED = 75, 76, 77, 78
 WATCHER = [str(HERE / "macwin"), "watch"]
 
 
-def processes():
-    """{pid: (parent, group, start time)}, without the ones that have already ended."""
-    out = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,stat=,lstart="], capture_output=True, text=True,
-                         env={**os.environ, "LC_ALL": "C"}).stdout
-    rows = (line.split(None, 4) for line in out.splitlines())
-    return {int(r[0]): (int(r[1]), int(r[2]), r[4].strip()) for r in rows if len(r) == 5 and r[3][0] != "Z"}
-
-
-class Family:
-    """The job's processes: its group, and every descendant seen while it ran, including
-    ones that left the group or whose parent has since gone."""
-
-    def __init__(self, root, seen=None):
-        self.root, self.seen = root, {int(k): v for k, v in (seen or {}).items()}
-        self.lock = threading.Lock()         # the focus watch asks from its own thread
-
-    def alive(self):
-        with self.lock:
-            return self._alive(processes())
-
-    def _alive(self, table):
-        mine = {p for p, start in self.seen.items() if p in table and table[p][2] == start}
-        # The group is ours while its leader is, or while any member is one we saw.
-        if self.root in mine or any(table[p][1] == self.root for p in mine):
-            mine |= {p for p, row in table.items() if row[1] == self.root}
-        size = -1
-        while size != len(mine):
-            size = len(mine)
-            mine |= {p for p, row in table.items() if row[0] in mine}
-        mine.discard(os.getpid())
-        self.seen = {**self.seen, **{p: table[p][2] for p in mine}}
-        return mine
-
-    def stop(self):
-        for sig, patience in ((signal.SIGTERM, 4), (signal.SIGKILL, 2)):
-            end = time.time() + patience
-            for p in self.alive():
-                with contextlib.suppress(ProcessLookupError, PermissionError):
-                    os.kill(p, sig)
-            while time.time() < end:
-                if not self.alive():
-                    return
-                time.sleep(0.1)
+processes, Family = devlease.processes, devlease.Family
 
 
 def save(path, record):
@@ -247,7 +205,7 @@ def main(argv):
     r.add_argument("--wait", type=float, default=0)
     r.add_argument("--timeout", type=float, default=600)
     r.add_argument("--max-load", type=float)
-    r.add_argument("--min-free", type=int, default=15)
+    r.add_argument("--min-free", type=int)
     r.add_argument("cmd", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
     if a.verb == "run":

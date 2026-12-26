@@ -15,6 +15,8 @@ import time
 import unittest
 from pathlib import Path
 
+from helpers import facts
+
 MAC = Path(__file__).resolve().parent.parent / "scripts" / "mac"
 QUIET = "import time; print('0 -1', flush=True); time.sleep(60)"
 # Leaves the group, then loses its parent: the kind of process a group kill misses.
@@ -57,7 +59,7 @@ class Case(unittest.TestCase):
         base = {k: v for k, v in os.environ.items() if not k.startswith("DEVICE_") and k != "CI"}
         return subprocess.Popen([sys.executable, "-c", code, *args], text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, env={**base, "DEVICE_LEASE_DIR": str(self.dir),
-                                                             "MAC_MAX_LOAD": "9999", **env})
+                                                             "MAC_MAX_LOAD": "9999", "MAC_FACTS": facts(), **env})
 
     def run_job(self, *args, **kw):
         p = self.start("run", "--min-free", "0", *args, **kw)
