@@ -59,13 +59,18 @@ def pick(groups):
     return next(g for g in groups if g)
 
 
+QUOTED = re.compile(r""""(?:\\.|[^"\\\n])*"|'[^'\n]*'""")
+
+
 def writes(cmd):
     """The files a shell command writes, as it names them. A guess: it reads the line, it does not run it."""
     out = []
     bodies = [m[4] for m in HERE.finditer(cmd)]
     shell = HERE.sub(lambda m: ' ' + m[3] + '\n', cmd)
-    for rx in (REDIR, TEE):
-        out += [pick(m.groups()) for m in rx.finditer(shell)]
+    quoted = [m.span() for m in QUOTED.finditer(shell)]
+    for rx in (REDIR, TEE):                       # a `>` inside quotes is words, not a redirect
+        out += [pick(m.groups()) for m in rx.finditer(shell)
+                if not any(a < m.start() < b - 1 for a, b in quoted)]
     for m in INPLACE.finditer(shell):
         try:
             w = shlex.split(m[0])
@@ -81,7 +86,8 @@ def writes(cmd):
         out += [a or c for a, c in DIFF.findall(b)]
         if SCRIPT.search(b):
             out += LIT.findall(b)
-    return list(dict.fromkeys(x.strip() for x in out if FILE.search(x) and not x.startswith(('/dev/', '&'))))
+    return list(dict.fromkeys(x.strip() for x in out                     # a name with a variable is not known
+                              if FILE.search(x) and not x.startswith(('/dev/', '&')) and not set('$`') & set(x)))
 
 
 # -- state ----------------------------------------------------------------
@@ -346,8 +352,6 @@ def shell_targets(data, command):
             call = commit_guard.git_call(words, moved)
             if call and call[1] in ("commit", "push") and call[0]:
                 repos.append(call[0])
-    if read:
-        record(data, read)
     out = []
     for name in files:
         full = os.path.expanduser(name)
@@ -355,7 +359,7 @@ def shell_targets(data, command):
             full = os.path.join(moved, full) if moved else None
         if full:
             out.append((full, command))
-    return out, repos
+    return out, repos, read
 
 
 def remember_commit(data, folders):
@@ -384,10 +388,11 @@ def write(data):
     tool, ti = data.get("tool_name"), data.get("tool_input") or {}
     if tool == "Bash":
         command = str(ti.get("command") or "")
-        found, repos = shell_targets(data, command)
+        found, repos, read = shell_targets(data, command)
         size = len(command)
         remember_commit(data, repos)
     else:
+        read = []
         target = ti.get("file_path") or ti.get("notebook_path")
         text = str(ti.get("content") or ti.get("new_string") or ti.get("new_source") or "")
         found = [(os.path.join(data.get("cwd") or ".", target), text)] if target else []
@@ -398,7 +403,8 @@ def write(data):
     for full, text in found:
         full = os.path.realpath(full)
         root = skill_routes.repository(Path(full).parent)
-        if not root or (scratch and full.startswith(scratch)):
+        # A scratch file is left alone, but a checkout or worktree inside the scratchpad is real work.
+        if not root or (scratch and full.startswith(scratch) and not str(root).startswith(scratch)):
             continue
         rel = os.path.relpath(full, root)
         if rel.endswith(".swift"):
@@ -412,6 +418,8 @@ def write(data):
                 first[skill] = (rel, router, where, root)
                 into.append(skill)
     if not need and not hint:
+        if read:
+            record(data, read)
         return say("PreToolUse", told)
 
     long, now, verdict, asked = size > LONG, time.time(), "", []
@@ -420,7 +428,9 @@ def write(data):
         state = read_state(path)
 
         def unmet(skill):
-            return not first[skill][1].met(skill, state["loaded"]) and skill not in state["failed"]
+            router = first[skill][1]                  # a SKILL.md this same command reads counts for it
+            have = set(state["loaded"]) | {router.name(s) for s in read}
+            return not router.met(skill, have) and skill not in state["failed"]
 
         def log(kind, skills):
             event(data, kind, skills, first[skills[0]][3], first[skills[0]][0])
@@ -458,6 +468,8 @@ def write(data):
         if advised:
             log("hinted", advised)
 
+    if read and verdict != "refused":                 # a refused command read nothing
+        record(data, read)
     deny = ""
     if verdict:
         wanted = {}
@@ -475,7 +487,7 @@ def write(data):
                     f"End the commit message with `Skills: {', '.join(asked)}`. {common.SWITCH}")
         else:
             files = "; ".join(f"`{first[s][2](s)[1]}`" for s in asked if first[s][2](s)[1])
-            told = (f"{told}\nThis change went through. {wants}" + (f" (or read {files})" if files else "")
+            told = (f"{told}\nThis guard let the change through. {wants}" + (f" (or read {files})" if files else "")
                     + f". {'They are' if len(asked) > 1 else 'It is'} not loaded yet. The next step is to load "
                     f"{them} and check what was just written against {them}.").strip()
     elif advised:
