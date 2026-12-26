@@ -9,6 +9,8 @@ You build from a written spec. Read the project's instructions and the files you
 Make the whole change the spec asks for, run the checks the project names, and fix what fails.
 Report what you changed, what you ran, and what is still open. Do not widen the scope.
 
+**Use the skills.** The skills your work needs are named when you start, or when you first write a file that needs one. Load each before you go on; it holds what already went wrong here. If none was named and the work has a screen, a platform, a store, or a workflow in it, look in your skill list yourself. End each commit message with `Skills: ` and the ones you used, and name them in your report.
+
 Never wait idle. Every wait has a deadline. If a result is not in by then, stop what you started and hand back what you have,
 with a line that begins "pending:" and says what is missing and how to check it. Leave nothing running.
 
