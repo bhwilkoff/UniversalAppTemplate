@@ -95,7 +95,21 @@
   {"skill": "social-post-craft", "group": "social", "words": ["social post", "instagram", "carousel", "posting plan", "content calendar", "share card"]},
   {"skill": "media-privacy-review", "group": "social", "words": ["photos? (of|with|showing) (people|kids|students)", "\\bexif\\b", "release form", "blur faces", "make the repo public"]},
   {"skill": "swiftui-patterns", "plugin": "swiftui-skills@swift-ios-skills", "group": "apple", "code": [": some View\\b"], "words": ["swiftui"]},
-  {"skill": "gmail-draft-real-links", "same_as": "connector-drafted-email-links"}
+  {"skill": "gmail-draft-real-links", "same_as": "connector-drafted-email-links"},
+  {"skill": "callkit-voip", "same_as": "callkit"},
+  {"skill": "cloudkit-sync", "same_as": "cloudkit"},
+  {"skill": "codable-patterns", "same_as": "swift-codable"},
+  {"skill": "eventkit-calendar", "same_as": "eventkit"},
+  {"skill": "homekit-matter", "same_as": "homekit"},
+  {"skill": "ios-security", "same_as": "swift-security"},
+  {"skill": "live-activities", "same_as": "activitykit"},
+  {"skill": "mapkit-location", "same_as": "mapkit"},
+  {"skill": "metrickit-diagnostics", "same_as": "metrickit"},
+  {"skill": "musickit-audio", "same_as": "musickit"},
+  {"skill": "passkit-wallet", "same_as": "passkit"},
+  {"skill": "pencilkit-drawing", "same_as": "pencilkit"},
+  {"skill": "photos-camera-media", "same_as": "photokit"},
+  {"skill": "realitykit-ar", "same_as": "realitykit"}
  ],
  "swift": {
   "about": "Apple framework skills, by the import that shows the framework is in use. The first 80 lines of the file and the text being written are read.",
