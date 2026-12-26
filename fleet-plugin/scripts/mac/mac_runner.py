@@ -75,6 +75,7 @@ ASK_STEP = "Ask the Mac runner"     # the step name in reusable-apple-runner.yml
 PREFIX = "hsmac-"
 EVENTS = ("push", "pull_request", "workflow_dispatch", "schedule")
 POLICY = "all_external_contributors"
+MAX_LOAD_PER_CPU = 2.0      # the owner, 2026-12-25; one build slot keeps repositories from stacking
 CLAIM_WAIT = 240                    # a registered runner that gets no job is withdrawn
 CONNECT_WAIT = 90                   # a runner that has not connected by then is being blocked
 JOB_LIMIT = 2 * 60 * 60
@@ -253,7 +254,7 @@ def unhealthy(facts):
         return "on battery"
     if facts.get("building"):
         return "a build is running here: " + facts["building"]
-    return devlease.short_of(facts) or None
+    return devlease.short_of(facts, max_load=MAX_LOAD_PER_CPU * facts.get("cpus", 8)) or None
 
 
 def measure():

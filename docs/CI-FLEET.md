@@ -41,6 +41,8 @@ more than two hours. Each tool had a limit of its own, and none knew about the o
   fleet plugin. `python3 tools/devlease.py machine` says what is left. A build starts only below a
   load of one per core, with 20 percent of memory free (4 GB at most), swap under three quarters of
   memory, and 20 GB of disk.
+  The Mac runner takes a job up to a load of two per core (the owner, December 25, 2026); the one
+  slot is what keeps repositories from building on top of each other.
 - **One slot,** the `mac-heavy` lease. `preflight.py`, the Mac runner, and
   `devlease.py build` all take it, and it is free again as soon as its holder ends or dies.
 - **A build by hand goes through it:** `python3 tools/devlease.py build -- ./gradlew :app:lintRelease`.

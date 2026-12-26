@@ -269,12 +269,13 @@ class ARunningJobSurvives(unittest.TestCase):
 class WhenTheMacIsNeeded(unittest.TestCase):
     # MEASURES (function): no job starts on battery, short of memory or disk, or with the Mac loaded
     # IF RED (2): hold; a job would start while the owner needs the Mac
-    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `    return devlease.short_of(facts) or None` -> `    return None`
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `    return devlease.short_of(facts, max_load=MAX_LOAD_PER_CPU * facts.get("cpus", 8)) or None` -> `    return None`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
     def test_each_limit_holds_the_job(self):
         fine = {"battery": False, "pressure": 2, "free": 40, "disk": 90, "load": 6, "cpus": 8, "ram": 8, "swap": 1}
         self.assertIsNone(m.unhealthy(fine))
-        for change in ({"battery": True}, {"pressure": 4}, {"free": 10}, {"disk": 5}, {"load": 30}, {"swap": 7},
+        self.assertIsNone(m.unhealthy({**fine, "load": 12}))   # the runner takes jobs up to two per core
+        for change in ({"battery": True}, {"pressure": 4}, {"free": 10}, {"disk": 5}, {"load": 17}, {"swap": 7},
                        {"building": "ear-drama (pid 9)"}):
             self.assertTrue(m.unhealthy({**fine, **change}), change)
 
