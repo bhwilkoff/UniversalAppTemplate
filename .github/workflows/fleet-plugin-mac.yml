@@ -38,8 +38,9 @@ jobs:
   leftovers-on-macos:
     needs: once
     if: ${{ !cancelled() && needs.once.outputs.build != 'false' }}
-    # Any current Mac: nothing here builds, so it does not wait for the newest Xcode's runners.
-    runs-on: macos-latest
+    # Nothing here builds, so it uses GitHub's Intel Macs. The Apple silicon pool ran out on
+    # 2026-12-25: the job was twice cancelled unassigned after 15 minutes.
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5

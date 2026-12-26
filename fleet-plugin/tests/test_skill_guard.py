@@ -113,6 +113,9 @@ class Guard(Case):
                 ("python3 - <<'E'\nprint(open('js/app.js').read())\nE", []),
                 ("git apply <<'P'\n+++ b/js/x.js\nP", ["js/x.js"]),
                 ("cp a/b.css css/", ["css/b.css"]),
+                ('cat > "$TMPDIR/probe.css" <<E\nx\nE', []),
+                ('echo "a > b.css" && git commit -m \'move a > b.swift\'', []),
+                ('echo x > "css/a b.css"', ["css/a b.css"]),
                 ("grep -n foo js/app.js | head", [])):
             self.assertEqual(writes(command), files, command)
 
@@ -139,7 +142,7 @@ class Guard(Case):
     def test_a_long_call_goes_through_and_is_told(self):
         reason, told = self.edit("roku/components/A.brs", "x" * 5000)
         self.assertIsNone(reason)
-        self.assertIn(f"This change went through. `roku/components/A.brs` needs `{ROKU}`", told or "")
+        self.assertIn(f"This guard let the change through. `roku/components/A.brs` needs `{ROKU}`", told or "")
         self.assertIn("It is not loaded yet", told)
         self.assertTrue(self.edit("roku/components/A.brs")[0])
         self.age_refusals()
@@ -206,11 +209,39 @@ class Guard(Case):
 
     # MEASURES (function): reading the skill's file in the shell counts, for an agent with no Skill tool
     # IF RED (2): fix; such an agent could not get past the guard by doing what it was told
-    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `        record(data, read)` -> `        pass`
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `        found, repos, read = shell_targets(data, command)` -> `        found, repos, _ = shell_targets(data, command); read = []`
     def test_reading_the_skill_in_the_shell_counts(self):
         path = self.claude / "plugins/cache/universal-app-skills/app-tv/1.0.0/skills/roku-brightscript-app/SKILL.md"
         self.bash(f"cat {path}")
         self.assertEqual(self.edit("roku/components/A.brs"), (None, None))
+
+    # MEASURES (function): a command that is refused read nothing, so a skill it would have shown is not counted
+    # IF RED (3): fix; a skill nobody saw would count at the merge
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `    if read and verdict != "refused":` -> `    if read:`
+    def test_a_refused_command_read_nothing(self):
+        self.plugin("app-platforms", ["android-production-gotchas"])
+        self.on["app-platforms@universal-app-skills"] = True
+        self.settings()
+        path = self.claude / "plugins/cache/universal-app-skills/app-platforms/1.0.0/skills/android-production-gotchas/SKILL.md"
+        self.assertTrue(self.bash(f"cat {path} && echo x > roku/components/A.brs")[0])
+        self.assertNotIn("android-production-gotchas", json.loads(self.main_state().read_text())["loaded"])
+
+    # MEASURES (function): a checkout inside the session's scratchpad is guarded, and a loose scratch file is not
+    # IF RED (2): fix before release; every agent working in a scratch worktree would go unguarded
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: ` and not str(root).startswith(scratch)` -> ``
+    def test_a_checkout_in_the_scratchpad_is_guarded(self):
+        self.assertIsNone(self.edit("roku/components/A.brs", scratchpad_dir=str(self.repo / "roku"))[0])
+        self.assertTrue(self.edit("roku/components/A.brs", scratchpad_dir=str(self.repo.parent))[0])
+
+    # MEASURES (function): a new prompt starts a new stretch of work, with its own two refusals
+    # IF RED (3): fix; a long session would stop being asked after its first two
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `        state["refused"] = [] ` -> `        state["kept"] = [] `
+    def test_a_new_prompt_starts_the_refusals_again(self):
+        self.assertTrue(self.edit("roku/components/A.brs")[0])
+        self.assertTrue(self.edit(".github/workflows/ci.yml")[0])
+        self.assertIsNone(self.edit("worker/src/index.js")[0])
+        self.run_guard("--prompt", hook_event_name="UserPromptSubmit", prompt="now do the next thing on the list")
+        self.assertTrue(self.edit("worker/src/index.js")[0])
 
     # MEASURES (function): a Swift file that imports a framework calls for that framework's bundle, from its import
     # IF RED (2): fix the naming; the wrong one of nine identical folders would be named
