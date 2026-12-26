@@ -12,6 +12,11 @@ PLUGIN = Path(__file__).resolve().parent.parent
 SCRIPTS = PLUGIN / "scripts"
 
 
+def facts(**changes):
+    """An 8 GB, 8-core Mac with room to work, whatever the computer running the test is doing."""
+    return json.dumps({"cpus": 8, "ram": 8, "load": 3, "free": 40, "swap": 1, "pressure": 1, "disk": 90, **changes})
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -28,7 +33,7 @@ class Case(unittest.TestCase):
                         DEVICE_BENCH=str(self.tmp / "bench.json"), FLEET_SESSION_PID=str(os.getpid()),
                         # This machine's own sessions are not seen. FLEET_STATE_DIR also makes
                         # scripts/machine.py refuse to signal anything.
-                        FLEET_ONLY_SESSIONS="none",
+                        FLEET_ONLY_SESSIONS="none", MAC_FACTS=facts(),
                         GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                         GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
                         GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")

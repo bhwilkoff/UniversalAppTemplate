@@ -35,8 +35,8 @@ SHELLS = {"sh", "bash", "zsh", "dash"}
 KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}", "time", "done", "fi"}
 # Programs that run another program; the value is how many leading operands are theirs.
 WRAPPERS = {"sudo": 0, "env": 0, "nohup": 0, "nice": 0, "command": 0, "exec": 0, "xargs": 0, "arch": 0,
-            "time": 0, "caffeinate": 0, "stdbuf": 0, "sandbox-exec": 0, "timeout": 1, "gtimeout": 1}
-WRAPPER_VALUE_FLAGS = {"-f", "-n", "-u", "-I", "-P", "-s", "-k", "-t", "-w", "-o", "-arch"}
+            "time": 0, "caffeinate": 0, "stdbuf": 0, "sandbox-exec": 0, "taskpolicy": 0, "timeout": 1, "gtimeout": 1}
+WRAPPER_VALUE_FLAGS = {"-c", "-f", "-n", "-u", "-I", "-P", "-s", "-k", "-t", "-w", "-o", "-arch"}
 # Python tools that run another program: `uv run [flags] CMD`. uvx has no verb.
 TOOL_RUNNERS = {"uv": "run", "poetry": "run", "pipenv": "run", "pdm": "run", "hatch": "run", "pipx": "run", "uvx": ""}
 TOOL_RUNNER_VALUES = {"--with", "--with-editable", "--with-requirements", "--python", "-p", "--project", "-P",
@@ -191,6 +191,20 @@ def tool_runner(words: list[str]) -> list[str] | None:
     return rest
 
 
+HELD = "__BUILD_SLOT__"          # set for what `devlease.py build` runs, so build_guard.py lets it be
+
+
+def slot_runner(words: list[str]) -> list[str] | None:
+    """What `python3 .../devlease.py build -- ...` runs; None when this is not one."""
+    rest = words[1:] if re.match(r"python[\d.]*$", os.path.basename(words[0])) else words
+    if [os.path.basename(w) for w in rest[:2]] != ["devlease.py", "build"]:
+        return None
+    rest = rest[2:]
+    while rest and re.match(r"--(minutes|wait)\b", rest[0]):
+        rest = rest[1 if "=" in rest[0] else 2:]
+    return (rest[1:] if rest[:1] == ["--"] else rest) or None
+
+
 ASSIGN = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
 
 
@@ -232,6 +246,9 @@ def commands(command: str, env: dict | None = None, depth: int = 0) -> list[tupl
                 del words[:operands]
             elif tool_runner(words) is not None:
                 words = tool_runner(words)
+            elif slot_runner(words):
+                words = slot_runner(words)
+                local[HELD] = "1"
             else:
                 break
         if not words:
@@ -249,7 +266,7 @@ def commands(command: str, env: dict | None = None, depth: int = 0) -> list[tupl
         if prog in SHELLS:
             for k, w in enumerate(words[1:-1], 1):
                 if re.match(r"^-[a-z]*c$", w):
-                    nested.append(words[k + 1])
+                    nested.append((f"{HELD}=1\n" if HELD in seen else "") + words[k + 1])
                     break
         elif prog == "eval":
             nested.append(" ".join(words[1:]))

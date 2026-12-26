@@ -1,6 +1,7 @@
 """mac-runner's rules: who may reach the owner's Mac, and what a job may do there."""
 import io
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -268,13 +269,53 @@ class ARunningJobSurvives(unittest.TestCase):
 class WhenTheMacIsNeeded(unittest.TestCase):
     # MEASURES (function): no job starts on battery, short of memory or disk, or with the Mac loaded
     # IF RED (2): hold; a job would start while the owner needs the Mac
-    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `    if not facts["ac"]:` -> `    if False:`
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `    return devlease.short_of(facts) or None` -> `    return None`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
     def test_each_limit_holds_the_job(self):
-        fine = {"ac": True, "pressure": 2, "free_memory": 40, "free_disk": 90, "load": 6, "cpus": 8}
+        fine = {"battery": False, "pressure": 2, "free": 40, "disk": 90, "load": 6, "cpus": 8, "ram": 8, "swap": 1}
         self.assertIsNone(m.unhealthy(fine))
-        for change in ({"ac": False}, {"pressure": 4}, {"free_memory": 10}, {"free_disk": 5}, {"load": 30}):
+        for change in ({"battery": True}, {"pressure": 4}, {"free": 10}, {"disk": 5}, {"load": 30}, {"swap": 7},
+                       {"building": "ear-drama (pid 9)"}):
             self.assertTrue(m.unhealthy({**fine, **change}), change)
+
+    # MEASURES (function): a job from GitHub holds this Mac's one build slot for as long as it runs
+    # IF RED (3): stop; a session's build would start beside the runner's, as on December 25, 2026
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `with devlease.hold([devlease.SLOT], task=f"job in {repo}"):` -> `if True:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py -k test_a_job_holds_the_build_slot
+    def test_a_job_holds_the_build_slot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, seen = Path(tmp), []
+            (root / "config.json").write_text('{"owner": "me", "repos": ["me/app"]}')
+            (root / "on").touch()
+
+            def serve(*_):
+                seen.append((m.devlease.read("mac-heavy") or {}).get("task"))
+                (root / "on").unlink()                       # one job, then the program ends
+                return True
+            fakes = {name: mock.DEFAULT for name in ("GitHub", "offer", "withdraw", "rerun_refused", "rerun_owed",
+                                                     "sweep", "sweep_finished", "tidy_up", "install_runner", "say")}
+            paths = {name: root / name.lower() for name in ("STATE", "CLAIMED", "RERUN", "REFUSED", "BLOCKED",
+                                                            "STOP_NOW", "PLIST")}
+            with mock.patch.multiple(m, **fakes), mock.patch.multiple(
+                    m, **paths, CONFIG=root / "config.json", ON=root / "on", serve=serve, POLL=0,
+                    waiting=lambda *_: [(REPO, run_info(), "hsmac-7-1", True)], require_approval=lambda *_: True,
+                    measure=lambda: {}), \
+                    mock.patch.object(m.devlease, "DIR", root / "leases"), mock.patch.object(m.signal, "signal"):
+                m.daemon()
+                self.assertEqual(seen, ["job in me/app"])
+                self.assertIsNone(m.devlease.read("mac-heavy"), "the slot outlived the job")
+
+    # MEASURES (function): the installed runner starts: what it needs is installed with it
+    # IF RED (3): stop the release; after an update the background program would crash at every start
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `for name in ("devlease.py", me.name):` -> `for name in (me.name,):`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py -k test_the_installed_copy_runs
+    def test_the_installed_copy_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with mock.patch.multiple(m, BIN=root / "bin", SHIMS=root / "shims", COMMAND=root / "mac-runner"):
+                m.install_self()
+            r = subprocess.run([sys.executable, "-I", str(root / "bin/mac_runner.py"), "--help"], capture_output=True, text=True)
+            self.assertEqual((r.returncode, "status" in r.stdout), (0, True), r.stderr)
 
 
 class ABlockedRunner(unittest.TestCase):

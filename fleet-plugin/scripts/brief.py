@@ -367,6 +367,19 @@ def usage_line() -> list[str]:
             f"resets {clock(u['resets_at'])}."]
 
 
+def resource_line(online: bool) -> list[str]:
+    """What this Mac and GitHub have left. Reading the GitHub quota costs none of it."""
+    bits = [common.devlease().described()] if left() > 1 else []
+    out = run(["gh", "api", "rate_limit", "--jq", "[.resources.core, .resources.graphql][] | "
+               "[.remaining, .limit, .reset] | @tsv"], 1.0) if online and left() > 1.5 else None
+    try:
+        (rest, most, reset), (graph, *_) = ([int(n) for n in l.split()] for l in (out or "").splitlines())
+        bits.append(f"GitHub API: {rest:,} of {most:,} requests left (GraphQL {graph:,}), resets {clock(reset)}.")
+    except ValueError:
+        pass                                # signed out, offline, or slow: say nothing
+    return [" ".join(b for b in bits if b)] if any(bits) else []
+
+
 def model_line(model: str | None) -> list[str]:
     if not model:
         return []
@@ -515,6 +528,7 @@ def brief(data: dict, force: bool = False) -> str:
         work = ["Next:" if fleet else "Current state:"] + work
     compact = source == "compact"
     sections = [(0, head), (2, session_lines(c, others)), (2, leftover_lines()), (3, lease_lines(cwd)),
+                (2, resource_line(not c or c["online"])),
                 (4, usage_line()),
                 (3, model_line(record["model"])), (1, work[:4] if compact else work[:12]),
                 (2, error_lines(session_id))]
