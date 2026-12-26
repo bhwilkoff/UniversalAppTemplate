@@ -2,9 +2,10 @@
 import datetime as dt
 import json
 import os
+import shutil
 import unittest
 
-from helpers import Case, decision
+from helpers import PLUGIN, Case, decision
 
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
@@ -54,7 +55,7 @@ class Merge(Case):
                         ANSWERS=str(self.tmp / "answers.json"), MERGED=str(self.tmp / "merged"))
 
     def merge(self, checks=(("test", "completed", "success"),), runs=(), comments=(), workflows=1, updated="2020-01-01T00:00:00Z",
-              on_main=(), head=(), jobs=(), off=(), args=(), gone=(), later=(), age=1):
+              on_main=(), head=(), jobs=(), off=(), args=(), gone=(), later=(), age=1, more=(), scripts=None):
         """on_main: (workflow id, conclusion), newest first. head: the same for the pull request's own commit.
         gone: workflows with no file on main. later: (workflow id, event, hours after its push run) that passed.
         age: days since the newest push run."""
@@ -87,11 +88,13 @@ class Merge(Case):
                 {"id": w, "name": f"W{w}", "path": f".github/workflows/w{w}.yml",
                  "state": "disabled_manually" if w in off else "active"} for w in range(1, 4)]},
         }
+        for end, body in dict(more).items():
+            answers[end] = body
         (self.tmp / "answers.json").write_text(json.dumps(answers))
         import subprocess, sys
         from helpers import SCRIPTS
         (self.tmp / "merged").unlink(missing_ok=True)
-        r = subprocess.run([sys.executable, str(SCRIPTS / "merge.py"), "7", "-R", "o/r", *args], env=self.env,
+        r = subprocess.run([sys.executable, str((scripts or SCRIPTS) / "merge.py"), "7", "-R", "o/r", *args], env=self.env,
                            cwd=self.tmp, capture_output=True, text=True, timeout=60)
         merged = (self.tmp / "merged").exists()
         return r.returncode, merged, r.stdout
@@ -201,6 +204,73 @@ class RedBase(Merge):
         code, merged, out = self.merge(on_main=both, args=["--fixes", "W1", "--fixes", "W2"])
         self.assertEqual((code, merged), (0, True), out)
         self.assertIn("Letting through the red W1", out)
+
+
+class SkillsRead(Merge):
+    test_nothing_unfinished_failed_or_held_merges = test_a_green_pull_request_merges_at_the_commit_read = None
+
+    def setUp(self):
+        super().setUp()
+        copy = self.tmp / "plugin"
+        shutil.copytree(PLUGIN / "scripts", copy / "scripts")
+        table = json.loads((PLUGIN / "routes.json").read_text())
+        table["limits"]["merge_since"] = "2026-06-01"
+        (copy / "routes.json").write_text(json.dumps(table))
+        self.copy = copy
+        skill = self.tmp / "claude" / "skills" / "roku-brightscript-app" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("x")
+        self.env["CLAUDE_CONFIG_DIR"] = str(self.tmp / "claude")
+
+    def pull(self, message="Focus fix", comments=(), path="roku/components/Home.brs", lines=20, created="2026-07-01",
+             ref="b", user="User", body=""):
+        pr = {"number": 7, "state": "open", "updated_at": "2020-01-01T00:00:00Z", "created_at": created, "body": body,
+              "user": {"type": user}, "head": {"sha": "abc12345", "ref": ref, "repo": {"full_name": "o/r"}},
+              "base": {"ref": "main"}}
+        return self.merge(scripts=self.copy / "scripts", comments=comments, more={
+            "pulls/7": pr,
+            "pulls/7/files": [{"filename": path, "status": "modified", "additions": lines, "deletions": 0,
+                               "patch": "@@\n+x"}],
+            "pulls/7/commits": [{"sha": "abc12345", "commit": {"message": message}}]})
+
+    # MEASURES (feature): a change nobody read the skill for stays open, and the reason says who reads it and what
+    # IF RED (2): hold the release; work done without the skill would reach main unread
+    # SEEN RED: fleet-plugin/scripts/merge.py: `    return unread_skills(repo, pr)` -> `    return None`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_an_unread_skill_holds_the_merge
+    def test_an_unread_skill_holds_the_merge(self):
+        code, merged, out = self.pull(comments=[("Skills: roku-brightscript-app", "NONE")])
+        self.assertEqual((code, merged), (1, False), out)
+        self.assertIn("roku/components/Home.brs needs roku-brightscript-app, and nobody who worked on this loaded it", out)
+        self.assertIn("Launch fleet:reviewer: `Review o/r#7 against these skills: ", out)
+        self.assertIn("roku-brightscript-app/SKILL.md", out)
+
+    # MEASURES (feature): naming the skill on a commit, the description, or an insider's comment lets it merge
+    # IF RED (1): fix at once; reviewed work could never merge
+    # SEEN RED: fleet-plugin/scripts/merge.py: `    missing = [n for n in needed if not router.met(n[0], loaded)]` -> `    missing = needed`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_skills_line_lets_it_merge
+    def test_a_skills_line_lets_it_merge(self):
+        for given in (dict(message="Focus fix\n\nSkills: app-tv:roku-brightscript-app"),
+                      dict(comments=[("Reviewed.\nSkills: roku-brightscript-app", "OWNER")]),
+                      dict(body="Skills: roku-brightscript-app")):
+            self.assertEqual(self.pull(**given)[:2], (0, True), given)
+        folder = self.state / "skills"
+        folder.mkdir()
+        (folder / "commits.jsonl").write_text(json.dumps({"head": "abc12345", "skills": ["roku-brightscript-app"]}))
+        self.assertEqual(self.pull()[:2], (0, True))
+
+    # MEASURES (function): older work, a bot's, the fleet's sync, a small change, and a broken table are not held
+    # IF RED (2): fix before release; open work would be stopped by a rule made after it
+    # SEEN RED: fleet-plugin/scripts/merge.py: `(pr.get("created_at") or "") < since or ` -> ``
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_what_the_check_leaves_alone
+    def test_what_the_check_leaves_alone(self):
+        for given in (dict(created="2026-05-31"), dict(user="Bot"), dict(ref="fleet/template-sync"), dict(lines=4),
+                      dict(path="notes.txt")):
+            self.assertEqual(self.pull(**given)[:2], (0, True), given)
+        self.assertEqual(self.pull()[:2], (1, False))
+        (self.copy / "routes.json").write_text("{broken")
+        code, merged, out = self.pull()
+        self.assertEqual((code, merged), (0, True), out)
+        self.assertIn("The skills check was skipped", out)
 
 
 class Variables(Case):
