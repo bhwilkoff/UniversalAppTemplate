@@ -1,5 +1,5 @@
 {
-  "description": "Session brief, leftovers, and the model, device, wait, build, commit, push, merge, and ship guards.",
+  "description": "Session brief, leftovers, the skills each piece of work needs, and the model, device, wait, build, commit, push, merge, and ship guards.",
   "hooks": {
     "SessionStart": [
       {
@@ -35,6 +35,20 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
               "--start"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--compact"
             ],
             "timeout": 5
           }
@@ -188,6 +202,49 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--launch"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--write"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--loaded"
+            ],
+            "timeout": 5,
+            "if": "Read(//**/SKILL.md)"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -232,6 +289,20 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--loaded"
+            ],
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -260,6 +331,20 @@
               "--ran"
             ],
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--failed"
+            ],
+            "timeout": 5
           }
         ]
       }
@@ -302,6 +387,19 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
               "--agent-start"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--agent"
             ],
             "timeout": 5
           }
@@ -361,6 +459,36 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/leftovers.py",
               "--turn"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--prompt"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
+              "--loaded"
             ],
             "timeout": 5
           }
