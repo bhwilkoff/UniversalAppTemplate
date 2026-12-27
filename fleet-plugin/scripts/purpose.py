@@ -53,7 +53,13 @@ ALONE = ("--safe-mode", "--setting-sources", "", "--permission-mode", "manual")
 QUIET = {"CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO": "1", "CLAUDE_CODE_DISABLE_CURRENT_DATE": "1"}
 READERS, MOST = 3, 2            # three readings of a picture, and what two of them say stands
 OFTEN = ("most visits", "many visits", "some visits", "rarely")
-COLUMNS = ("element", "who", "came to", "how often", "owner")
+COLUMNS = ("element", "who", "came to", "how often", "owner", "on")
+# Where an app runs: the words that say so in the name of a screen or in a row's On, and the files that draw it there.
+SWIFT, KOTLIN = r"\.swift$", r"\.kt$|(?:^|/)android[^/]*/.*\.xml$"
+PLATFORMS = {"web": ("web website browser", r"\.(?:html|css|m?js|tsx?|jsx)$"), "iPhone": ("iphone duo", SWIFT), "iPad": ("ipad", SWIFT),
+             "Mac": ("mac macos", SWIFT), "Android": ("android pixel", KOTLIN), "Windows": ("windows", r"\.(?:axaml|cs)$"),
+             "TV": ("tv tvos roku television", rf"{SWIFT}|{KOTLIN}|\.(?:brs|xml)$|(?:^|/)tv\b.*\.(?:html|css|js)$"),
+             "car": ("car carplay auto", rf"{SWIFT}|{KOTLIN}"), "watch": ("watch", rf"{SWIFT}|{KOTLIN}")}
 BIGGEST = 5_000_000
 SKELETON = ("## {name}\n\nFiles: the files that draw it\nFrom: what a person taps to get here, such as `Library > History`, or `open` for the first screen\n"
             "For: what a person comes to this screen to do, in one line\n\n"
@@ -68,6 +74,10 @@ SMALL = set("a an the its their they them it this that these those to of in on a
 PLACES = set("tap taps click press button buttons icon icons symbol toolbar sidebar tab tabs header footer corner top topmost bottom upper lower "
              "leftmost rightmost onscreen".split())
 SIDE = re.compile(r"\b(?:on|at|to|in|by) the (?:very |far )?(left|right|side|edge|middle|center|end|screen)\b")
+COMMENT = re.compile(r"\s*(?://|/\*|\*|#|<!--)")
+SEARCH_TAB = re.compile(r"^(?!\s*//).*\brole: *\.search\b", re.M)       # SwiftUI's own Search tab
+CHROME = set("back close cancel done x sidebar menu".split())
+GLASS = set("search magnifying magnifier glass icon button tab symbol top bar".split())
 ITEM = "an item"                # in From, a thing whose name changes from day to day
 WAYS = {"record": "Give it a row, or take it off the screen",
         "doubt": "Correct the row, and put it in its order",
@@ -75,11 +85,12 @@ WAYS = {"record": "Give it a row, or take it off the screen",
         "words": "Say what they want as they would to a friend",
         "place": "Move it below that, into the bar, or off the screen",
         "main": "Move, quiet, or take away what they went to instead",
+        "there": "Its On is wrong: name every platform that has it",
         "mixed": "Rename it, or group it with what it belongs to",
         "find": ("Rename one of the two, group it with what it belongs to, or use the platform's own symbol or place for it. If what it "
                  "opens explains itself, read again with --then. If it is further down, read again with --further"),
         "unseen": ("Read a picture that has it: further down with --further, or this screen when it shows. If it is on this one, move it, "
-                   "rename it, or use the platform's own symbol or place for it. A platform without it has its own section")}
+                   "rename it, or use the platform's own symbol or place for it. If this platform never has it, name those that do in the row's On column")}
 NEVER = "Do not add a line that explains, and do not make a lesser control larger: neither is what a finding here asks for"
 
 SYSTEM = ("You are a person using an app for the first time. You are shown one picture of its screen. You know what the message "
@@ -149,10 +160,11 @@ def parse(text):
         columns = [c.lower() for c in table[0]] if table else []
         rows = [dict(zip(columns, cells)) for cells in table[1:] if not all(re.fullmatch(r":?-+:?", c) for c in cells)]
         rows = [{c: r.get(c, "").strip("`* ") for c in COLUMNS} for r in rows]
+        asked = [[r[c] for c in COLUMNS[:4]] + [r["on"]] * bool(r["on"]) for r in rows]
         out[name.strip().lower()] = {
             "name": name.strip(), "files": [f.strip().strip("`") for f in line("Files").split(",") if f.strip()],
             "from": line("From").strip("`* "), "purpose": line("For"), "rows": rows,
-            "sha": hashlib.sha256(json.dumps([2, line("For"), [[r[c] for c in COLUMNS[:4]] for r in rows]]).encode()).hexdigest()}
+            "sha": hashlib.sha256(json.dumps([2, line("For"), asked]).encode()).hexdigest()}
     return out
 
 
@@ -177,6 +189,66 @@ def gaps(section):
             if now < last:
                 out.append(f"{name} is used more often than the row above it; put the most used first")
             last = now
+        if platforms(row["on"]) is None:
+            out.append(f"{name}: On is empty, or names those that have it, with commas between: {', '.join(PLATFORMS)}, or Apple")
+    return out
+
+
+def platforms(on):
+    """The platforms a row's On names, all of them when it is empty, or None when a word there is none of them."""
+    known = {name.lower(): {name} for name in PLATFORMS} | {"apple": {"iPhone", "iPad", "Mac"}, "": set()}
+    named = [known.get(flat(part)) for part in on.split(",")]
+    return None if None in named else set().union(*named) or set(PLATFORMS)
+
+
+def platforms_of(screen):
+    """"Yours, the whole list, web" is on the web. Empty when the name does not say."""
+    words = set(flat(screen.partition(",")[2]).split())
+    found = {name for name, (said, _) in PLATFORMS.items() if words & set(said.split())}
+    return {"TV"} if "TV" in found else found | ({"iPhone", "iPad", "Mac"} if "apple" in words else set())
+
+
+def seen_on(section, screen):
+    """The section as it is on the platform a screen's name says, where `off` holds the rows that platform is said not to have.
+    A name that says none has them all."""
+    here = platforms_of(screen)
+    return {**section, "off": {n for n, r in enumerate(section["rows"], 1) if here and not here & (platforms(r["on"]) or here)}}
+
+
+def has(section):
+    """The numbers of the rows this platform has."""
+    return [n for n in range(1, len(section["rows"]) + 1) if n not in section.get("off", ())]
+
+
+def labeled(words, how="-E"):
+    """[(file, line)] of the committed code, less tests and comments, that has these words as a whole label."""
+    word = re.sub(r"([][\\.*^$+?(){}|])", r"\\\1", words)
+    found = git("grep", how, rf"""(^|["'`>])[[:space:]]*{word}[[:space:]]*($|["'`<\\])""", "HEAD", "--", ".",
+                ":!*.md", ":!*.txt", ":!docs", ":(exclude,icase)*test*").splitlines()
+    return [(file, line) for _, file, line in (x.split(":", 2) for x in found if x.count(":") > 1) if not COMMENT.match(line)]
+
+
+def draws(file, where):
+    """Can this file draw a screen on one of these platforms? A folder named iOS, macOS, or tvOS is for that one alone."""
+    folder = re.search(r"(?:^|[/-])(iOS|macOS|tvOS)/", file)
+    only = {"iOS": {"iPhone", "iPad"}, "macOS": {"Mac"}, "tvOS": {"TV"}}[folder[1]] if folder else set(PLATFORMS)
+    return any(re.search(PLATFORMS[p][1], file) for p in where & only)
+
+
+def left_out(section, screen):
+    """What is wrong with the rows this platform is said not to have. A row can be left out only when its element has a label
+    that is in the code of a platform that has it, and that no file drawing this screen on this one has."""
+    here, out = platforms_of(screen), [] if has(section) else ["no row's On names this platform"]
+    for n in sorted(section["off"]):
+        row = section["rows"][n - 1]
+        labels = [x.strip(" .") for x in re.split(r"""[,:;()"\u201c\u201d]|\b(?:and|or|with|the)\b""", row["element"])]
+        found = [(x, file) for x in labels if x and len(x.split()) <= 4 for file, _ in labeled(x, "-iE")]
+        if not any(draws(file, platforms(row["on"])) for _, file in found):
+            out.append(f"{row['element']} is on {row['on']} only, by its On, and nothing it names is a label in the code there. Name it by the words on it")
+        both = [f"{file} has {x}" for x, file in found if draws(file, here) and any(file == f or file.endswith("/" + f) for f in section["files"])]
+        if both:
+            out.append(f"{row['element']} is on {row['on']} only, by its On, and {both[0]}. Correct its On. If this platform really never shows it, "
+                       "give the platform a section of its own")
     return out
 
 
@@ -192,10 +264,7 @@ def not_labels(path):
     for step in steps(path) or []:
         if step in ("open", ITEM):
             continue
-        word = re.sub(r"([][\\.*^$+?(){}|])", r"\\\1", step)
-        lines = git("grep", "-hE", rf"""(^|["'`>])[[:space:]]*{word}[[:space:]]*($|["'`<\\])""", "HEAD", "--", ".",
-                    ":!*.md", ":!*.txt", ":!docs", ":(exclude,icase)*test*").splitlines()
-        if all(re.match(r"\s*(?://|/\*|\*|#|<!--)", line) for line in lines):
+        if not labeled(step):
             out.append(step)
     return out
 
@@ -302,18 +371,41 @@ def of(seen):
     return hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()
 
 
-def judge(sha, section, seen, ask=ask):
-    """(which row each thing is and whether they agree, what it cost)."""
-    found = latest("judged", picture=sha, section=section["sha"], of=of(seen))
+def judge(sha, section, seen, ask=ask, system_search=False):
+    """(which row each thing is and whether they agree, what it cost). system_search: the system draws a Search tab here."""
+    found, mine = latest("judged", picture=sha, section=section["sha"], of=of(seen)), {"picture": sha, "section": section["sha"], "of": of(seen)}
+    right = lambda said: search_tab(seen, said) if system_search else said
     if found:
-        return found["said"], 0
+        if right(found["said"]) != found["said"]:
+            screens.add("judged", [{"at": time.time(), **mine, "said": right(found["said"])}])
+        return right(found["said"]), 0
     record = [{"row": n, **{c: r[c] for c in COLUMNS[:4]}} for n, r in enumerate(section["rows"], 1)]
     read = [{"reader": n, "items": [{"item": i, **{k: c[k] for k in ("label", "place", "purpose")}} for i, c in enumerate(s["controls"], 1)], "screen_for": s["screen_for"]}
             for n, s in enumerate(seen, 1)]
     text = f"{COMPARE}\n\nThe record: {json.dumps({'screen': section['name'], 'for': section['purpose'], 'rows': record})}\n\nThe readings: {json.dumps(read)}"
     said, cost = ask(JUDGE, JUDGING, [{"type": "text", "text": text}], JUDGED)
-    screens.add("judged", [{"at": time.time(), "picture": sha, "section": section["sha"], "of": of(seen), "said": said}])
-    return said, cost
+    screens.add("judged", [{"at": time.time(), **mine, "said": right(said)}])
+    return right(said), cost
+
+
+def search_tab(seen, said):
+    """The same matches, less one mistake: on an iPhone and an iPad the system draws an app's Search tab as a magnifying glass on
+    its own beside the other tabs, and it was taken for a button with no row. Only the first one, right after the tabs, is it."""
+    told, tabs = {(i["reader"], i["item"]): i for i in said["items"]}, set()
+    for n, reading in enumerate(seen, 1):
+        before = []
+        for i, thing in enumerate(reading["controls"], 1):
+            row, words = told.get((n, i), {"row": 0})["row"], set(flat(thing["label"]).split())
+            if thing["place"] != "bar" or row > 0:
+                before = []
+            elif row == -1:
+                before += [w for w in map(flat, re.split(r"[,/|()]|\band\b", thing["label"])) if w and not set(w.split()) & CHROME]
+            else:
+                names = [b for b in before if b != "tabs"]
+                if words & {"search", "magnifying", "magnifier"} and words <= GLASS and len(names) > 1 and not any(set(b.split()) <= GLASS for b in names):
+                    tabs.add((n, i))
+                before = []
+    return {**said, "items": [{**i, "row": -1, "agrees": True} if (i["reader"], i["item"]) in tabs else i for i in said["items"]]} if tabs else said
 
 
 def rows_of(section, seen, said):
@@ -333,8 +425,8 @@ def rank(section, row):
 
 
 def mains(section):
-    """The rows used as often as the first."""
-    return [n for n in range(1, len(section["rows"]) + 1) if rank(section, n) == rank(section, 1)]
+    """The rows used as often as the first one this platform has."""
+    return [n for n in has(section) if rank(section, n) == rank(section, has(section)[0])]
 
 
 def started(reading, n, things):
@@ -352,7 +444,7 @@ def sought(section, seen, things):
     """The rows whose goal is put to readers, whether anyone listed the thing or not. Left out: the main thing, which is judged cold;
     another as frequent that readers would start with; and a standard symbol for its job, when nothing else here has the same label."""
     own, main, out = owners(things), mains(section), []
-    for n in range(1, len(section["rows"]) + 1):
+    for n in has(section):
         plain = sum(any(t["standard"] and len(own[key(t["label"])]) == 1 for t in mine) for mine in things.get(n, {}).values())
         if plain < MOST and main != [n] and not (n in main and begun(section, seen, things, [n]) >= MOST):
             out.append(n)
@@ -502,11 +594,12 @@ def faults(section, seen, said, found):
     """[(row number or 0, what is wrong, the way out: a key of WAYS)], from what most of the readers did. found is hunt()'s."""
     rows, out, things = section["rows"], [], rows_of(section, seen, said)
     main, last = mains(section), len(OFTEN) - 1
+    first_row = rows[main[0] - 1]
     lost = collections.defaultdict(dict)
     for n, mine in things[0].items():
         for thing in mine:
             lost[thing["label"].lower().strip()][n] = thing["label"]
-    unmet = [r["element"] for n, r in enumerate(rows, 1) if not things.get(n)]
+    unmet = [rows[n - 1]["element"] for n in has(section) if not things.get(n)]
     for label in lost.values():
         if len(label) >= MOST and unmet:
             out.append((0, f"{next(iter(label.values()))} has no row, or nobody can tell that it is one of these: {'; '.join(unmet)}", "unknown"))
@@ -515,12 +608,15 @@ def faults(section, seen, said, found):
     reached = {n: min((t["at"] for m in main for t in things.get(m, {}).get(n, [])), default=10_000) for n in range(1, len(seen) + 1)}
     for n, row in enumerate(rows, 1):
         mine = things.get(n, {})
-        if n in main:
+        if n in section.get("off", ()):
+            if len(mine) >= MOST:
+                out.append((n, f"{row['element']} is on this screen, and its row says it is on {row['on']} only", "there"))
+        elif n in main:
             taken = [ts[0]["purpose"] for ts in mine.values() if not any(t["agrees"] for t in ts)]      # a card and its button are one thing
             if len(taken) >= MOST:
                 out.append((n, f"{row['element']} is what the screen is for, and readers took it for this: {taken[0]}", "mixed"))
         elif rank(section, n) == last and sum(any(t["place"] == "content" and t["at"] < reached[r] for t in ts) for r, ts in mine.items()) >= MOST:
-            out.append((n, f"{row['element']} ({row['how often']}) stands above {rows[0]['element']} ({rows[0]['how often']})", "place"))
+            out.append((n, f"{row['element']} ({row['how often']}) stands above {first_row['element']} ({first_row['how often']})", "place"))
     for n in sought(section, seen, things):
         row, giveaway = rows[n - 1], given(section, n, things, said)
         if giveaway:
@@ -534,9 +630,9 @@ def faults(section, seen, said, found):
     first = [r["first_act"] for n, r in enumerate(seen, 1) if not started(r, n, things) or not started(r, n, things) <= set(main)]
     if len(first) >= MOST:                  # also when they found nothing to use, or would use something they did not list
         went = collections.Counter(first).most_common(1)[0][0] or "nothing they could see"
-        out.append((0, f"the screen is mainly for {rows[0]['element']}, and readers would start with {went}", "main"))
+        out.append((0, f"the screen is mainly for {first_row['element']}, and readers would start with {went}", "main"))
     return out + [(d["row"], f"{rows[d['row'] - 1]['element']}: \"{rows[d['row'] - 1]['how often']}\" is not believable. {d['why']}", "doubt")
-                  for d in said["doubts"] if 1 <= d["row"] <= len(rows)]
+                  for d in said["doubts"] if d["row"] in has(section)]
 
 
 def told(fault):
@@ -549,11 +645,12 @@ def stamp(record, name):
     return [record[name]["sha"], record[name]["from"]] if name in record else ""
 
 
-def reading(repo, branch, record, section, base, device, way, found, asked, excused):
+def reading(repo, branch, record, section, base, device, way, found, asked, excused, picture, on):
     """What a reading came to, for changed() to hold later ones to."""
     name, goal = section["name"].lower(), lambda n: section["rows"][n - 1]["came to"]
     lost = [n for n, _, kind in found if kind in ("find", "unseen") and n not in excused]
     return {"at": time.time(), "repo": repo, "branch": branch, "screen": name, "names": list(record), "files": section["files"], "device": device,
+            "picture": picture, "section": section["sha"], "on": sorted(on),
             "from": way, "base": stamp(base, name), "all": {r["element"]: r["came to"] for r in section["rows"]},
             "lost": {section["rows"][n - 1]["element"]: goal(n) for n in lost}, "won": [goal(n) for n in asked if n not in lost],
             "clean": all(n in excused for n, *_ in found)}
@@ -704,8 +801,11 @@ def hold(looks, text, base="", said_by_owner=None, repo="", app="", branch=""):
         if missing:
             said += missing
             continue
-        sha = look.get("sha")
-        found = findings(section, sha, app)
+        sha, section = look.get("sha"), seen_on(section, screen)
+        # Whether a row may leave this platform out is checked in the code, when the picture is read as that platform's.
+        checked = not section["off"] or any((r.get("picture"), r.get("section"), r.get("on")) == (sha, section["sha"], sorted(platforms_of(screen)))
+                                            for r in screens.rows("read"))
+        found = findings(section, sha, app) if checked else None
         if found is None:
             said.append(f"nobody read {picture} blind, as the reviewer saw it, against its section. Run `{command(look['path'], screen)}`")
             continue
@@ -769,6 +869,9 @@ def main(argv=None):
                                  if e not in {r["element"] for r in section["rows"]}]
         wrong += [f"its `From:` line says {s}, and that is no label in the app's committed code. Use the words on the thing, or `{ITEM}`" for s in not_labels(section["from"])]
         wrong += [f"its `Files:` line names {f}, and the commit has no such file" for f in section["files"] if not git("ls-tree", "HEAD", "--", f)]
+        if not wrong:
+            section = seen_on(section, a.screen)
+            wrong = left_out(section, a.screen) if section["off"] else []
         if wrong:
             print("\n".join(f"Fix: {w}" for w in wrong))
             return 1
@@ -780,7 +883,8 @@ def main(argv=None):
             print(f"Fix: {held}")
             return 1
         read, cost = readers(a.picture, app, device, section["from"])
-        said, more = judge(read["picture"], section, read["seen"])
+        said, more = judge(read["picture"], section, read["seen"],
+                           system_search=bool(platforms_of(a.screen) & {"iPhone", "iPad"}) and SEARCH_TAB.search(git("grep", "-hE", r"role: *\.search", "HEAD", "--", "*.swift")))
         things = rows_of(section, read["seen"], said)
         goals = goals_of(section, read["seen"], things, said)
         cost += more + seekers(a.picture, read, goals.values())
@@ -791,10 +895,14 @@ def main(argv=None):
             print(f"Fix: this picture was read when From was `{read['from']}`. Take it again, and read that")
         found = findings(section, read["picture"], app)
         excused = ruled(section, base) if any(n for n, *_ in found) else set()
-        screens.add("read", [reading(repo, branch, record, section, parse(base), read["device"], read["from"], found, goals, excused)])
+        screens.add("read", [reading(repo, branch, record, section, parse(base), read["device"], read["from"], found, goals, excused,
+                                       read["picture"], platforms_of(a.screen))])
     except (OSError, RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as err:
         print(f"Not read: {err}")
         return 1
+    if section["off"]:
+        left = "; ".join(section["rows"][n - 1]["element"] for n in sorted(section["off"]))
+        print(f"Not asked about here, because their On leaves this platform out: {left}. If one is on this screen, that is a finding.")
     for f in found:
         print(f"{'Owner ruled' if f[0] in excused else 'Fix'}: {told(f)}")
     if found:

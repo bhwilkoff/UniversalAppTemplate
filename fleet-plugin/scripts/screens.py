@@ -221,17 +221,21 @@ def seconds(when):
     return dt.datetime.fromisoformat(str(when).replace("Z", "+00:00")).timestamp()
 
 
-def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=None):
+def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=None, changes=lambda path, at: None):
     """Why the screens in a pull request hold it, or None.
 
     files: {path: skill}. commits: [(author date, committer date)]. named: skills on its commits' and description's
     `Skills:` lines. comments: insiders' texts, oldest first. blob(path, sha) and date(sha) read GitHub.
-    kept: a list that gets (file, screen, picture, look) for every picture that counted."""
+    kept: a list that gets (file, screen, picture, look) for every picture that counted.
+    changes(path, sha): {commit: (author date, committer date)} of the pull request's own changes to a file up to a commit,
+    without what a merge only brought in from the base branch, or None when that is not known."""
     sha, now = pr["head"]["sha"], max(seconds(c) for _, c in commits) + 120
     start = min(seconds(a) for a, _ in commits) - BEFORE
     head, writes = pr["head"].get("ref"), {}
+    # A write after the last commit that changed the file is not in this pull request.
+    until = {path: max((c for _, c in (changes(path, sha) or {}).values()), default=now - 120) + 120 for path in files}
     for row in rows("wrote"):       # on any branch: work is merged locally, and pushed under another name
-        if (same_repo(row.get("repo"), repo) and row.get("path") in files and row["at"] <= now
+        if (same_repo(row.get("repo"), repo) and row.get("path") in files and row["at"] <= until[row["path"]]
                 and (row.get("branch") == head or row["at"] >= start)):
             writes.setdefault(row["path"], []).append(row)
 
@@ -263,9 +267,9 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=Non
             return f"it has a finding to fix: {row['note'][:120]}"
         if not row["verdict"]:
             return "its row has no verdict"
-        if path not in writes and at not in made:
-            made[at] = date(at)
-        since = writes[path][-1]["at"] if path in writes else made[at]
+        if path not in writes and (path, at) not in made:
+            made[path, at] = max((a for a, _ in (changes(path, at) or {}).values()), default=0) or date(at)
+        since = writes[path][-1]["at"] if path in writes else made[path, at]
         every = row["pictures"]
         for picture in every:
             seen = [r for r in looks if shows(picture, r["path"])]
@@ -293,7 +297,8 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=Non
 
     def as_it_is(path, at):
         if (path, at) not in same:
-            same[path, at] = sha.startswith(at) or blob(path, at) == blob(path, sha)
+            same[path, at] = (sha.startswith(at) or blob(path, at) == blob(path, sha)
+                              or bool(changes(path, at)) and changes(path, at) == changes(path, sha))
         return same[path, at]
 
     for path, skill in files.items():

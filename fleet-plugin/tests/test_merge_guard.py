@@ -567,6 +567,27 @@ For: pick a song and sing it with other people
             self.assertEqual((code, merged), (1, False), out)
             self.assertIn(said, out)
 
+    # MEASURES (function): a row that a platform leaves out holds nothing there, once the picture was read as that platform's, where the code is checked
+    # IF RED (3): stop the release; the apps would be held for the web's footer, or any row could be waved off with one word
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `checked = not section["off"] or any(` -> `checked = True or any(`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `seen_on(section, screen)\n        # Whether` -> `{**section, "off": ()}\n        # Whether`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_row_for_another_platform_holds_nothing_here
+    def test_a_row_for_another_platform_holds_nothing_here(self):
+        self.record()
+        self.read_blind(unnoticed=True)
+        only_web = "\n".join(line + (" On |" if "| Owner" in line else " --- |" if "| --- |" in line else " web |" if "The code" in line else " |")
+                             if line.startswith("|") else line for line in (self.RECORD % "").split("\n"))
+        sha = purpose.parse(only_web)["sing"]["sha"]
+        for name in ("judged", "placed"):
+            log = self.state / "screens" / f"{name}.jsonl"
+            log.write_text("".join(json.dumps({**json.loads(line), "section": sha}) + "\n" for line in log.read_text().splitlines()))
+        table = lambda device: [(self.table()[0].replace("Sing, phone", f"Sing, {device}"), "OWNER")]
+        read = self.state / "screens" / "read.jsonl"
+        for device, on, said in (("web", None, "would not find The code, and Join"), ("phone", None, "would not find The code, and Join"),
+                                 ("iPad", None, "nobody read read.png blind"), ("iPad", ["web"], "nobody read read.png blind"), ("iPad", ["iPad"], "Merged")):
+            read.write_text(json.dumps({"repo": "o/other", "picture": "pic", "section": sha, "on": on}) + "\n")
+            self.assertIn(said, self.screen(comments=table(device), record=only_web)[2], (device, on))
+
     # MEASURES (function): when one file draws two screens, both rows count: a finding on either holds, in one table or across two
     # IF RED (3): stop the release; the second screen's fault would merge behind the first one's Pass
     # SEEN RED: fleet-plugin/scripts/screens.py: `        for at, row in current if path not in wrong else ():` -> `        for at, row in current[:1] if path not in wrong else ():`
@@ -656,6 +677,50 @@ For: pick a song and sing it with other people
                 "contents/js/read.js?ref=99999999": {"sha": before}, "contents/js/read.js?ref=abc12345": {"sha": "one"}})
             self.assertEqual(merged, not held, out)
             self.assertIn("it changed after 99999999" if held else "Merged", out)
+
+    def history(self, *commits, texts=(), base=None):
+        """gh's answers for a pull request of these commits: (sha, parents, hours from the last commit, files), oldest first."""
+        when = lambda hours: {"date": dt.datetime.fromtimestamp(COMMITTED + hours * HOUR, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        one = lambda sha, parents, hours: {"sha": sha, "parents": [{"sha": p} for p in parents],
+                                           "commit": {"message": f"Box\n\nSkills: {DESIGN}", "author": when(hours), "committer": when(hours)}}
+        return {"pulls/7/commits": [one(*c[:3]) for c in commits],
+                **{f"commits/{c[0]}": {**one(*c[:3]), "files": [{"filename": f} for f in c[3]]} for c in commits},
+                **{f"compare/{c[1][0]}...{c[1][1]}": {"merge_base_commit": {"sha": base}} for c in commits if len(c[1]) > 1},
+                **{f"contents/js/read.js?ref={sha}": {"sha": text, "encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
+                   for sha, text in dict(texts).items()}}
+
+    # MEASURES (function): a write logged after the last commit that changed the file is not in the pull request: it makes no picture old and nobody a builder
+    # IF RED (3): stop the release; a screen would need a new picture for a file that did not change
+    # SEEN RED: fleet-plugin/scripts/screens.py: `row["at"] <= until[row["path"]]` -> `row["at"] <= now`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_write_that_was_not_committed_does_not_count
+    def test_a_write_that_was_not_committed_does_not_count(self):
+        for last, merges in ((["docs/SCREENS.md"], True), (["docs/SCREENS.md", "js/read.js"], False)):
+            for writer, made in (("judge", -2), ("builder", -2)):
+                self.record(wrote=((DESIGN,), writer, -1), opened=((DESIGN,), "judge", made))
+                code, merged, out = self.screen(more=self.history(("99999999", ["0a"], -4, ["js/read.js"]), ("abc12345", ["99999999"], 0, last)))
+                self.assertEqual(merged, merges, out)
+                self.assertIn("Merged" if merges else "only the agent that built it" if writer == "judge" else "is older than the change", out)
+
+    # MEASURES (feature): merging the main branch into a pull request asks for no new picture, also when it changed the same file, unless someone changed
+    # the file in the merge; work from any other branch does ask
+    # IF RED (2): fix before release; every merge of main would ask for pictures of screens that nobody touched, or hide a change made in one
+    # SEEN RED: fleet-plugin/scripts/screens.py: `or bool(changes(path, at)) and changes(path, at) == changes(path, sha))` -> `or False)`
+    # SEEN RED: fleet-plugin/scripts/screens.py: `max((a for a, _ in (changes(path, at) or {}).values()), default=0) or date(at)` -> `date(at)`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `return done.returncode == 0 and done.stdout == text(path, sha)` -> `return True`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `!= 2 or sum(p in mine for p in parents[sha]) != 1:` -> `!= 2:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_merge_of_main_asks_for_no_picture
+    def test_a_merge_of_main_asks_for_no_picture(self):
+        lines = [f"line {n}\n" for n in range(12)]
+        base, ours, theirs = "".join(lines), "".join(["box\n", *lines]), "".join([*lines, "from main\n"])
+        for result, side, at, merges in ((f"box\n{theirs}", (), "99999999", True), (f"box\n{theirs}", (), "abc12345", True),
+                                         (f"{theirs}box\n", (), "99999999", False), (f"box\n{theirs}", (), "77777777", False),
+                                         (f"box\n{theirs}", [("88888888", ["0a"], -5, ["js/read.js"])], "99999999", False)):
+            self.record(wrote=None, opened=((DESIGN,), "judge", -2))
+            code, merged, out = self.screen(comments=[self.table(at=at)], more=self.history(
+                ("77777777", ["0a"], -4, ["css/a.css"]), *side, ("99999999", ["77777777"], -3, ["js/read.js"]),
+                ("abc12345", ["99999999", "88888888"], 0, ["js/read.js"]), base="0a",
+                texts={"0a": base, "77777777": base, "99999999": ours, "88888888": theirs, "abc12345": result}))
+            self.assertEqual(merged, merges, (at, result[-20:], bool(side), out))
 
     # MEASURES (feature): a screen built with no design skill loaded is held, even when the commit names the skill and someone looked at it
     # IF RED (3): stop the release; a written claim would again stand in for using the skill

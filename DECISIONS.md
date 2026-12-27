@@ -1118,3 +1118,27 @@ fails for standing first, not for its label. `purpose-before.png` must fail, `pu
 
 **Who was in the room, who gains, who pays:** the owner asked; people get quieter screens, and find rare things where the
 platform keeps them; each picture costs $0.05 to $0.15 at API prices and up to a minute more.
+
+## 075 - The screen check asks only about what is there, and what the pull request changed
+
+**Decision**: five rules, so that a refusal is always about the screen. A row in `docs/SCREENS.md` may name the platforms that
+have the thing, in an On column. The magnifying glass that iPhone and iPad draw for an app's own Search tab needs no row. A
+picture is older than a change only when the file changed in the pull request after it was taken. A script that names a file
+has not written it. Merging the main branch asks for no new picture.
+
+**Why**: Ear Drama's pull request 95, December 27, 2026, was held for the web's footer on an iPhone, for the system's Search
+tab, and for a file nobody had touched since the picture. An agent had written `docs/SCREENS.md` with a script that listed the
+screens' files, and a file it listed was logged as its work, so its own looks stopped counting. A check that is wrong
+teaches people to work around it, and the owner wants "tooling that can guarantee purpose-built design."
+
+**How to apply**: each rule is held from the other side too. A row cannot leave a platform out when the screen's code there
+has the thing's label, when two readers see it there, or when it names no label to check. The Search tab counts only where
+the Swift code has a tab with `role: .search`, only right after the other tabs, and only once. A script's targets are read
+from its text, and when one cannot be told, every file it names counts, as before. A merge of main counts as no change only
+when Git, given the three versions, makes the same file by itself; the pull request that brought the change to main showed
+it. A changed text field is still a changed screen, and a row an earlier table gave a screen stays until a table with that
+name replaces it: those are not mistakes. The check cannot tell that a thing whose label is in an unlisted file is left out
+wrongly; the reading names every row it did not ask about, and the reviewer looks.
+
+**Who was in the room, who gains, who pays:** the owner asked for tooling that reaches every app; builders and reviewers stop
+taking pictures that show nothing new; a merge reads one more page from GitHub for each commit.

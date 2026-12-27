@@ -153,6 +153,79 @@ class Purpose(Case):
             reader.update(first_act="Enter code", first_number=1)
         self.assertIn("the screen is mainly for Today's song, and readers would start with Enter code", " ".join(faults(last)))
 
+    def only_on(self, on):
+        """The example, with its code and Join on some platforms only."""
+        return "\n".join(line + (" On |" if "| Owner" in line else " --- |" if "| --- |" in line else f" {on} |" if "Enter code" in line else " |")
+                         if line.startswith("|") else line for line in TEMPLATE.replace("The code, and Join", "Enter code, and Join").split("\n"))
+
+    # MEASURES (feature): a thing only the web has is not asked of the iPhone, and still is on the web
+    # IF RED (2): fix before release; an app would be held for a footer it never had, or get a second section for every small difference
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `if here and not here & (platforms(r["on"]) or here)}}` -> `if False}}`
+    def test_a_row_applies_where_the_thing_is(self):
+        self.start()
+        os.environ.update(TAP=json.dumps(tap("Sing this now")), SAID=json.dumps({**json.loads(os.environ["SAID"]), "items": [
+            {**i, "row": -1 if i["row"] == 3 else i["row"]} for i in json.loads(os.environ["SAID"])["items"]]}))
+        (self.app / "js/sing.js").write_text("const tabs = ['Library', 'Sing', 'Enter code'];\n")
+        (self.app / "js/Sing.swift").write_text('Button("Sing this now")\n// "Enter code"\n')
+        self.git("add", "js")
+        self.commit(self.only_on("web").replace("Files: js/sing.js", "Files: js/sing.js, js/Sing.swift"))
+        out = self.read(screen="Sing, iPhone")[1]
+        self.assertNotIn("Enter code, and Join. Readers", out)
+        self.assertFalse([w for w in self.asked("TAP") if INVITED in w])
+        self.assertIn("Not asked about here, because their On leaves this platform out: Enter code, and Join.", out)
+        for screen in ("Sing, web", "Sing, phone"):
+            self.assertIn("would not find Enter code, and Join", self.read(screen=screen)[1], screen)
+
+    # MEASURES (function): a real control cannot be left out by its On: not when readers see it, when the screen's code there has its label, when it names no
+    # label that can be checked, or when the word is no platform
+    # IF RED (3): stop the release; "On: web" would pass any control that people on an iPhone cannot find
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `wrong = left_out(section, a.screen) if section["off"] else []` -> `wrong = []`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `            if len(mine) >= MOST:\n                out.append((n, f"{row['element']} is on` -> `            if False:\n                out.append((n, f"{row['element']} is on`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `        if platforms(row["on"]) is None:` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `        if not any(draws(file, platforms(row["on"])) for _, file in found):` -> `        if False:`
+    def test_a_real_control_is_not_left_out(self):
+        self.start()
+        (self.app / "js/sing.js").write_text("const tabs = ['Library', 'Sing', 'Enter code'];\n")
+        (self.app / "js/Sing.swift").write_text('Button("Sing this now")\n')
+        self.git("add", "js")
+        text = self.only_on("web").replace("Files: js/sing.js", "Files: js/sing.js, js/Sing.swift")
+        self.commit(text)
+        self.assertIn("Enter code, and Join is on this screen, and its row says it is on web only. Its On is wrong", self.read(screen="Sing, iPhone")[1])
+        self.commit(text.replace("| Enter code, and Join |", "| The way in for a friend |"))
+        self.assertIn("nothing it names is a label in the code there", self.read(screen="Sing, iPhone")[1])
+        self.commit(text.replace("| web |", "| elsewhere |"))
+        self.assertIn("On is empty, or names those that have it", self.read(screen="Sing, iPhone")[1])
+        (self.app / "js/Sing.swift").write_text('Button("Enter Code")\n')
+        self.git("add", "js")
+        self.commit(text)
+        code, out = self.read(screen="Sing, iPhone")
+        self.assertEqual(code, 1, out)
+        self.assertIn("js/Sing.swift has Enter code. Correct its On.", out)
+
+    # MEASURES (function): the magnifying glass an iPad draws beside the tabs, for the app's own Search tab, needs no row; a search button of the screen's own does
+    # IF RED (2): fix before release; every iPad screen would need a row for the system's tab, or a search button could go without one
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `    right = lambda said: search_tab(seen, said) if system_search else said` -> `    right = lambda said: said`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `and len(names) > 1 and not any(` -> `and True or any(`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `system_search=bool(platforms_of(a.screen) & {"iPhone", "iPad"}) and SEARCH_TAB.search(` -> `system_search=bool(`
+    def test_the_systems_search_tab_needs_no_row(self):
+        self.start()
+        seen, said = json.loads(os.environ["SEEN"]), json.loads(os.environ["SAID"])
+        tabs, own = ["Home", "Library"], ["search icon"]
+        for swift, before, holds in (('Tab("Search", value: 2, role: .search) {', tabs + own, False), ('// Tab(role: .search)', tabs + own, True),
+                                     ('Tab("Search", value: 2, role: .search) {', ["X"] + own, True),
+                                     ('Tab("Search", value: 2, role: .search) {', ["Home, Library", "Magnifying glass"] + own, True),
+                                     ('Tab("Search", value: 2, role: .search) {', ["Home, Library, Search"] + own, True)):
+            (self.app / "App.swift").write_text(swift + "\n")
+            (self.app / "home.png").write_bytes(f"{swift}{before}".encode())
+            self.git("add", "App.swift")
+            self.git("commit", "-qm", "tabs", "--allow-empty")
+            os.environ["SEEN"] = json.dumps({**seen, "first_number": 0, "controls": [{"label": x, "place": "bar", "purpose": "Go there."} for x in before] + seen["controls"]})
+            moved = [{**i, "item": i["item"] + len(before)} for i in said["items"]]
+            os.environ["SAID"] = json.dumps({**said, "items": moved + [
+                {"reader": n, "item": i, "row": 0 if "search icon" == x or "Magn" in x else -1, "agrees": True, "standard": False} for n in (1, 2, 3) for i, x in enumerate(before, 1)]})
+            for _ in range(2):                  # the second time from what is on file
+                self.assertEqual("search icon has no row" in self.read(screen="Sing, iPad")[1], holds, (swift, before))
+
     # MEASURES (function): something with no row, and a frequency nobody believes, are each refused
     # IF RED (2): fix before release; the record could leave out, or talk up, whatever does not belong
     # SEEN RED: fleet-plugin/scripts/purpose.py: `for d in said["doubts"] if 1 <= d["row"] <= len(rows)]` -> `for d in []]`
@@ -180,7 +253,7 @@ class Purpose(Case):
         said = (faults(REAL["before"]) + faults(lost) + faults(odd) + faults(REAL["after"], wide)
                 + faults(REAL["relay"]) + faults({**REAL["after"], "said": {**REAL["after"]["said"], "items": []}}))
         ways = {way for finding in said for way, words in purpose.WAYS.items() if finding.endswith(words)}
-        self.assertEqual(ways, set(purpose.WAYS) - {"doubt", "record"})
+        self.assertEqual(ways, set(purpose.WAYS) - {"doubt", "record", "there"})
         for finding in said:
             self.assertRegex(finding, r"\b([Mm]ove|[Rr]ename|[Ss]ay what they want|quiet|off the screen)\b")
             self.assertNotRegex(finding, r"(?i)\b(larger|bigger|explains? what|add a|caption|subtitle|hint)\b")

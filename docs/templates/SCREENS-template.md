@@ -10,8 +10,12 @@ they came to do, and how often. A change to a screen does not merge without it (
   passes.
 - **For** is what a person comes to the screen to do.
 - **Element** is the thing as a person sees it. A set of like things, such as a shelf, is one row. Every row is asked
-  about, also when no reader noticed the thing. A platform that leaves something out has its own section, such as
-  `Sing on TV`, with the rows it has.
+  about, also when no reader noticed the thing.
+- **On** is a column to add, before Owner, when a thing is not on every platform. It names those that have it, such as `web`
+  or `iPhone, iPad`: web, iPhone, iPad, Mac, Android, Windows, TV, car, watch, or Apple for iPhone, iPad, and Mac.
+  Empty means all. The Element then names a label on the thing, word for word. The reading of a platform left out is refused
+  when a file in Files that draws there has that label, and held when readers see the thing there. A platform that shares
+  that code and really never shows it has its own section, such as `Sing on TV`, with the rows it has.
 - **Who** is the person, in the moment they need it. "Users" is not an answer.
 - **Came to** is what they wanted, as they would say it to a friend, not what the control does. It finishes the sentence
   "I came here to". Three new readers are given it word for word and asked where they would tap, so it may not name the
