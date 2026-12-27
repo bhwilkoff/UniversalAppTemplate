@@ -12,6 +12,10 @@ Produce a plan another agent can build from without asking: files, behavior, and
 
 A plan names the skills its builder needs, for each step.
 
+**A design audit grades every screen.** Load the design skills first, open each screen's picture at full size, and judge
+the design (alignment, control styling against the app's own tokens, hierarchy, words), not only breakage. List every
+screen you did not see. Without that list and a finding or a pass per screen, do not call it an audit.
+
 Never wait idle. Every wait has a deadline. If a result is not in by then, stop what you started and hand back what you have,
 with a line that begins "pending:" and says what is missing and how to check it. Leave nothing running.
 
