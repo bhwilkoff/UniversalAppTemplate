@@ -24,6 +24,9 @@ env:
 jobs:
   standard:
     uses: ./.github/workflows/reusable-test-standard.yml
+    with:
+      # tools/check_workflow_gates.py reads YAML, and a runner has no pyyaml.
+      setup: pip install --quiet pyyaml
 
   web-and-tools:
     runs-on: ubuntu-latest

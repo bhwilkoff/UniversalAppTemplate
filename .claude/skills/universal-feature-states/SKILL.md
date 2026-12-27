@@ -80,6 +80,7 @@ The "actions" slot is where most empty states fail — they describe the absence
 - **Clear error message** that distinguishes user-fixable (network, auth) from system errors
 - **Retry button** for transient errors
 - **For write actions** (not load actions), error surfaces above the action as a `BOBAErrorBanner` — orange-bordered inline banner that doesn't interrupt nav. The action stays available to retry.
+- **For anything saved as the person types**, compare with the last words sent, not the words read when the screen opened, and send one save at a time. Otherwise clearing the text while a save is on its way leaves the old words on the server. *Check:* hold a save open, clear the field, let the save finish, and reload; the field is empty.
 
 The principle: a failed write should let the user retry without losing their input. A failed load should let them retry without losing their place.
 

@@ -76,6 +76,10 @@ them as an explicit OWNER list.
   rendered VERBATIM where the license requires it; privacy policy;
   account deletion if any sign-in exists (both stores reject
   without it).
+- **The privacy page matches where data really goes.** *Check:* list every
+  host the app, its workers, and its connector send to, and every record the
+  app writes where others can read it. Each one is on the page, proxies
+  included.
 - **Store screenshots are real captures of the running app**, never
   HTML or design-tool mockups imitating its UI. Mockups read as fake
   within seconds, and BOBA's owner rejected a set on sight (*"Why
@@ -446,6 +450,12 @@ is `docs/store/IAP-TROUBLESHOOTING.md`. The rules that gate everything:
 - **Purchases only verify on each store's real provisioning path**
   (TestFlight / a physical Play device / the certified Store MSIX) —
   plan an owner pass per store after release.
+- **Google Play refunds a purchase nobody acknowledged within three days.**
+  A purchase can finish outside your paywall: a pending payment clears, the
+  app closes, or it was bought on another device. Acknowledge every paid
+  purchase each time you read entitlements, not only in the paywall's
+  callback. *Check:* a unit test hands the entitlement check a paid,
+  unacknowledged purchase; it unlocks and is acknowledged.
 
 ## After approval
 
