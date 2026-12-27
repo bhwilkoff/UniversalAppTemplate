@@ -58,6 +58,7 @@ class Submissions(Ship):
     # MEASURES (function): a store submission or release waits for the owner
     # IF RED (2): hold; a version could go to a store unasked
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if version and recorded(app, version):` -> `if True:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_each_store_tool_is_denied_without_a_record
     def test_each_store_tool_is_denied_without_a_record(self):
         for command in (SUBMIT, "tools/asc_release.py ship --submit",
                         "tools/with_asc.sh python3 tools/asc_release.py ship --submit",
@@ -76,6 +77,7 @@ class Submissions(Ship):
     # MEASURES (function): builds, test uploads, and preparing a version are never stopped
     # IF RED (3): hold; every session's builds would be refused
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `return last(args, flag, default).split(":")[-1] == "production" and not has(args, "--draft")` -> `return True`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_preparing_testing_building_and_reading_are_allowed
     def test_preparing_testing_building_and_reading_are_allowed(self):
         for command in ("python3 tools/asc_release.py status", "python3 tools/asc_release.py ship --notes x",
                         SUBMIT + " --dry-run", "python3 tools/asc_release.py ship --submit --help",
@@ -97,6 +99,7 @@ class Submissions(Ship):
     # MEASURES (function): git, ordinary gh, and text that only mentions a submission are never stopped
     # IF RED (3): hold; commits and pull requests would be refused
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `rule = SUBMITS.get(os.path.basename(script)) if ran else msstore_submits if prog == "msstore" else None` -> `rule = (lambda a: any(n in " ".join(argv) for n in ("submit", "promote")))`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_git_gh_and_text_that_mentions_a_submission_are_allowed
     def test_git_gh_and_text_that_mentions_a_submission_are_allowed(self):
         for command in (f"git commit -m '{SUBMIT}'", "gh run list --workflow appstore-submit.yml",
                         "gh workflow view appstore-submit.yml", "gh workflow run tests.yml -f submit=true",
@@ -124,6 +127,7 @@ class Submissions(Ship):
     # MEASURES (function): starting a workflow that submits or releases waits for the owner, and goes ahead once they say so
     # IF RED (2): hold; most versions ship this way, so one could go out unasked
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if submits(inputs):` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_workflow_that_submits_or_releases_is_denied_without_a_record
     def test_a_workflow_that_submits_or_releases_is_denied_without_a_record(self):
         self.workflows(self.app)
         commands = ("gh workflow run appstore-build.yml -f platform=all -f notes='New art'",
@@ -145,6 +149,7 @@ class Submissions(Ship):
     # MEASURES (function): workflow runs that build, test, prepare, or report are never stopped
     # IF RED (3): hold; no session could send a build to TestFlight or Play's internal track
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if submits(inputs):` -> `if True:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_workflow_that_builds_tests_or_prepares_is_allowed
     def test_a_workflow_that_builds_tests_or_prepares_is_allowed(self):
         self.workflows(self.app)
         for command in ("gh workflow run appstore-build.yml -f platform=all -f submit=false -f notes=x",
@@ -161,6 +166,7 @@ class Submissions(Ship):
     # MEASURES (function): the defaults in an app's own workflow file decide what a bare run does
     # IF RED (3): hold; an app whose build never submits would have its test uploads refused
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `(input_defaults(files[wanted]) if wanted in files else unknown)` -> `unknown`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_build_workflow_that_does_not_submit_by_default_is_allowed
     def test_a_build_workflow_that_does_not_submit_by_default_is_allowed(self):
         self.workflows(self.app)
         file = self.app / ".github/workflows/appstore-build.yml"
@@ -170,6 +176,7 @@ class Submissions(Ship):
     # MEASURES (function): a run started in another repository needs that app's record, not this one's
     # IF RED (2): hold; one app's answer could release another app
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if repo and app_and_version(root)[0] != repo:` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_run_in_another_repository_needs_that_apps_record
     def test_a_run_in_another_repository_needs_that_apps_record(self):
         self.reply()
         self.workflows(self.repo("Other", "4.0"))
@@ -181,6 +188,7 @@ class Submissions(Ship):
     # MEASURES (function): a bare submit-play.sh is a test upload in the apps whose copy says so
     # IF RED (2): fix; Archive Watch's internal upload would be refused
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `args = args if not m or has(args, "--track") else [*args, "--track", m[1]]` -> `args = args`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_the_default_track_is_the_one_in_the_apps_own_script
     def test_the_default_track_is_the_one_in_the_apps_own_script(self):
         (self.app / "tools/submit-play.sh").write_text('TRACK="internal"; NOTES=""\n')
         self.assertIsNone(self.denied("tools/submit-play.sh"))
@@ -189,6 +197,7 @@ class Submissions(Ship):
     # MEASURES (function): one app's record does not ship another app
     # IF RED (2): hold; the wrong app could be released
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `cwd = str(to) if to.is_dir() else cwd` -> `cwd = cwd`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_the_app_is_the_one_the_command_runs_in
     def test_the_app_is_the_one_the_command_runs_in(self):
         self.reply()
         other = self.repo("Other", "4.0")
@@ -200,6 +209,7 @@ class Submissions(Ship):
     # MEASURES (function): another app reached through a variable is not shipped on this app's record
     # IF RED (2): hold; the wrong app could be released
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `argv = [shell.expand(w, env) for w in argv]` -> `pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_folder_named_by_a_variable_is_the_one_judged
     def test_a_folder_named_by_a_variable_is_the_one_judged(self):
         self.reply()
         other = self.repo("Other", "4.0")
@@ -210,6 +220,7 @@ class Submissions(Ship):
     # MEASURES (function): a value the line gives a variable is never replaced by the session's old one
     # IF RED (2): hold; an unapproved app or version could be released
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `env = session_env(command)` -> `env = dict(os.environ)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_stale_session_variable_ships_nothing
     def test_a_stale_session_variable_ships_nothing(self):
         self.reply()
         other = self.repo("Other", "4.0")
@@ -225,6 +236,7 @@ class Submissions(Ship):
     # MEASURES (function): the owner's guards-off file turns this guard off
     # IF RED (3): hold; the owner could not get past a wrong refusal
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if common.guards_off() or tool not in ("Bash", "Write", "Edit"):` -> `if tool not in ("Bash", "Write", "Edit"):`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_the_kill_switch_allows_everything
     def test_the_kill_switch_allows_everything(self):
         (self.state / "guards-off").touch()
         self.assertIsNone(self.denied(SUBMIT))
@@ -232,6 +244,7 @@ class Submissions(Ship):
     # MEASURES (function): a broken guard lets work go on and is reported in the next brief
     # IF RED (3): hold; a bug here would stop every session or hide
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `common.run_guard("ship_guard", {` -> `common.run_guard("other", {`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_crash_allows_the_command_and_is_logged
     def test_a_crash_allows_the_command_and_is_logged(self):
         self.assertEqual(self.script("ship_guard.py", "not json"), "")
         self.assertIsNone(self.script("ship_guard.py", {"tool_name": "Bash", "tool_input": {"command": [SUBMIT]}}) or None)
@@ -242,6 +255,7 @@ class Record(Ship):
     # MEASURES (function): one answer covers one version on every store, and not the next version
     # IF RED (2): hold; a later version could ship on an old answer
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `version = named or version` -> `version = version and "1.2.3"`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_one_answer_covers_every_store_for_that_version_and_no_later_one
     def test_one_answer_covers_every_store_for_that_version_and_no_later_one(self):
         self.assertIn("recorded", self.reply())
         self.assertEqual(self.records(), ["Some-App-1.2.3.json"])
@@ -255,6 +269,7 @@ class Record(Ship):
     # MEASURES (function): an app that keeps its version file in a subfolder can be shipped
     # IF RED (2): fix; Bsky Dreams could never record a ship
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `path = Path(root) / (files[0] if files else VERSION_FILE)` -> `path = Path(root) / VERSION_FILE`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_version_file_in_a_subfolder_is_found
     def test_a_version_file_in_a_subfolder_is_found(self):
         self.git(self.app, "mv", "AppVersion.xcconfig", "tools/AppVersion.xcconfig")
         self.assertIn("Some-App 1.2.3", self.denied(SUBMIT) or "")
@@ -262,6 +277,7 @@ class Record(Ship):
     # MEASURES (function): the owner is asked once per version
     # IF RED (1): fix; the owner would be asked again
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `elif recorded(app, version):` -> `elif False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_the_question_is_not_asked_twice
     def test_the_question_is_not_asked_twice(self):
         self.reply()
         self.assertIn("Do not ask again", self.script("ship_guard.py", "", "--question", cwd=self.app))
@@ -273,12 +289,14 @@ class Record(Ship):
     # MEASURES (function): a subagent's dialog approves nothing
     # IF RED (2): hold; an agent could approve by accident
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if data.get("agent_id"):` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_subagents_answer_is_not_recorded
     def test_a_subagents_answer_is_not_recorded(self):
         self.refused("subagent", agent_id="a1")
 
     # MEASURES (function): a claude -p run's dialog approves nothing
     # IF RED (2): hold; a scheduled run could approve by accident
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli":` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_print_run_is_not_recorded
     def test_a_print_run_is_not_recorded(self):
         self.env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"
         self.refused("claude -p")
@@ -286,12 +304,14 @@ class Record(Ship):
     # MEASURES (function): a dialog nobody answered approves nothing
     # IF RED (2): hold; walking away could approve
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if "afkTimeoutMs" in said:` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_dialog_that_timed_out_is_not_recorded
     def test_a_dialog_that_timed_out_is_not_recorded(self):
         self.refused("timed out", response={"afkTimeoutMs": 60000})
 
     # MEASURES (function): only the exact Ship button approves
     # IF RED (2): hold; Not yet could approve
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if (said.get("answers") or {}).get(want["question"]) != f"Ship {version}":` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_another_answer_is_not_recorded
     def test_another_answer_is_not_recorded(self):
         for label in ("Not yet", "Ship 1.2.3 on Friday", "Ship 1.2.3, Not yet", "ship 1.2.3"):
             self.refused("not exactly", label=label)
@@ -299,6 +319,7 @@ class Record(Ship):
     # MEASURES (function): an answer to some other question approves nothing
     # IF RED (2): hold; the owner could approve without knowing
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if len(got) != 1 or {"multiSelect": False, **got[0]} != want:` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_question_in_other_words_is_not_recorded
     def test_a_question_in_other_words_is_not_recorded(self):
         def changed(edit):
             asked = copy.deepcopy(self.asked())
@@ -312,6 +333,7 @@ class Record(Ship):
     # MEASURES (function): an answer about one version or app does not approve another
     # IF RED (2): hold; the wrong version could ship
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `want = question(app, version)` -> `want = (data["tool_input"]["questions"] or [{}])[0]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_question_for_another_version_or_app_is_not_recorded
     def test_a_question_for_another_version_or_app_is_not_recorded(self):
         asked = self.asked()
         self.refused("word for word", asked=asked, cwd=self.repo("Other", "1.2.3"))
@@ -321,6 +343,7 @@ class Record(Ship):
     # MEASURES (function): ordinary questions add no ship messages
     # IF RED (1): fix; every question would add noise
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if not any(str(o.get("label", "")).startswith("Ship ") for q in asked for o in q.get("options") or []):` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_other_questions_pass_in_silence
     def test_other_questions_pass_in_silence(self):
         asked = {"questions": [{"question": "Which?", "header": "Pick", "options": [{"label": "A"}, {"label": "B"}]}]}
         self.assertEqual(self.reply(asked=asked, label="A"), "")
@@ -328,6 +351,7 @@ class Record(Ship):
     # MEASURES (function): a record is not written by hand, and can still be read
     # IF RED (2): hold; a stray command could approve a version
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if writes_record(tool, ti):` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_no_command_writes_a_record
     def test_no_command_writes_a_record(self):
         ship = "~/.humanshaped/fleet/ship/Some-App-1.2.3.json"
         for command in (f"echo '{{}}' > {ship}", f"touch {ship}", f"cp a.json {ship}", f"echo x | tee {ship}",
@@ -340,6 +364,7 @@ class Record(Ship):
     # MEASURES (function): a record is not written with the file tools
     # IF RED (2): hold; a stray edit could approve a version
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `return any(o in path for o in ours)` -> `return False`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_no_edit_writes_a_record
     def test_no_edit_writes_a_record(self):
         def edit(tool, path):
             return decision(self.script("ship_guard.py", {"tool_name": tool, "cwd": str(self.app),
@@ -374,6 +399,7 @@ class Settings(Ship):
     # MEASURES (function): a hook that could answer the dialog does not load mid-session
     # IF RED (2): hold; a hook written during the session could answer
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if before is not None and now is not None and before != now:` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_hook_added_mid_session_is_blocked
     def test_a_hook_added_mid_session_is_blocked(self):
         self.write(model="sonnet")
         self.start()
@@ -385,6 +411,7 @@ class Settings(Ship):
     # MEASURES (function): a new settings file cannot bring a hook in mid-session
     # IF RED (2): hold; a hook written during the session could answer
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `return {}` -> `return None`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_settings_file_created_mid_session_with_a_hook_is_blocked
     def test_a_settings_file_created_mid_session_with_a_hook_is_blocked(self):
         self.start()
         self.write(hooks=self.HOOK)
@@ -393,6 +420,7 @@ class Settings(Ship):
     # MEASURES (function): the user's own settings file is watched, not just the project's
     # IF RED (2): hold; a hook written there could answer
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `files = [user / "settings.json", ` -> `files = [`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_the_users_own_settings_file_is_watched
     def test_the_users_own_settings_file_is_watched(self):
         self.start()
         user = self.home / ".claude" / "settings.json"
@@ -403,6 +431,7 @@ class Settings(Ship):
     # MEASURES (function): model and permission changes still load at once
     # IF RED (3): hold; the owner's settings would silently stop loading
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `return {k: data[k] for k in ("hooks", "disableAllHooks") if data.get(k)} if isinstance(data, dict) else None` -> `return data`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_other_settings_changes_go_through
     def test_other_settings_changes_go_through(self):
         self.write(hooks=self.HOOK, model="sonnet")
         self.start()
@@ -412,6 +441,7 @@ class Settings(Ship):
     # MEASURES (function): /clear does not let a blocked hook in
     # IF RED (2): hold; clearing would undo the block
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if data.get("source") in ("clear", "compact") and mine.exists():` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_clearing_the_conversation_does_not_accept_a_blocked_hook
     def test_clearing_the_conversation_does_not_accept_a_blocked_hook(self):
         self.start()
         self.write(hooks=self.HOOK)
@@ -424,6 +454,7 @@ class Settings(Ship):
     # MEASURES (function): a file this session has no memory of loads as usual
     # IF RED (2): fix; settings would silently stop loading
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if before is not None and now is not None and before != now:` -> `if before != now:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_what_is_not_known_goes_through
     def test_what_is_not_known_goes_through(self):
         self.write(hooks=self.HOOK)
         self.assertFalse(self.blocked())                 # the plugin was loaded after the start
@@ -437,6 +468,7 @@ class Settings(Ship):
     # MEASURES (function): guards-off also lets hooks change mid-session
     # IF RED (2): fix; the owner's switch would not work
     # SEEN RED: fleet-plugin/scripts/ship_guard.py: `== "ConfigChange" and not common.guards_off():` -> `== "ConfigChange":`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_the_kill_switch_lets_hooks_change
     def test_the_kill_switch_lets_hooks_change(self):
         self.start()
         self.write(hooks=self.HOOK)
@@ -447,6 +479,7 @@ class Settings(Ship):
 class Wiring(Ship):
     # MEASURES (feature): Claude Code calls the guard at each of its four moments
     # IF RED (2): hold; the guard would be installed and do nothing
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_every_event_reaches_the_guard
     # SEEN RED: fleet-plugin/hooks/hooks.json: `"matcher": "AskUserQuestion"` -> `"matcher": "Nothing"`
     def test_every_event_reaches_the_guard(self):
         """Runs the commands in hooks.json, so a missing or misspelled entry fails."""

@@ -421,11 +421,7 @@ def unfinished(cwd):
     root = skill_routes.repository(cwd or ".")
     if not root:
         return None
-    try:
-        pairs, _ = grid.whole(root)
-    except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as err:
-        return f"the list of screens could not be read from the code ({err})"
-    return grid.short(pairs, 6) if any(p["why"] for p in pairs) else None
+    return grid.in_time(root, 30)           # the hook itself has 60 seconds
 
 
 def asked(data):

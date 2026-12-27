@@ -300,6 +300,7 @@ class FleetCheckout(Repo):
     # MEASURES (feature): a session in an app of the fleet opens with that app's newest next item
     # IF RED (2): hold the merge; every session would start from old or no work
     # SEEN RED: fleet-plugin/scripts/brief.py: `env={**os.environ, "FLEET_ROOT": str(fleet)}` -> `env=None`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_the_first_next_line_is_the_new_commits
     def test_the_first_next_line_is_the_new_commits(self):
         self.fleet(self.tmp / "fleet")
         self.config(fleet_checkout=str(self.tmp / "fleet"))
@@ -311,6 +312,7 @@ class FleetCheckout(Repo):
     # MEASURES (feature): a session in someone's own fleet repository opens with their apps
     # IF RED (2): hold the merge
     # SEEN RED: fleet-plugin/scripts/brief.py: `elif is_fleet(c["root"]):` -> `elif here.endswith("/humanshapedfleet"):`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_a_fleet_repository_of_any_name_lists_its_apps
     def test_a_fleet_repository_of_any_name_lists_its_apps(self):
         app = self.tmp / "work"
         mine = self.tmp / "my-fleet"
@@ -325,6 +327,7 @@ class FleetCheckout(Repo):
     # MEASURES (function): on a machine that names no fleet, nothing about a fleet is printed
     # IF RED (2): fix before merging; a stranger would be told about work that is not theirs to run
     # SEEN RED: fleet-plugin/scripts/brief.py: `if not fleet:` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_with_no_config_nothing_about_a_fleet_is_printed
     def test_with_no_config_nothing_about_a_fleet_is_printed(self):
         self.fleet(self.work)
         self.point_at_demo()
@@ -336,6 +339,7 @@ class FleetCheckout(Repo):
     # MEASURES (feature): times in the brief are in the time zone of the machine reading them
     # IF RED (1): fix when the brief is next touched
     # SEEN RED: fleet-plugin/scripts/brief.py: `when = dt.datetime.fromtimestamp(t)` -> `when = dt.datetime.fromtimestamp(t, dt.timezone.utc)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_the_clock_is_the_machines_own
     def test_the_clock_is_the_machines_own(self):
         r = subprocess.run([sys.executable, "-c",
                             f"import sys; sys.path.insert(0, {str(PLUGIN / 'scripts')!r}); import brief; print(brief.clock(0, 1))"],
@@ -363,6 +367,7 @@ class ClaudesOwnRecords(Repo):
     # MEASURES (feature): a session older than the plugin is named, and its files are not moved
     # IF RED (3): stop the release; files would change under a session that is working in them
     # SEEN RED: fleet-plugin/scripts/brief.py: `for rec in common.claude_sessions():` -> `for rec in []:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_a_session_only_claude_records_is_named_and_stops_the_fast_forward
     def test_a_session_only_claude_records_is_named_and_stops_the_fast_forward(self):
         self.other_session()
         self.advance()
@@ -375,6 +380,7 @@ class ClaudesOwnRecords(Repo):
     # MEASURES (feature): an older session that a guard recorded from another folder still holds this one
     # IF RED (3): stop the release; files would change under a session that is working in them
     # SEEN RED: fleet-plugin/scripts/brief.py: `if not {(rec["session_id"], rec["root"]), (rec["pid"], rec["root"])} & known:` -> `if rec["session_id"] not in {w for w, _ in known}:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_a_guards_record_from_another_folder_does_not_hide_the_session
     def test_a_guards_record_from_another_folder_does_not_hide_the_session(self):
         self.other_session()
         pid = int(next((self.home / ".claude" / "sessions").glob("*.json")).stem)
@@ -391,6 +397,7 @@ class ClaudesOwnRecords(Repo):
     # MEASURES (feature): a record caught half written still holds the files where they are
     # IF RED (3): stop the release; files would change under a session that is working in them
     # SEEN RED: fleet-plugin/scripts/brief.py: `elif any(r.get("unreadable") for r in others):` -> `elif False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_an_unreadable_record_of_a_live_process_stops_the_fast_forward
     def test_an_unreadable_record_of_a_live_process_stops_the_fast_forward(self):
         folder = self.home / ".claude" / "sessions"
         folder.mkdir(parents=True)
@@ -417,6 +424,7 @@ class ClaudesOwnRecords(Repo):
     # MEASURES (feature): a record whose process number now belongs to another program holds nothing back
     # IF RED (2): fix before merging; one stale file would freeze a checkout for good
     # SEEN RED: fleet-plugin/scripts/common.py: `!= lstart and name != "claude":` -> `!= lstart and name == "nothing":`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_a_reused_process_number_is_not_a_session
     def test_a_reused_process_number_is_not_a_session(self):
         self.other_session(proc_start="Thu Jan  1 00:00:00 2026")
         self.advance()
@@ -428,6 +436,7 @@ class ClaudesOwnRecords(Repo):
     # MEASURES (feature): in the template itself a new app's first steps are not listed as work
     # IF RED (2): fix before merging; a session would start on steps that are not the template's
     # SEEN RED: fleet-plugin/scripts/brief.py: `if not text or (template and` -> `if not text or (False and`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_brief.py -k test_the_templates_unfilled_state_is_not_its_work
     def test_the_templates_unfilled_state_is_not_its_work(self):
         (self.other / "SCRATCHPAD.md").write_text(
             "# Project Scratchpad: [APP NAME]\n\n## Current state\n\nSeeded first step.\n")

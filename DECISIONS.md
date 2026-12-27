@@ -1165,7 +1165,11 @@ No screens found in an app is an error, never a pass. Two pages in `control/` ho
 broken one, or fault the right one, no answer counts. Read both again, and the numbers here, when a model changes: 46 of 48
 pages broken on purpose were held, 0 of 42 right ones were, and the owner's own picture was held each time. Both misses were
 slight faults at phone width. The first answers about a picture stand, and a fault goes away only when the screen changes and
-the second look no longer sees it. A `Never on:` line needs the owner's words. What it cannot see: a state with no picture
+the second look no longer sees it. A `Never on:` line needs the owner's words, which say no and name the screen and the device,
+and it counts only as the main branch has it. A machine cannot tell what a sentence means, so the reviewer reads each new line.
+What newcomers said of one screen passes for no other, and a failure on one device stands until that device is read again. The
+hooks give the list 60 seconds and Claude Code gives them 90, because a hook that runs out of time lets the command through. It
+takes about 4 on Ear Drama. What it cannot see: a state with no picture
 (empty, loading, recording), dark, larger text, and long names unless pictured, motion, taste, and whether a row is true.
 
 **Who was in the room, who gains, who pays:** the owner asked, more than once; people on the less common devices gain, since

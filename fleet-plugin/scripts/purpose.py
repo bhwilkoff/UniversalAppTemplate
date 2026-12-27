@@ -732,9 +732,7 @@ def unproven(text, base, said_by_owner=None):
     for section in parse(text).values():
         fine = ruled(section, base, said_by_owner)
         import grid
-        listed, quote = grid.never_line(section)
-        if section["never"] and not (listed and len(quote.split()) >= 4 and (
-                grid.never_line(parse(base).get(section["name"].lower())) == (listed, quote) or (said_by_owner or typed)(quote))):
+        if section["never"] and grid.unruled(section, parse(base), said_by_owner or typed):
             wrong.append(f"the `Never on:` line of {section['name']}")
         wrong += [f"{section['name']}, {row['element']}" for n, row in enumerate(section["rows"], 1) if row["owner"] and n not in fine]
     if not wrong:

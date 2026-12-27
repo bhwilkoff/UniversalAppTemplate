@@ -13,7 +13,8 @@ a pair with no picture has failed. `purpose.py read` files a picture, and `layou
 things are for, which one device of each kind is enough for.
 
 A pair that does not exist, such as a pane only a wide screen shows, goes on the section's `Never on:` line with the owner's
-words: `Never on: Duo closed, iPhone: "the pane only shows on wide screens"`. Nobody else can take a pair off.
+words: `Never on: Duo closed: "the studio is not for the closed Duo"`. The words say no and name the screen and the device, and the line
+counts once it is on the main branch. Nobody else can take a pair off.
 
   python3 grid.py [NAME]     the pairs that have not passed, with why; NAME for one screen
 """
@@ -59,12 +60,43 @@ def survey(root, ref="HEAD"):
     return pairs
 
 
-def never(section, pair, base=None, said_by_owner=None):
-    """Did the owner say this pair does not exist? Their words are on the main branch already, or in what they typed."""
-    listed, quote = never_line(section)
-    if pair["shape"].lower() not in listed or len(quote.split()) < 4:
+def never(section, pair, base):
+    """Did the owner say this screen is not for this device? The line counts as it stands on the main branch, where a merge let it in: the
+    same words, this device, and this screen. A pull request cannot use the line it brings."""
+    was = (base or {}).get(section["name"].lower())
+    if not was or pair["surface"].lower() not in {v.lower() for v in was["views"]}:
         return False
-    return never_line((base or {}).get(section["name"].lower()))[1] == quote or bool(said_by_owner and said_by_owner(quote))
+    (listed, quote), (before, words) = never_line(section), never_line(was)
+    return quote == words and pair["shape"].lower() in listed & before and refuses(quote, pair["surface"], pair["shape"])
+
+
+NO = {"not", "no", "never", "without", "skip", "drop", "remove", "hide", "isnt", "doesnt", "dont", "cant", "shouldnt", "wont", "neednt"}
+PLAIN = {"view", "screen", "sheet", "page", "pane", "panel", "window", "dialog"}      # the kind of a screen, which names none
+
+
+def called(surface):
+    """The words that name a screen of the code: StudioPanel is studio, and `dialog askName in app.js` is ask, name."""
+    head, _, way = surface.partition(",")
+    head = re.sub(r"^(?:dialog|view|page) | in \S+$|_(?:iOS|macOS|tvOS)$", "", head)
+    words = {w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", head)}
+    return (words - PLAIN or words) | set(purpose.flat(way).split())
+
+
+def refuses(quote, surface, shape):
+    """Do the owner's words say no, and name both the screen and the device? Anything else they once typed is no ruling on this pair."""
+    said = quote.replace("iphone duo", "duo")
+    if "sideways" not in shape:
+        said = re.sub(r"\b(?:iphone|ipad|android phone) sideways\b", "", said)
+    words, device = set(said.split()), set(purpose.flat(shape).split()) - {"wide"}
+    return bool(words & NO) and device <= words and bool(called(surface)) and called(surface) <= words
+
+
+def unruled(section, base, said_by_owner):
+    """Whether a changed `Never on:` line is anything but the owner's words about a screen and every device it lists."""
+    listed, quote = never_line(section)
+    if not listed or not all(any(refuses(quote, v, s) for v in section["views"]) for s in listed):
+        return True
+    return never_line((base or {}).get(section["name"].lower())) != (listed, quote) and not said_by_owner(quote)
 
 
 def never_line(section):
@@ -75,26 +107,27 @@ def never_line(section):
     return ({s for s in every if re.search(rf"(?:^|, ?){re.escape(s)}\s*(?:,|$)", found[1].lower())}, purpose.flat(found[2])) if found else (set(), "")
 
 
-def judged(app, pairs, record, base=None, said_by_owner=None):
+def judged(app, pairs, record, base=None):
     """Each pair with `why` it has not passed, or None."""
     named = {v.lower(): s for s in record.values() for v in s["views"]}
     filed, read = {}, {}
-    for row in screens.rows("cells"):
-        if row["app"] == app:
-            filed[row["surface"], row["shape"]] = row
     for row in screens.rows("read"):
         if app_of(row["repo"]) == app:
             read[row.get("picture"), row["screen"]] = row
     looks = {(p["surface"], p["shape"]): p["look"] for p in pairs}
-    # The pictures of each section that still show what the code draws, by the kind of device.
-    asked = collections.defaultdict(list)
-    for key, row in filed.items():
-        if looks.get(key) == row["look"] and (row["picture"], row["section"]) in read:
-            asked[row["section"], kind(row["shape"])].append(read[row["picture"], row["section"]])
+    # What newcomers said of each screen as it is now, by the kind of device, and the last word on each device. A newer picture
+    # that nobody was asked about does not take back what they said of the one before.
+    asked = collections.defaultdict(dict)
+    for row in screens.rows("cells"):
+        if row["app"] == app:
+            key = row["surface"], row["shape"]
+            filed[key] = row
+            if looks.get(key) == row["look"] and (row["picture"], row["section"]) in read:
+                asked[row["surface"], kind(row["shape"])][row["shape"]] = read[row["picture"], row["section"]]
 
     def why(pair):
         section, row = named.get(pair["surface"].lower()), filed.get((pair["surface"], pair["shape"]))
-        if section and never(section, pair, base, said_by_owner):
+        if section and never(section, pair, base):
             return None
         if row is None:
             return "no picture" if section else f"no picture, and no `Views:` line of {purpose.RECORD} names it"
@@ -104,11 +137,12 @@ def judged(app, pairs, record, base=None, said_by_owner=None):
             return "; ".join(layout.told(row["faults"]))
         if section is None:
             return f"no `Views:` line of {purpose.RECORD} names it"
-        about = [r for r in asked[section["name"].lower(), kind(pair["shape"])] if r["section"] == section["sha"]]
+        about = {s: r for s, r in asked[pair["surface"], kind(pair["shape"])].items() if r["section"] == section["sha"]}
         if not about:
             return f"nobody was asked what it is for, on {kind(pair['shape'])}"
-        if not about[-1]["clean"]:
-            return "newcomers did not find " + (", ".join(about[-1]["lost"]) or "what it is mainly for")
+        said = about.get(pair["shape"]) or next((r for r in about.values() if not r["clean"]), {"clean": True})
+        if not said["clean"]:
+            return "newcomers did not find " + (", ".join(said["lost"]) or "what it is mainly for")
         return None
     return [{**p, "why": why(p)} for p in pairs]
 
@@ -117,12 +151,12 @@ def kind(shape):
     return purpose.device_of(f"x, {shape}")
 
 
-def whole(root, said_by_owner=None):
+def whole(root):
     """(every pair of the app in a folder, judged, and the app's name). What the owner took off counts once it is on the main branch."""
     app = app_of(screens.checkout(root)[0])
     main = git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").strip() or "origin/main"
     pairs = judged(app, survey(root), purpose.parse(git(root, "show", f"HEAD:{purpose.RECORD}")),
-                   purpose.parse(git(root, "show", f"{main}:{purpose.RECORD}")), said_by_owner)
+                   purpose.parse(git(root, "show", f"{main}:{purpose.RECORD}")))
     if pairs:
         common.write_json(screens.base() / "grid" / f"{screens.clean(app)}.json",
                           {"at": time.time(), "all": len(pairs), "passed": sum(p["why"] is None for p in pairs)})
@@ -147,6 +181,23 @@ def holds_ship(root):
     if all(p["why"] is None for p in pairs):
         return None
     return f"{short(pairs)}. See them all with `python3 {HERE / 'grid.py'}`"
+
+
+PASSED = "every pair has passed"
+
+
+def in_time(root, seconds):
+    """holds_ship for a hook, from a process of its own that is stopped after some seconds. Claude Code drops a hook that takes too long, and
+    lets the command through; so no answer in time is an answer: it holds."""
+    seconds = min(seconds, float(os.environ.get("FLEET_GRID_SECONDS") or seconds))      # a test's way to wait less, never more
+    try:
+        done = subprocess.run([sys.executable, str(HERE / "grid.py"), "--ship"], cwd=root, capture_output=True, text=True, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return f"The list of screens was not read in {seconds:g} seconds, so nothing says that they passed. Try again when this computer is less busy"
+    if done.returncode == 0 and done.stdout.strip() == PASSED:
+        return None
+    return done.stdout.strip() if done.returncode == 1 and done.stdout.strip() else (
+        f"The list could not be read from its code: {(done.stderr.strip().splitlines() or ['no reason given'])[-1][:300]}")
 
 
 # -- a pull request -------------------------------------------------------
@@ -174,11 +225,11 @@ def changed(before, after, files):
     return out
 
 
-def holds(repo, base_sha, sha, files, record, base, cwd=".", said_by_owner=None):
+def holds(repo, base_sha, sha, files, record, base, cwd="."):
     """Why the devices hold a pull request, or None: each piece it changed is on a passing picture for each device it runs on."""
     root = source_of(repo, sha, cwd)
     source_of(repo, base_sha, cwd)
-    pairs = judged(app_of(repo), survey(root, sha), record, base, said_by_owner or purpose.typed)
+    pairs = judged(app_of(repo), survey(root, sha), record, base)
     unseen = collections.defaultdict(list)
     for (piece, shape), shown in changed(roster.survey(roster.source(root, base_sha)), pairs, files).items():
         if not any(p["why"] is None for p in shown):
@@ -268,8 +319,12 @@ def file(root, section, screen, picture, ask=purpose.ask):
 def main(argv=None):
     name = " ".join((sys.argv[1:] if argv is None else argv)).strip().lower()
     root = skill_routes.repository(".")
+    if name == "--ship":
+        why = holds_ship(root)
+        print(why or PASSED)
+        return 1 if why else 0
     try:
-        pairs, app = whole(root, purpose.typed)
+        pairs, app = whole(root)
     except (OSError, RuntimeError, ValueError, TypeError, subprocess.SubprocessError) as err:
         print(f"Not read: {err}")
         return 1

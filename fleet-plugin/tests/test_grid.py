@@ -137,6 +137,32 @@ class Listed(unittest.TestCase):
                "struct Songbook: View { var body: some View { Text(\"Songs by year\") } }\n"}
         self.assertIn(("Songbook", "iPhone"), pairs(app))
 
+    # MEASURES (feature): what the system shows for the app is on the list: a widget and its Android twin, a control, the Top Shelf on a TV alone, a share
+    # extension, and an extension's view that nothing names. The Mac has them when the extension is built for it
+    # IF RED (3): stop the release; a widget nobody looked at would go to every Home Screen
+    # SEEN RED: fleet-plugin/scripts/roster.py: `            if says & TILE:` -> `            if says & {"Widget"}:`
+    # SEEN RED: fleet-plugin/scripts/roster.py: `kinds = {n: at for n, at in kinds.items() if (code == "tvOS") ==` -> `kinds = {n: at for n, at in kinds.items() if True or (code == "tvOS") ==`
+    # SEEN RED: fleet-plugin/scripts/roster.py: `    for n in sorted(left) if code != "tvOS" else ():` -> `    for n in ():`
+    # SEEN RED: fleet-plugin/scripts/roster.py: `if code != "macOS" or mac_too(files):` -> `if True:`
+    # SEEN RED: fleet-plugin/scripts/roster.py: `(?:GlanceAppWidget|AppWidgetProvider)` -> `(?:AppWidgetProvider)`
+    def test_what_the_system_shows_for_the_app_is_listed(self):
+        app = {**APP, **MORE, "project.yml": APP["project.yml"] + "  SingTV:\n    platform: tvOS\n  SingWidgets:\n    type: app-extension\n    platform: iOS\n",
+               "apple/SingWidgets/W.swift": 'struct SongWidget: Widget { var body: some WidgetConfiguration { StaticConfiguration(kind: "s") { SongTile() } } }\n'
+                                            'struct SongTile: View { var body: some View { Text("Song of the day") } }\n'
+                                            'struct SingControl: ControlWidget { var body: some ControlWidgetConfiguration { ControlWidgetButton() { Label("Sing") } } }\n'
+                                            'struct Loose: View { var body: some View { Text("Shown by a storyboard") } }\n',
+               "apple/TopShelf/P.swift": "class ShelfProvider: TVTopShelfContentProvider { }\n",
+               "apple/ShareExtension/S.swift": "class ShareSong: UIViewController { let label = UILabel() }\n",
+               "android/app/src/main/java/com/example/sing/Widgets.kt": "class PickWidget : GlanceAppWidget() { fun a() { provideContent { Text(\"Pick\") } } }\n"}
+        found = pairs(app)
+        on = lambda name: [d for s, d in found if s == name]
+        phones = ["iPhone", "Duo open", "Duo closed", "iPad"]
+        self.assertEqual((on("SongWidget"), on("SingControl"), on("ShelfProvider"), on("PickWidget")), (phones, phones, ["Apple TV"], ["Android phone", "Android tablet"]))
+        self.assertEqual((on("SongTile"), on("Loose"), on("ShareSong")), ([], [*phones, "iPad sideways"], [*phones, "iPad sideways"]))
+        self.assertIn("Song of the day", found["SongWidget", "iPhone"]["says"])
+        app["project.yml"] = app["project.yml"].replace("platform: iOS\n", "supportedDestinations: [iOS, macOS]\n")
+        self.assertIn(("SongWidget", "Mac"), pairs(app))
+
     # MEASURES (feature): the devices are those the project is built for, with the iPhone Duo open and closed wherever an iPhone is
     # IF RED (3): stop the release; the open Duo, where a broken pane went out, would not be asked for
     # SEEN RED: fleet-plugin/scripts/roster.py: `out.update({"iPhone": "iOS", "Duo open": "iOS", "Duo closed": "iOS"})` -> `out.update({"iPhone": "iOS"})`
@@ -158,9 +184,10 @@ class Listed(unittest.TestCase):
                             ("web, 375 wide", (1440, 900)), ("iPad", (1170, 2532))):
             self.assertIsNotNone(roster.fits(shape, *size), (shape, size))
 
-    # MEASURES (function): a change asks again only about the screens that draw it: not for a comment, nor for another screen in the same file
+    # MEASURES (function): a change asks again only about the screens that draw it, a changed word too: not for a comment, nor for another screen in the file
     # IF RED (3): stop the release; every picture of an app would be asked for after any change, or a changed screen would keep its old pass
-    # SEEN RED: fleet-plugin/scripts/roster.py: `known[code] = listed(found, files)` -> `known[code] = [{**s, "parts": {p: [digest([files[p]]), p] for p in s["files"]}} for s in listed(found, files)]`
+    # SEEN RED: fleet-plugin/scripts/roster.py: `"parts": {x: [mark(x), ` -> `"parts": {x: [digest(files.values()), `
+    # SEEN RED: fleet-plugin/scripts/roster.py: `for _, _, b in found[x].bodies), *sorted(words(x))]))` -> `for _, _, b in found[x].bodies)]))`
     # SEEN RED: fleet-plugin/scripts/roster.py: `"look": digest(f"{k} {v[0]}" for k, v in s["parts"].items())` -> `"look": ""`
     def test_only_what_draws_a_screen_makes_its_picture_old(self):
         before = pairs(APP)
@@ -168,6 +195,7 @@ class Listed(unittest.TestCase):
         change = lambda path, a, b: {**APP, path: APP[path].replace(a, b)}
         self.assertEqual(old(change("apple/Part.swift", "beside the words", "by the words")), [])
         self.assertEqual(old(change("apple/Part.swift", "VStack {", "VStack(spacing: 0) {")), ["PartPane"])
+        self.assertEqual(old(change("apple/Part.swift", "Start Singing", "Start Singing Now")), ["PartPane"])
         self.assertEqual(old(change("apple/Songs.swift", 'Text("Nothing yet")', 'Text("Nothing yet").padding(0)')), ["YouView"])
 
 
@@ -277,7 +305,7 @@ class Grid(Case):
     # SEEN RED: fleet-plugin/scripts/grid.py: `        if row["look"] != pair["look"]:` -> `        if False:`
     # SEEN RED: fleet-plugin/scripts/grid.py: `        if row["faults"]:` -> `        if False:`
     # SEEN RED: fleet-plugin/scripts/grid.py: `return f"nobody was asked what it is for, on {kind(pair['shape'])}"` -> `return None`
-    # SEEN RED: fleet-plugin/scripts/grid.py: `        if not about[-1]["clean"]:` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `        if not said["clean"]:` -> `        if False:`
     def test_a_pair_passes_only_when_it_was_seen_and_is_right(self):
         self.assertEqual(self.why(), "no picture")
         self.assertIn("no `Views:` line of docs/SCREENS.md names it", self.why(surface="SongsView"))
@@ -323,19 +351,94 @@ class Grid(Case):
             self.file(mark=b"7")
         self.assertEqual(screens.rows("cells"), [])
 
-    # MEASURES (feature): a pair is taken off only in the owner's words, on the main branch, and only for the devices they name
+    OFF = 'Never on: Duo closed: "the part is not for the closed iPhone Duo"'
+
+    # MEASURES (feature): a pair is taken off only by a line on the main branch, for the devices and the screens it had there. A pull request's own line, a
+    # device or a screen added to it, and other words take nothing off
     # IF RED (3): stop the release; an agent could write off the devices it has no picture of
-    # SEEN RED: fleet-plugin/scripts/grid.py: `[1] == quote or bool(` -> `[1] or bool(`
-    # SEEN RED: fleet-plugin/scripts/grid.py: `    if pair["shape"].lower() not in listed or len(quote.split()) < 4:` -> `    if len(quote.split()) < 4:`
-    def test_only_the_owner_takes_a_pair_off(self):
-        off = RECORD.replace("From: open", 'Never on: Duo closed, iPad: "the pane never shows on narrow screens"\nFrom: open')
-        self.commit({purpose.RECORD: off})
-        self.assertEqual(self.why("Duo closed"), "no picture")
-        self.assertIn("the `Never on:` line of Part", purpose.unproven(off, RECORD, lambda quote: False) or "")
+    # SEEN RED: fleet-plugin/scripts/grid.py: `in listed & before and` -> `in listed and`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `    return quote == words and` -> `    return`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `    if not was or pair["surface"].lower() not in {v.lower() for v in was["views"]}:` -> `    if not was:`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `(before, words) = never_line(section), never_line(was)` -> `(before, words) = never_line(section), never_line(section)`
+    def test_only_a_line_on_main_takes_a_pair_off(self):
+        put = lambda text, main=False: (self.commit({purpose.RECORD: text}), main and self.git("update-ref", "refs/remotes/origin/main", "HEAD"))
+        off = RECORD.replace("From: open", f"{self.OFF}\nFrom: open")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        self.assertEqual((self.why("Duo closed"), self.why("iPad"), self.why("Duo open")), (None, None, "no picture"))
-        self.commit({purpose.RECORD: off.replace("never shows on narrow", "never shows on any")})
+        put(off)
         self.assertEqual(self.why("Duo closed"), "no picture")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.assertEqual((self.why("Duo closed"), self.why("Duo open"), self.why("iPhone")), (None, "no picture", "no picture"))
+        both = 'Never on: Duo closed: "the part and songs are not for the closed Duo or the iPad"'
+        put(off.replace(self.OFF, both), main=True)
+        self.assertEqual((self.why("Duo closed"), self.why("iPad")), (None, "no picture"))
+        put(off.replace(self.OFF, both.replace("Duo closed:", "Duo closed, iPad:")).replace("Views: PartPane", "Views: PartPane, SongsView"))
+        self.assertEqual((self.why("Duo closed"), self.why("iPad"), self.why("Duo closed", "SongsView")), (None, "no picture", "no picture"))
+        put(off.replace("is not for", "is never for"))
+        self.assertEqual(self.why("Duo closed"), "no picture")
+
+    # MEASURES (feature): words the owner typed about something else are no ruling: they have to say no, and name the screen and every device on the line
+    # IF RED (3): stop the release; any four words from any day would write off a device
+    # SEEN RED: fleet-plugin/scripts/grid.py: `    return bool(words & NO) and` -> `    return`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `and device <= words and bool(called(surface)) and called(surface) <= words` -> `and device <= words`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `return bool(words & NO) and device <= words and` -> `return bool(words & NO) and`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `    said = quote.replace("iphone duo", "duo")` -> `    said = quote`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `if section["never"] and grid.unruled(section, parse(base), said_by_owner or typed):` -> `if False:`
+    def test_the_words_name_what_they_take_off(self):
+        lands = lambda line, typed=True, base=RECORD: purpose.unproven(RECORD.replace("From: open", f"{line}\nFrom: open"), base, lambda quote: typed) is None
+        self.assertTrue(lands(self.OFF))
+        self.assertFalse(lands(self.OFF, typed=False))
+        self.assertTrue(lands(self.OFF, typed=False, base=RECORD.replace("From: open", f"{self.OFF}\nFrom: open")))
+        for line in ('Duo closed: "please do not stop until it works"', 'Duo closed: "the part is not for narrow screens"', 'Duo closed: "it is not for the closed Duo"',
+                     'Duo closed: "the part must work on the closed Duo"', 'Duo closed, iPad: "the part is not for the closed Duo"',
+                     'iPhone: "the part is not for the closed iPhone Duo"', 'iPad: "the part is not for the iPad sideways"'):
+            self.assertFalse(lands(f"Never on: {line}"), line)
+
+    # MEASURES (function): what newcomers said of one screen or one device passes for no other: not for a second screen of the same section, and a pass on the
+    # open Duo, or a new picture that nobody was asked about, does not take back a failure on the iPhone
+    # IF RED (3): stop the release; one good reading would pass every screen beside it
+    # SEEN RED: fleet-plugin/scripts/grid.py: `for s, r in asked[pair["surface"], kind(pair["shape"])].items()` -> `for (n, k), a in asked.items() if k == kind(pair["shape"]) for s, r in a.items()`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `        said = about.get(pair["shape"]) or next(` -> `        said = list(about.values())[-1] or next(`
+    # SEEN RED: fleet-plugin/scripts/grid.py: `next((r for r in about.values() if not r["clean"]), {"clean": True})` -> `{"clean": True}`
+    def test_a_reading_is_of_one_screen_on_one_device(self):
+        two = RECORD.replace("Views: PartPane", "Views: PartPane, SongsView")
+        self.commit({purpose.RECORD: two})
+        self.file(ask=reads(words=("Your Part", "All Songs")))
+        self.asked()
+        self.assertEqual((self.why(), self.why(surface="SongsView")), (None, None))
+        more = APP["apple/Songs.swift"].replace('Text("All Songs")', 'Text("Every Song")')
+        self.commit({"apple/Songs.swift": more})
+        self.commit({purpose.RECORD: two.replace("PartPane, SongsView", "SongsView")})
+        self.file(mark=b"again", ask=reads(words=("Your Part", "Every Song")))
+        self.commit({purpose.RECORD: two})
+        self.assertEqual((self.why(), self.why(surface="SongsView")), (None, "nobody was asked what it is for, on a phone"))
+        self.asked(clean=False, lost=["Start Singing"])
+        self.assertEqual((self.why(), self.why(surface="SongsView")), (None, "newcomers did not find Start Singing"))
+        self.commit({purpose.RECORD: RECORD})
+        self.file("iPhone", (1170, 2532), mark=b"p1")
+        self.asked(clean=False, lost=["Start Singing"])
+        self.file("Duo closed", (1398, 2034), mark=b"p2")
+        self.assertEqual(self.why("Duo closed"), "newcomers did not find Start Singing")
+        self.asked()
+        self.file("iPhone", (1170, 2532), mark=b"p3")
+        self.assertEqual((self.why("iPhone"), self.why("Duo closed")), ("newcomers did not find Start Singing", None))
+
+    # MEASURES (feature): a computer too busy to read the list in time still holds the submission and the audit, before Claude Code would drop the hook
+    # IF RED (3): stop the release; a slow day would send a version to a store unseen
+    # SEEN RED: fleet-plugin/scripts/grid.py: `return f"The list of screens was not read in {seconds:g} seconds,` -> `return "" and f"`
+    # SEEN RED: fleet-plugin/hooks/hooks.json: `"timeout": 90` -> `"timeout": 30`
+    def test_a_slow_computer_holds_and_does_not_let_go(self):
+        (self.state / "ship").mkdir()
+        (self.state / "ship" / "sing-1.2.3.json").write_text("{}")
+        self.env["FLEET_GRID_SECONDS"] = "0.01"
+        said = decision(self.script("ship_guard.py", {"session_id": "s", "tool_name": "Bash", "cwd": str(self.app), "tool_input": {
+            "command": "python3 tools/asc_release.py ship --platform all --submit --notes-file n.txt"}}))[0]
+        self.assertIn("was not read in 0.01 seconds", said or "")
+        os.environ["FLEET_GRID_SECONDS"] = "0.01"
+        self.assertIn("was not read in", screens.unfinished(str(self.app)))
+        hooks = [h for part in json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"].values() for m in part for h in m["hooks"]]
+        for script, flag, waits in (("ship_guard.py", None, 60), ("screens.py", "--stop", 30)):
+            limits = [h["timeout"] for h in hooks if any(a.endswith(script) for a in h.get("args", [])) and (flag is None or flag in h["args"])]
+            self.assertGreaterEqual(max(limits), waits + 30, script)
 
     # MEASURES (function): an app whose screens cannot be read from its code is an error, and code that draws nothing is not
     # IF RED (3): stop the release; the day the reader of code breaks, every app would pass with no screens

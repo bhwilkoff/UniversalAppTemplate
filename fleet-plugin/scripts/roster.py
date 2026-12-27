@@ -3,14 +3,15 @@
 
 screens.py used to take the list of screens from the agent that audited them, so a screen the agent left out was not missed by
 anything. Here the list is what the code opens: a tab, a window, a push, a sheet, a cover, a popover, an inspector, a route, a
-view of the web page, a dialog, a page of the site, or a view that is named a screen, sheet, page, pane, or panel. The shapes
+view of the web page, a dialog, a page of the site, or a view that is named a screen, sheet, page, pane, or panel. So does what the
+system shows for the app: a widget, a Live Activity, a control, the Top Shelf, and an extension's own views. The shapes
 are what the project says it is built for. Nothing here asks a model, writes, or uses the network.
 
   python3 roster.py [FOLDER]      the list, with where the code opens each one
 
 What it leaves out: alerts and confirmation dialogs, which the system draws; code only a debug build has; and code that nothing
 on that platform leads to. What it cannot know: a state of a screen, such as empty, loading, or a recording under way, that the
-code draws inside a view it already lists.
+code draws inside a view it already lists, or each size of a widget.
 """
 from __future__ import annotations
 
@@ -51,6 +52,11 @@ SCRIPT = re.compile(r"'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|" + LITERAL.pattern)
 def bare(text, script=False):
     """Code without its comments and the words in its strings, every line where it was."""
     return (SCRIPT if script else LITERAL).sub(lambda m: ('""' if m[0][0] in "\"'`" else "") + "\n" * m[0].count("\n"), text)
+
+
+def uncommented(text):
+    """A script without its comments: a word that changed is a change to the screen."""
+    return SCRIPT.sub(lambda m: m[0] if m[0][0] in "\"'`" else "", text)
 
 
 def block(text, at):
@@ -302,15 +308,15 @@ def opened(found, kotlin=False):
     return {n: at for n, at in out.items() if n in pushed or (n not in holders and not (n in found and found[n].holder))}
 
 
-def under(name, found, others):
-    """Everything that draws a surface: its own code and what that names, up to the next surface."""
+def under(name, found, others, near=()):
+    """Everything that draws a surface: its own code and what that names, up to the next surface. near: pieces that count though they draw nothing."""
     first = name.split(",")[0]
     seen, todo = set(), [first] if first in found else []
     while todo:
         at = todo.pop()
         if at not in seen:
             seen.add(at)
-            todo += [n for n in found[at].names & found.keys() if n not in seen and n not in others and found[n].draws]
+            todo += [n for n in found[at].names & found.keys() if n not in seen and n not in others and (found[n].draws or n in near)]
     return seen
 
 
@@ -325,7 +331,12 @@ def listed(found, files, kotlin=False):
     for n in sorted(tops):
         names[n] = found[n].where
     parts = {n: under(n, found, names.keys() - {n}) for n in names}
-    mark = functools.cache(lambda x: digest(sorted(re.sub(r"\s+", " ", b) for _, _, b in found[x].bodies)))
+    return rows(names, parts, found, files)
+
+
+def rows(names, parts, found, files):
+    """A row for each surface: {name: where} and {name: the pieces that draw it}."""
+    mark = functools.cache(lambda x: digest([*sorted(re.sub(r"\s+", " ", b) for _, _, b in found[x].bodies), *sorted(words(x))]))
     lines = functools.cache(lambda path: files[path].split("\n"))
     words = functools.cache(lambda x: set(said(found[x], lines)))
     return [{"surface": n, "where": at, "parts": {x: [mark(x), *sorted({b[0] for b in found[x].bodies})] for x in sorted(parts[n])}, "says": {w for x in parts[n] for w in words(x)},
@@ -476,7 +487,7 @@ def size(path):
 
 # -- the list -------------------------------------------------------------
 
-KEEP = re.compile(r"\.(?:swift|kt|kts|html|m?js|css|brs|axaml|csproj|gradle|pbxproj)$|(?:^|/)(?:project\.yml|AndroidManifest\.xml|design-tokens\.json)$|(?:^|/)roku[^/]*/(?:manifest|.*\.xml)$")
+KEEP = re.compile(r"\.(?:swift|kt|kts|html|m?js|css|brs|axaml|csproj|gradle|pbxproj)$|(?:^|/)res/layout[^/]*/[^/]+\.xml$|(?:^|/)(?:project\.yml|AndroidManifest\.xml|design-tokens\.json)$|(?:^|/)roku[^/]*/(?:manifest|.*\.xml)$")
 
 
 def source(root, ref="HEAD"):
@@ -498,6 +509,49 @@ def source(root, ref="HEAD"):
         out[path] = done[end + 1:end + 1 + length].decode(errors="replace")
         at = end + 2 + length
     return out
+
+
+# -- what the system shows for the app ------------------------------------
+
+BESIDE = re.compile(r"(?:^|/)[^/]*(?:widgets?|extension|topshelf|top shelf)/", re.I)        # a folder that holds an extension
+OUTSIDE = re.compile(r"\b(?:struct|class)[ \t]+(\w+)[^{:]*:([^{]*)\{")
+SHELF, TILE = "TVTopShelfContentProvider", {"Widget", "ControlWidget"}
+OWN = {"SLComposeServiceViewController", "UNNotificationContentExtension", "MSMessagesAppViewController"}
+FLAT = {"iPhone sideways", "iPad sideways", "Android phone sideways", "Android TV"}       # a widget is the same there, or is not there
+
+
+def beside(files, code, found, names):
+    """The screens an app has outside itself, on one Apple system: widgets, Live Activities, controls, the Top Shelf, and what a share,
+    message, or notification extension shows. Nothing in the app leads to them, so each is found by what its type is."""
+    kinds = {}
+    for path, text in files.items():
+        for m in OUTSIDE.finditer(text):
+            says = set(re.findall(r"\w+", m[2]))
+            if says & TILE:
+                kinds[m[1]] = (path, text.count("\n", 0, m.start()) + 1, True)
+            elif SHELF in says or says & OWN or (BESIDE.search(path) and any(w.endswith("ViewController") for w in says)):
+                kinds[m[1]] = (path, text.count("\n", 0, m.start()) + 1, False)
+            elif any(w.endswith("Extension") for w in says) and any(found[n].shows for n in under(m[1], found, set()) if found[n].view):
+                kinds[m[1]] = (path, text.count("\n", 0, m.start()) + 1, False)
+    kinds = {n: at for n, at in kinds.items() if n in found and n not in names}
+    kinds = {n: at for n, at in kinds.items() if (code == "tvOS") == bool(re.search(rf"\b{SHELF}\b", files[at[0]]))}
+    near = {n for n, p in found.items() if any(BESIDE.search(b[0]) and (code == "tvOS" or SHELF not in files[b[0]]) for b in p.bodies)}
+    parts = {n: under(n, found, kinds.keys() - {n}, near) for n in kinds}
+    # A view of an extension that none of those leads to is a screen too, by its own name.
+    left = {n for n in near - names.keys() - set().union(*parts.values(), set()) if found[n].view and found[n].shows and not found[n].holder}
+    for n in sorted(left) if code != "tvOS" else ():
+        if not any(n in found[o].names for o in left - {n}):
+            path, line, _ = found[n].bodies[0]
+            kinds[n], parts[n] = (path, line, False), under(n, found, set(), near)
+    return {n: (f"{path}:{line}", parts[n], FLAT if tile else set()) for n, (path, line, tile) in kinds.items()}
+
+
+def mac_too(files):
+    """Whether an extension is built for the Mac: its own target says so."""
+    blocks = [b for p, t in files.items() if p.endswith(".pbxproj") for b in re.findall(r"isa = XCBuildConfiguration;.*?name = ", t, re.S)
+              if re.search(r"(?i)(?:BUNDLE_IDENTIFIER|INFOPLIST_FILE) = [^;]*(?:widget|extension|share)", b)]
+    blocks += [b for p, t in files.items() if p.endswith("project.yml") for b in re.split(r"(?m)^  (?=[\w-]+:\s*$)", t) if "app-extension" in b]
+    return any(re.search(r"(?i)\bmacosx?\b", b) for b in blocks)
 
 
 def there(name, where, shape, names):
@@ -534,7 +588,7 @@ def pages(files, shape):
             text = text[start:start + 5 + after.start() if after else len(text)]
         parts = {**styles, name: [digest([re.sub(r"<!--[\s\S]*?-->|\s+", " ", text)]), path]}
         if page and not whole:
-            parts.update({p: [digest([bare(t, script=True)]), p] for p, t in ours.items() if re.search(r"\.m?js$", p)
+            parts.update({p: [digest([uncommented(t)]), p] for p, t in ours.items() if re.search(r"\.m?js$", p)
                           and re.search(rf"[\"'#/-]{re.escape(word)}[\"'/?]|\b(?:render|show|open|draw){re.escape(re.sub(r'[^A-Za-z0-9]', '', word))}(?![a-z])", t, re.I)})
         says = re.findall(r">\s*([A-Z][^<>{}]{3,60})<", text) if page else re.findall(r"[>\"'`]([A-Z][^<>{}\"'`$/_=]{3,60})[<\"'`$]", text)
         out.append({"surface": name, "where": at, "parts": parts, "files": sorted({path, *(p for p in parts if p in ours)}),
@@ -550,12 +604,20 @@ def survey(files):
         code = f"{code}, {shape}" if shape == "TV web" else code
         if code not in known:
             if code in ("iOS", "macOS", "tvOS", "watchOS"):
-                found = pieces({p: on(bare(t), code) for p, t in files.items() if p.endswith(".swift")
-                                and not re.search(r"(?i)widget|extension|topshelf", p) and (code == "watchOS") == bool(WRIST.search(p))})
-                known[code] = listed(found, files)
+                ours = {p: on(bare(t), code) for p, t in files.items() if p.endswith(".swift") and (code == "watchOS") == bool(WRIST.search(p))}
+                known[code] = listed(pieces({p: t for p, t in ours.items() if code == "watchOS" or not BESIDE.search(p)}), files)
+                if code != "macOS" or mac_too(files):
+                    found = pieces(ours)
+                    more = beside(ours, code, found, {s["surface"]: s for s in known[code]})
+                    known[code] += [{**s, "off": more[s["surface"]][2]} for s in rows({n: m[0] for n, m in more.items()}, {n: m[1] for n, m in more.items()}, found, files)]
             elif code in ("Android", "Wear"):
                 found = pieces({p: bare(t) for p, t in files.items() if p.endswith(".kt") and (code == "Wear") == bool(WRIST.search(p))}, kotlin=True)
                 known[code] = listed(found, files, kotlin=True)
+                tiles = {n: p for n, p in found.items() if any(re.search(rf"\bclass\s+{n}\b[^{{]*:\s*[^{{]*\b(?:GlanceAppWidget|AppWidgetProvider)\(", b) for _, _, b in p.bodies)}
+                for s in rows({n: p.where for n, p in tiles.items()}, {n: under(n, found, tiles.keys() - {n}) for n in tiles}, found, files):
+                    drawn = {w for x in s["parts"] for w in re.findall(r"R\.layout\.(\w+)", " ".join(b for _, _, b in found[x].bodies))}
+                    xml = {p: [digest([t]), p] for p, t in files.items() if p.endswith(".xml") and "/res/layout" in p and Path(p).stem in drawn}
+                    known[code].append({**s, "parts": {**s["parts"], **xml}, "files": sorted({*s["files"], *xml}), "off": FLAT})
             elif code.startswith("web"):
                 known[code] = pages(files, shape)
             else:
@@ -568,7 +630,8 @@ def survey(files):
                         known[code].append({"surface": name[1] or Path(p).stem, "where": f"{p}:1", "parts": with_it, "files": sorted(with_it),
                                             "says": {m.strip() for m in re.findall(r"\"([A-Z][\w ,.'!?-]{3,60})\"", t)}})
         names = {s["surface"] for s in known[code]}
-        out += [{**s, "shape": shape, "look": digest(f"{k} {v[0]}" for k, v in s["parts"].items())} for s in known[code] if there(s["surface"], s["where"], shape, names)]
+        out += [{**{k: v for k, v in s.items() if k != "off"}, "shape": shape, "look": digest(f"{k} {v[0]}" for k, v in s["parts"].items())} for s in known[code]
+                if shape not in s.get("off", ()) and there(s["surface"], s["where"], shape, names)]
     return out
 
 

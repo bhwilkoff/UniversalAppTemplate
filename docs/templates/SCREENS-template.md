@@ -8,8 +8,9 @@ they came to do, and how often. A change to a screen does not merge without it (
   plugin's copy, in an app). That list comes from the code: every tab, page, sheet, popover, dialog, and route, on every
   device the app is built for, with the iPhone Duo open and closed. A screen that no section names has not passed, and
   nothing goes to a store until each has, on each device.
-- **Never on** is a line to add when the owner ruled that a screen is not for a device: `Never on: Duo closed, iPad: "their
-  words"`. The words are looked for in what the owner typed, and they count once they are on the main branch.
+- **Never on** is a line to add when the owner ruled that a screen is not for a device: `Never on: Duo closed: "the studio is
+  not for the closed Duo"`. The words must say no, and name the screen by its word in the code and every device on the line.
+  They are looked for in what the owner typed or chose. The line counts once it is on the main branch, so merge it first.
 - **From** is what a person taps to get here: the labels on the things, word for word as the app's code has them, four
   words each at most, such as `Library > History`. The first screen says `open`. A thing whose name changes from day to
   day is `an item`, as in `Library > an item`. Once readers fail the screen, this line stays as it is until the screen

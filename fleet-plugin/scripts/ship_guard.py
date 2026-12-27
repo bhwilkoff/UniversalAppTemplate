@@ -291,10 +291,7 @@ def unseen(folder: str) -> str | None:
     root = git(folder, "rev-parse", "--show-toplevel") if folder else ""
     if not root:
         return "Its code is not on this computer, so nothing can say which screens it has. Run this in its checkout"
-    try:
-        return grid.holds_ship(root)
-    except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as err:
-        return f"The list could not be read from its code: {err}"
+    return grid.in_time(root, 60)           # the hook itself has 90 seconds
 
 
 def why_not(data: dict, app: str, version: str) -> str | None:
