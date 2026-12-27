@@ -37,4 +37,8 @@ nobody saw keeps its row, with "not seen" and why. The fleet's merge step reads 
 `Screens at <commit>` and checks it against the pictures that were opened. It cannot check whether the judgment was
 good, or whether the picture is the right one. That is the reader's work.
 
+What each thing is for is asked of readers who see only the picture (`purpose.py` in the fleet plugin), against the
+screen's section in `docs/SCREENS.md`. Read that section as the reviewer: is each row true, and would the person it
+names agree?
+
 A no at level 2 or 3 holds the merge. When the same no comes back twice, it becomes a measured test with an `EXPECTS:` line, so nobody has to notice it a third time.

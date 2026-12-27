@@ -1,11 +1,17 @@
 """The merge guard, fed the hook's own input, and merge.py against a made-up gh."""
+import base64
 import datetime as dt
 import json
 import os
 import shutil
+import sys
 import unittest
+from pathlib import Path
 
 from helpers import PLUGIN, Case, decision
+
+sys.path.insert(0, str(PLUGIN / "scripts"))
+import purpose  # noqa: E402
 
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
@@ -302,6 +308,26 @@ class ScreensSeen(SkillsRead):
         super().setUp()
         self.has(DESIGN, "make-it-look-like-itself")
         (self.state / "screens").mkdir()
+        self.read_blind()
+
+    RECORD = """## Sing
+
+Files: js/read.js
+For: pick a song and sing it with other people
+
+| Element | Who | Came to | How often | Owner |
+| --- | --- | --- | --- | --- |
+| Today's song | someone with a few minutes | sing something without choosing | most visits | |
+| Songs | someone with a song or a group in mind | find a song for the voices they have | many visits | |
+| The code, and Join | someone a friend sent a code | join that friend's song | rarely | %s |
+"""
+
+    def read_blind(self, reading="after", ruling=""):
+        """What the models answered about docs/images/judge/purpose-<reading>.png, filed as the reading of read.png."""
+        found = json.loads((Path(__file__).parent / "purpose-readings.json").read_text())[reading]
+        section = purpose.parse(self.RECORD % ruling)["sing"]["sha"]
+        for name, row in (("readers", {"seen": found["seen"]}), ("judged", {"said": found["said"], "section": section})):
+            (self.state / "screens" / f"{name}.jsonl").write_text(json.dumps({"at": COMMITTED, "picture": "pic", **row}) + "\n")
 
     def record(self, wrote=((DESIGN,), "builder", -2), opened=((DESIGN,), "judge", -1), branch="b", kind="fleet:test-judge",
                about=("o/r#7",), more=()):
@@ -315,17 +341,67 @@ class ScreensSeen(SkillsRead):
                 "path": "js/read.js", "skills": list(wrote[0])}) + "\n")
         if opened:
             (folder / "opened.jsonl").write_text("".join(json.dumps({
-                "at": COMMITTED + HOUR, "session": "s", "agent": opened[1], "type": kind, "path": path,
+                "at": COMMITTED + HOUR, "session": "s", "agent": opened[1], "type": kind, "path": path, "sha": "pic",
                 "made": COMMITTED + opened[2] * HOUR, "skills": list(opened[0]), "about": list(about)}) + "\n"
                 for path in ("/tmp/shots/read.png", *more)))
 
     def table(self, picture="read.png", verdict="Pass", at="abc12345", file="js/read.js", who="OWNER"):
         return (f"Screens at {at}\n\n| Screen | Files | Picture | Verdict |\n| --- | --- | --- | --- |\n"
-                f"| Read, phone | `{file}` | {picture} | {verdict} |", who)
+                f"| Sing, phone | `{file}` | {picture} | {verdict} |", who)
 
-    def screen(self, comments=None, patch=BOX, lines=1, path="js/read.js", **more):
+    def screen(self, comments=None, patch=BOX, lines=1, path="js/read.js", record=None, more=(), **rest):
         comments = [self.table()] if comments is None else comments
-        return self.pull(message=f"Box\n\nSkills: {DESIGN}", path=path, patch=patch, lines=lines, comments=comments, **more)
+        text = (self.RECORD % "" if record is None else record).replace("Files: js/read.js", f"Files: {path}")
+        more = {"contents/docs/SCREENS.md?ref=abc12345": {"content": base64.b64encode(text.encode()).decode()}, **dict(more)}
+        return self.pull(message=f"Box\n\nSkills: {DESIGN}", path=path, patch=patch, lines=lines, comments=comments, more=more, **rest)
+
+    # MEASURES (feature): a box nobody can explain, first on its screen, does not merge, though everyone loaded a design skill and looked at it
+    # IF RED (3): stop the release; this is the control the owner found, and only this check asks what it is for
+    # SEEN RED: fleet-plugin/scripts/merge.py: `    return unexplained(repo, pr, files, comments)` -> `    return None`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_control_nobody_can_explain_does_not_merge
+    def test_a_control_nobody_can_explain_does_not_merge(self):
+        self.record()
+        self.read_blind("before")
+        code, merged, out = self.screen()
+        self.assertEqual((code, merged), (1, False), out)
+        self.assertIn("a newcomer cannot tell what The code, and Join needs", out)
+        self.assertIn("The code, and Join (rarely) stands above Today's song (most visits)", out)
+        self.read_blind("after")
+        self.assertEqual(self.screen()[:2], (0, True))
+
+    # MEASURES (feature): a changed screen needs its section, a full row for each thing, and a blind reading of the picture that was looked at
+    # IF RED (2): hold the release; the purpose could be skipped by not writing it down
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `        missing = gaps(section)` -> `        missing = []`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_screen_says_what_it_is_for
+    def test_a_screen_says_what_it_is_for(self):
+        self.record()
+        for given, said in (("", "docs/SCREENS.md has no section `Sing` whose Files name js/read.js"),
+                            (self.RECORD.replace("someone a friend sent a code", "") % "", "The code, and Join does not say who"),
+                            (self.RECORD.replace("| many visits", "| often") % "", "Songs: How often is one of"),
+                            (self.RECORD.replace("| rarely", "| most visits") % "", "is used more often than the row above it")):
+            code, merged, out = self.screen(record=given)
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn(said, out)
+        (self.state / "screens" / "readers.jsonl").unlink()
+        code, merged, out = self.screen()
+        self.assertEqual((code, merged), (1, False), out)
+        self.assertIn('read /tmp/shots/read.png --screen "Sing"`', out)
+
+    # MEASURES (feature): the owner's own words let a screen stand as they ruled, and words they never typed do not
+    # IF RED (3): stop the release; an agent could excuse any screen by writing a quote
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `len(quote[1].split()) >= 4 and said_by_owner(quote[1])` -> `len(quote[1].split()) >= 4`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_only_the_owners_words_excuse_a_screen
+    def test_only_the_owners_words_excuse_a_screen(self):
+        self.record()
+        ruling = 'December 26, 2026: "Keep the code box first on this screen"'
+        self.read_blind("before", ruling)
+        folder = self.tmp / "claude" / "projects" / "app"
+        folder.mkdir(parents=True)
+        self.env["CLAUDE_CONFIG_DIR"] = str(self.tmp / "claude")
+        words = {"type": "user", "message": {"content": "Yes. Keep the code box first, on this screen."}}
+        for origin, passes in (("peer", False), ("human", True)):
+            (folder / "s.jsonl").write_text(json.dumps({**words, "origin": {"kind": origin}}, separators=(",", ":")) + "\n")
+            self.assertEqual(self.screen(record=self.RECORD % ruling)[1], passes, origin)
 
     # MEASURES (feature): one unstyled box added to a page does not merge until someone other than its builder has opened a picture of it
     # IF RED (3): stop the release; a default-styled control reaches people again with nobody having looked

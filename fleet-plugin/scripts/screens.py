@@ -24,6 +24,7 @@ It adds context, denies, or asks an agent to go on; it never allows. It writes o
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -140,7 +141,7 @@ def opened(data):
         return
     session, agent = clean(data.get("session_id")), clean(data.get("agent_id"))
     add("opened", [{"at": time.time(), "session": session, "agent": agent, "type": data.get("agent_type") or "",
-                    "path": path, "made": os.stat(path).st_mtime, "skills": skills_of(session, agent),
+                    "path": path, "sha": hashlib.sha256(Path(path).read_bytes()).hexdigest(), "made": os.stat(path).st_mtime, "skills": skills_of(session, agent),
                     "about": sorted({f"{r}#{n}".lower() for r, n in PULL.findall(" ".join(brief_of(data)))}) if agent else []}])
 
 
@@ -169,6 +170,12 @@ def read_table(text):
                     split(picture),
                     "verdict": said[1].lower() if said else "", "note": row.get("verdict", "")})
     return out
+
+
+def tables_in(comments):
+    """[(the commit it judged, its rows)], oldest first."""
+    found = [(re.search(r"^\W*Screens at `?([0-9a-f]{7,40})\b", text, re.M | re.I), text) for text in comments]
+    return [(at[1], read_table(text)) for at, text in found if at]
 
 
 def names(items, most=6):
@@ -237,12 +244,8 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date):
                 f"another computer names it on a `Skills: {skill}` line in a commit or the description")
 
     builders = {who(row) for found in writes.values() for row in found}
-    looks, tables, wrong = rows("opened"), [], {}
+    looks, tables, wrong = rows("opened"), tables_in(comments), {}
     this = f"{repo}#{pr['number']}"
-    for text in comments:
-        at = re.search(r"^\W*Screens at `?([0-9a-f]{7,40})\b", text, re.M | re.I)
-        if at:
-            tables.append((at[1], read_table(text)))
     same, made = {}, {}
     for path, skill in files.items():
         found = next(((at, row) for at, table in reversed(tables) for row in table

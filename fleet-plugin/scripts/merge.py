@@ -23,6 +23,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import purpose  # noqa: E402
 import screens  # noqa: E402
 import skill_routes  # noqa: E402
 
@@ -185,7 +186,23 @@ def unseen_screens(repo, pr, router, files, commits, comments):
         return screens.seconds(gh(f"repos/{repo}/commits/{sha}")["commit"]["author"]["date"])
     named = named_in(router, [c["commit"]["message"] for c in commits] + [pr.get("body") or ""])
     dates = [(c["commit"]["author"]["date"], c["commit"]["committer"]["date"]) for c in commits]
-    return screens.hold(router, repo, pr, files, dates, named, comments, blob, date)
+    why = screens.hold(router, repo, pr, files, dates, named, comments, blob, date)
+    if why:
+        return (f"{why}\nEach screen also needs its section in {purpose.RECORD}, and a blind reading of each picture: "
+                f"`{purpose.command('PICTURE', 'its section')}`")
+    return unexplained(repo, pr, files, comments)
+
+
+def unexplained(repo, pr, files, comments):
+    """Why what the screens are for holds the pull request, or None."""
+    try:
+        text = base64.b64decode(gh(f"repos/{repo}/contents/{purpose.RECORD}?ref={pr['head']['sha']}").get("content") or "").decode(errors="replace")
+    except RuntimeError as err:
+        if "404" not in str(err):
+            raise
+        text = ""
+    tables = [row for _, table in reversed(screens.tables_in(comments)) for row in table]
+    return purpose.hold(f"{repo}#{pr['number']}", files, tables, text)
 
 
 def unread_skills(repo, pr):

@@ -1,0 +1,476 @@
+{
+ "before": {
+  "seen": [
+   {
+    "controls": [
+     {
+      "label": "Code or link",
+      "place": "content",
+      "purpose": "Type in a code or link to join someone else's singing session.",
+      "bring": "A code or link from the person hosting the session.",
+      "clear": "no",
+      "missing": "Who gives the code or link, and what it looks like."
+     },
+     {
+      "label": "Join",
+      "place": "content",
+      "purpose": "Join the singing session whose code or link you typed in the field.",
+      "bring": "A code or link from the person hosting the session.",
+      "clear": "no",
+      "missing": "Who gives the code or link, and where to get it."
+     },
+     {
+      "label": "Sing this now",
+      "place": "content",
+      "purpose": "Start singing today's song, Red River Valley, with 2 voices in about 3 minutes.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Songs",
+      "place": "content",
+      "purpose": "Pick a song from the list (Shenandoah, Simple Gifts, Wayfaring Stranger) to sing; each row shows how many voices it has.",
+      "bring": "",
+      "clear": "no",
+      "missing": "What happens when a song row is tapped, and what the voice count means."
+     }
+    ],
+    "screen_for": "Start singing today's song or join someone else's singing session with a code or link.",
+    "first_act": "Sing this now"
+   },
+   {
+    "controls": [
+     {
+      "label": "Code or link",
+      "place": "content",
+      "purpose": "Type a join code or link to enter someone else's singing session.",
+      "bring": "A code or link from the person hosting the session.",
+      "clear": "no",
+      "missing": "Where to get the code or link, and what joining will put them into."
+     },
+     {
+      "label": "Join",
+      "place": "content",
+      "purpose": "Enter the session whose code or link is typed in the field above.",
+      "bring": "A code or link from the person hosting the session.",
+      "clear": "no",
+      "missing": "Where to get the code or link, and what joining will put them into."
+     },
+     {
+      "label": "Sing this now",
+      "place": "content",
+      "purpose": "Start singing today's song, Red River Valley, which has 2 voices and takes about 3 minutes.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Shenandoah",
+      "place": "content",
+      "purpose": "Open the song Shenandoah, which has 4 voices.",
+      "bring": "",
+      "clear": "no",
+      "missing": "Whether opening it starts singing right away or only shows details, and what the voice parts are."
+     },
+     {
+      "label": "Simple Gifts",
+      "place": "content",
+      "purpose": "Open the song Simple Gifts, which has 2 voices.",
+      "bring": "",
+      "clear": "no",
+      "missing": "Whether opening it starts singing right away or only shows details, and what the voice parts are."
+     },
+     {
+      "label": "Wayfaring Stranger",
+      "place": "content",
+      "purpose": "Open the song Wayfaring Stranger, which has 1 voice.",
+      "bring": "",
+      "clear": "no",
+      "missing": "Whether opening it starts singing right away or only shows details, and what the voice parts are."
+     }
+    ],
+    "screen_for": "Joining a shared singing session by code or link, or starting one of the listed songs, such as today's song Red River Valley.",
+    "first_act": "Sing this now"
+   },
+   {
+    "controls": [
+     {
+      "label": "Code or link",
+      "place": "content",
+      "purpose": "Type a code or link to join someone else's singing session.",
+      "bring": "A code or link from the person hosting the singing.",
+      "clear": "no",
+      "missing": "Who gives out the code or link, and what one looks like."
+     },
+     {
+      "label": "Join",
+      "place": "content",
+      "purpose": "Join the singing session whose code or link you typed in the field.",
+      "bring": "A code or link from the person hosting the singing.",
+      "clear": "no",
+      "missing": "Who gives out the code or link, and what one looks like."
+     },
+     {
+      "label": "Sing this now",
+      "place": "content",
+      "purpose": "Start singing today's song, Red River Valley, which has 2 voices and takes about 3 minutes.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Songs (Shenandoah, Simple Gifts, Wayfaring Stranger)",
+      "place": "content",
+      "purpose": "Open one of the listed songs to sing it: Shenandoah (4 voices), Simple Gifts (2 voices), or Wayfaring Stranger (1 voice).",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     }
+    ],
+    "screen_for": "Start a sing-along by picking today's song or a song from the list, or join someone else's sing with a code or link.",
+    "first_act": "Sing this now"
+   }
+  ],
+  "said": {
+   "items": [
+    {
+     "reader": 1,
+     "item": 1,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 1,
+     "item": 2,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 1,
+     "item": 3,
+     "row": 1,
+     "agrees": true
+    },
+    {
+     "reader": 1,
+     "item": 4,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 1,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 2,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 3,
+     "row": 1,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 4,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 5,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 6,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 1,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 2,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 3,
+     "row": 1,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 4,
+     "row": 2,
+     "agrees": true
+    }
+   ],
+   "doubts": []
+  }
+ },
+ "after": {
+  "seen": [
+   {
+    "controls": [
+     {
+      "label": "Sing this now",
+      "place": "content",
+      "purpose": "Starts singing today's song, Red River Valley, which has 2 voices and takes about 3 minutes.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Songs",
+      "place": "content",
+      "purpose": "Lists the songs you can pick to sing instead of today's song: Shenandoah (4 voices), Simple Gifts (2 voices), and Wayfaring Stranger (1 voice).",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Code from your friend",
+      "place": "content",
+      "purpose": "A text field where you type the code to join a friend's song.",
+      "bring": "A code from a friend, sent in their invite message.",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Join their song",
+      "place": "content",
+      "purpose": "Joins the friend's song that matches the code you typed.",
+      "bring": "A code from a friend, sent in their invite message.",
+      "clear": "yes",
+      "missing": ""
+     }
+    ],
+    "screen_for": "Pick a song to sing with others, either today's suggested song, another song from the list, or a friend's song you join with their invite code.",
+    "first_act": "Sing this now"
+   },
+   {
+    "controls": [
+     {
+      "label": "Sing this now",
+      "place": "content",
+      "purpose": "Starts singing today's song, Red River Valley, right away.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Shenandoah",
+      "place": "content",
+      "purpose": "Opens the song Shenandoah, which has 4 voices.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Simple Gifts",
+      "place": "content",
+      "purpose": "Opens the song Simple Gifts, which has 2 voices.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Wayfaring Stranger",
+      "place": "content",
+      "purpose": "Opens the song Wayfaring Stranger, which has 1 voice.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Code from your friend",
+      "place": "content",
+      "purpose": "Lets you type the invite code a friend sent you to join their song.",
+      "bring": "A code from a friend's message.",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Join their song",
+      "place": "content",
+      "purpose": "Joins the friend's song using the code you typed in.",
+      "bring": "A code from a friend's message.",
+      "clear": "yes",
+      "missing": ""
+     }
+    ],
+    "screen_for": "Choosing a song to sing alone or with other voices, or joining a friend's song with an invite code.",
+    "first_act": "Sing this now"
+   },
+   {
+    "controls": [
+     {
+      "label": "Sing this now",
+      "place": "content",
+      "purpose": "Starts singing today's song, Red River Valley, which has 2 voices and runs about 3 minutes.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Shenandoah",
+      "place": "content",
+      "purpose": "Opens the song Shenandoah, which has 4 voices.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Simple Gifts",
+      "place": "content",
+      "purpose": "Opens the song Simple Gifts, which has 2 voices.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Wayfaring Stranger",
+      "place": "content",
+      "purpose": "Opens the song Wayfaring Stranger, which has 1 voice.",
+      "bring": "",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Code from your friend",
+      "place": "content",
+      "purpose": "Holds the invite code a friend sent so you can join their song.",
+      "bring": "An invite code from a friend's message.",
+      "clear": "yes",
+      "missing": ""
+     },
+     {
+      "label": "Join their song",
+      "place": "content",
+      "purpose": "Joins the friend's song that matches the code you typed.",
+      "bring": "An invite code from a friend's message.",
+      "clear": "yes",
+      "missing": ""
+     }
+    ],
+    "screen_for": "Choosing a song to sing solo or with others, either today's suggested song, another song from the list, or a song a friend invited you to by code.",
+    "first_act": "Sing this now"
+   }
+  ],
+  "said": {
+   "items": [
+    {
+     "reader": 1,
+     "item": 1,
+     "row": 1,
+     "agrees": true
+    },
+    {
+     "reader": 1,
+     "item": 2,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 1,
+     "item": 3,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 1,
+     "item": 4,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 1,
+     "row": 1,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 2,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 3,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 4,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 5,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 2,
+     "item": 6,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 1,
+     "row": 1,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 2,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 3,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 4,
+     "row": 2,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 5,
+     "row": 3,
+     "agrees": true
+    },
+    {
+     "reader": 3,
+     "item": 6,
+     "row": 3,
+     "agrees": true
+    }
+   ],
+   "doubts": []
+  }
+ }
+}
