@@ -1064,6 +1064,8 @@ unstyled controls; every change to a screen costs one more agent and a set of pi
 
 ## 073 - A changed screen shows what it is for
 
+*Changed by 074: readers are told what a newcomer knows, and only the main job is judged cold.*
+
 **Decision**: an app keeps `docs/SCREENS.md`: for each screen, who uses each thing on it, what they came to do, and how
 often. A pull request that changes a screen does not merge until that section is whole, nothing rarely used stands above
 the main thing, and three readers given only the picture can tell what each thing is for and would start with the main
@@ -1084,3 +1086,30 @@ again with other words, and `purpose-after.png` is the same screen put right; re
 
 **Who was in the room, who gains, who pays:** the owner asked; people who open a screen for the first time gain; every
 changed screen costs a few written rows, about a minute, and about $0.05 at API prices for each picture.
+
+## 074 - A newcomer finds each thing, and need not explain it
+
+**Decision**: the readers of 073 are told what a newcomer knows: the app in one public line, the device, and what was tapped
+to get here. What the screen is mainly for is still judged cold. Every other thing is judged by whether someone who wants it
+would tap it: three new readers each get one goal, from the row's `Came to`, and two must find it. A standard symbol needs no
+reading, and a second choice counts when the screen it opens explains itself. No finding may be answerable only by adding
+text or by making a lesser control larger.
+
+**Why**: the owner, December 27, 2026: "I'm a little worried that requiring every button to be understood without any context is
+going to be tough. I like the approach, but I'm worried that it is going to make some features less visible. Any way that we
+can improve the blind readers so that they are more aware of context for each screen without removing the purpose of the blind
+reader (looking at a screen objectively)?" The old question, "what would a newcomer ask?", could only be answered with words.
+An app turned quiet bar buttons into wide rows with lines under them, against the rule that only essential words are on screen.
+
+**How to apply**: each part of the brief has a guard. The app's line is the `description` in `manifest.json` or `index.html` on
+the main branch, so a change cannot write its own. The way here is up to four short names. The device comes from a fixed list.
+A goal that uses the words on the control is refused. So is one that was not committed, or that was changed after readers
+failed it. A goal badly written stays failed until the screen changes, the owner rules, or a change to the screen merges, so
+write it with care. The check cannot know whether `From`, the device, or the picture given to `--then` is true; the reviewer
+looks. It names a thing no reader noticed, and does not hold for it, because it may be off the picture. The words a box needs
+are not judged when people who want it find it: a "Code or link" box fails for standing first, not for its label.
+`purpose-before.png` must fail, `purpose-after.png` must pass, and `purpose-relay.png`, a name that says nothing, must fail; read
+them again when a model changes.
+
+**Who was in the room, who gains, who pays:** the owner asked; people get quieter screens, and find rare things where the
+platform keeps them; each picture costs $0.05 to $0.15 at API prices and up to a minute more.

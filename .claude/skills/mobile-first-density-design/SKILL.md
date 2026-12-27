@@ -83,6 +83,14 @@ A caption earns its place only if it is one of three things:
 - a **warning** the person would not otherwise know,
 - a **fact** they cannot discover by looking.
 
+A quiet control does not have to explain itself. A plain name or a
+standard symbol, in the platform's place for it (the bar, a menu), is
+enough when someone who wants it would tap it, and its own screen can
+say the rest. When people miss it, move it, rename it, or group it. Do
+not turn a bar button into a wide row with a line under it: on December
+27, 2026, a check that asked newcomers to explain every button did that
+to an app, and the check was changed.
+
 Cut anything that explains a control's own behavior, restates what just
 happened, or justifies a design decision. That reasoning belongs in the
 design doc and code comments, where it is read on purpose. Agents are
