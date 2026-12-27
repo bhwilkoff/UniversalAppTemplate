@@ -62,10 +62,13 @@ SKELETON = ("## {name}\n\nFiles: the files that draw it\nFrom: what a person tap
 DEVICES = (("a TV, with its remote", "tv tvos roku television"), ("the screen of a car", "car carplay auto"), ("a watch", "watch"),
            ("a tablet", "tablet ipad"), ("a phone", "phone iphone pixel duo"),
            ("a computer", "computer mac macos desktop laptop windows web browser"))
-SMALL = set("a an the its their they them it this that these those to of in on at for by from with and or but not no is are be was who what "
-            "when where which one all any each more new other some up out off own your yours my mine our you we i me do does have has "
-            "had so as if then than there here into over about s t".split())
-PLACES = set("tap taps click press button buttons icon icons toolbar tab tabs corner".split())      # says where to look, not what for
+SMALL = set("a an the its their they them it this that these those to of in on at for by from with and or but not is are be was who what "
+            "when where which my our you your we i me do does have has had so as if then than there here into about s t".split())
+# Words that say where to look, not what for.
+PLACES = set("tap taps click press button buttons icon icons symbol toolbar sidebar tab tabs header footer corner top topmost bottom upper lower "
+             "leftmost rightmost onscreen".split())
+SIDE = re.compile(r"\b(?:on|at|to|in|by) the (?:very |far )?(left|right|side|edge|middle|center|end|screen)\b")
+ITEM = "an item"                # in From, a thing whose name changes from day to day
 WAYS = {"record": "Give it a row, or take it off the screen",
         "doubt": "Correct the row, and put it in its order",
         "unknown": "If it is, rename it. If not, give it a row, or take it off the screen",
@@ -74,7 +77,9 @@ WAYS = {"record": "Give it a row, or take it off the screen",
         "main": "Move, quiet, or take away what they went to instead",
         "mixed": "Rename it, or group it with what it belongs to",
         "find": ("Rename one of the two, group it with what it belongs to, or use the platform's own symbol or place for it. If what it "
-                 "opens explains itself, read again with --then")}
+                 "opens explains itself, read again with --then. If it is further down, read again with --further"),
+        "unseen": ("Read a picture that has it: further down with --further, or this screen when it shows. If it is on this one, move it, "
+                   "rename it, or use the platform's own symbol or place for it. A platform without it has its own section")}
 NEVER = "Do not add a line that explains, and do not make a lesser control larger: neither is what a finding here asks for"
 
 SYSTEM = ("You are a person using an app for the first time. You are shown one picture of its screen. You know what the message "
@@ -86,11 +91,14 @@ QUESTION = """List what you could act on (buttons, fields, links, tabs, cards th
 
 Then:
 - screen_for: what this screen is mainly for, in one sentence.
-- first_act: the label of the one thing you would use first, exactly as listed. Not a tab or a way back."""
+- first_act: the label of the one thing you would use first, exactly as listed. Not a tab or a way back.
+- first_number: its number in your list, counting from 1. 0 if there is nothing to use."""
 WANT = """You came here to do this: {goal}.
 
 - tap: the one thing on this screen you would tap first to do it, by the words or icon it shows, exactly. "scroll" if you would look further down first. "nothing" if you see no way to do it.
-- then: what you would tap next if that turned out to be wrong, in the same way."""
+- near: the heading, title, or words closest to that thing, exactly, so that it can be told from another with the same name. "" for none.
+- then: what you would tap next if that turned out to be wrong, in the same way.
+- then_near: the same as near, for that second thing."""
 OPENED = """You came to do this: {goal}. You were not sure where to go, tapped "{label}", and this opened.
 
 - here: "yes" when this screen makes plain that it is the place to do it. "no" when you would go back and look elsewhere, or would have to ask someone."""
@@ -101,14 +109,16 @@ COMPARE = """Three newcomers each saw a picture of the same screen. They knew on
 
 For every item of every reader, give:
 - reader and item: its numbers.
-- row: the number of the record's row it is. The words on the screen may differ from the row's name when the content changes from day to day; go by what the thing is. 0 when no row covers it, or you cannot tell which: never guess. -1 only for back, close, cancel, the tabs or sidebar entries that go between the app's sections, the status bar, the keyboard, and what cannot be acted on. A button beside the title or in the bar that is none of those and in no row is 0, whatever it is called.
+- row: the number of the record's row it is. The words on the screen may differ from the row's name when the content changes from day to day; go by what the thing is. 0 when no row covers it, or you cannot tell which: never guess. A single button in the bar or beside the title, such as "Circle" alone at the top, is its row or 0, never -1, even when a reader calls it a section of the app. -1 only for back, close, cancel, the window's own buttons, what shows or hides a sidebar, the tabs or sidebar entries of the app (listed as one set, or several in a row), the status bar, the keyboard, and what cannot be acted on.
 - agrees: whether the reader takes it for what the record says. True when the reader gives the same purpose in other words, in less detail, or by today's example. False when the reader took it for something else. True when row is 0 or -1.
 - standard: true only when what it shows is a symbol or a single word that phones, computers, and TVs use everywhere for the very job the row names, such as search, share, settings, more, play, delete, or a plus in the bar that adds one of what the screen lists. False when the job is this app's own, when the words are this app's own, or when you are not sure.
 
 Then main: for every reader, whether their screen_for is the job in the record's "for". True in other words, in less detail, or by today's example. False when they would come to this screen for something else.
 
-Then doubts: the rows whose "how often" is far off, by two steps or more on the scale most visits, many visits, some visits, rarely, counting every visit to this screen by everyone. Something used only when another person sent a code, or once to set things up, is rare. Give why in a few words. Most records have no doubts."""
-MATCH = """People were asked what they would tap on a screen, and named it by the words or icon it shows. The rows are the things on that screen, each with the labels others gave it. For every tap give its number, and the number of the row it is: 0 when it is none of them or could be more than one, -1 when it is the platform's own (back, close, the tabs)."""
+Then doubts: the rows whose "how often" is far off, by two steps or more on the scale most visits, many visits, some visits, rarely, counting every visit to this screen by everyone. Something used only when another person sent a code, or once to set things up, is rare. Give why in a few words. Most records have no doubts.
+
+Then giveaways: the rows whose "came to" tells a person which thing to tap. It does when it speaks of what the thing itself holds or shows, by its own name or by another ("type the passcode" for a box labeled Code, "look at past plays" for History), or when it says where the thing is or what it looks like. It does not when it only says what the person wants to get done or why they came, even when that makes the thing easy to pick ("join the friend who asked me" for Enter code, "hear last night's show again" for History). Give the words that do it, in words. Most records have none."""
+MATCH = """People were asked what they would tap on a screen, and named it by the words or icon it shows. "near" is what they say stands closest to it. The rows are the things on that screen, each with the labels others gave it and what they took it to do. For every tap give its number, and the number of the row it is. When several things have the same label, go by what is near. 0 when it is none of them or could be more than one, -1 when it is the platform's own (back, close, the tabs)."""
 
 
 def _object(**fields):
@@ -118,11 +128,12 @@ def _object(**fields):
 TEXT, NUMBER = {"type": "string"}, {"type": "integer"}
 YES_NO = {"type": "boolean"}
 SEEN = _object(controls={"type": "array", "items": _object(label=TEXT, place={"enum": ["bar", "content"]}, purpose=TEXT)},
-               screen_for=TEXT, first_act=TEXT)
+               screen_for=TEXT, first_act=TEXT, first_number=NUMBER)
 JUDGED = _object(items={"type": "array", "items": _object(reader=NUMBER, item=NUMBER, row=NUMBER, agrees=YES_NO, standard=YES_NO)},
                  main={"type": "array", "items": _object(reader=NUMBER, agrees=YES_NO)},
-                 doubts={"type": "array", "items": _object(row=NUMBER, why=TEXT)})
-TAP, FITS = _object(tap=TEXT, then=TEXT), _object(here={"enum": ["yes", "no"]})
+                 doubts={"type": "array", "items": _object(row=NUMBER, why=TEXT)},
+                 giveaways={"type": "array", "items": _object(row=NUMBER, words=TEXT)})
+TAP, FITS = _object(tap=TEXT, near=TEXT, then=TEXT, then_near=TEXT), _object(here={"enum": ["yes", "no"]})
 MATCHED = _object(taps={"type": "array", "items": _object(tap=NUMBER, row=NUMBER)})
 
 
@@ -149,7 +160,8 @@ def gaps(section):
     """What the section itself leaves out."""
     out = [] if section["purpose"] else ["its `For:` line is empty"]
     if not steps(section["from"]):
-        out.append("its `From:` line is not what a person taps to get here: names of four words at most, up to four, with > between, or `open`")
+        out.append("its `From:` line is not what a person taps to get here: names of four words at most, up to four, with > between, or `open`. "
+                   f"Something whose name changes from day to day is `{ITEM}`")
     if not section["rows"]:
         out.append("it has no rows")
     last = 0
@@ -172,6 +184,20 @@ def steps(path):
     """The names tapped to get to a screen, or None. Short names only, so the line cannot explain the screen."""
     names = [s.strip() for s in path.split(">")]
     return names if len(names) <= 4 and all(s and len(s) <= 40 and len(s.split()) <= 4 for s in names) else None
+
+
+def not_labels(path):
+    """The steps that are no label in the app's committed code. A way made of labels has no room for a hint."""
+    out = []
+    for step in steps(path) or []:
+        if step in ("open", ITEM):
+            continue
+        word = re.sub(r"([][\\.*^$+?(){}|])", r"\\\1", step)
+        lines = git("grep", "-hE", rf"""(^|["'`>])[[:space:]]*{word}[[:space:]]*($|["'`<\\])""", "HEAD", "--", ".",
+                    ":!*.md", ":!*.txt", ":!docs", ":(exclude,icase)*test*").splitlines()
+        if all(re.match(r"\s*(?://|/\*|\*|#|<!--)", line) for line in lines):
+            out.append(step)
+    return out
 
 
 def one_line(read):
@@ -228,7 +254,8 @@ def latest(name, **match):
 
 def scene(app, device, path, saw="this is what you see"):
     """What a newcomer knows before they look."""
-    came = "You have just opened it" if path == "open" else "You opened it and tapped " + ", then ".join(f'"{s}"' for s in steps(path))
+    came = "You have just opened it" if path == "open" else "You opened it and tapped " + ", then ".join(
+        "one of the things on it" if s == ITEM else f'"{s}"' for s in steps(path))
     return f"You are using an app for the first time, on {device}. " + (f"All you know of it is this line: \"{app}\" " if app else "") + f"{came}, and {saw}."
 
 
@@ -270,9 +297,14 @@ def seekers(path, read, goals, ask=ask):
     return cost
 
 
+def of(seen):
+    """The mark of these very readings. What was made of others, such as those told another line about the app, is not used for them."""
+    return hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()
+
+
 def judge(sha, section, seen, ask=ask):
     """(which row each thing is and whether they agree, what it cost)."""
-    found = latest("judged", picture=sha, section=section["sha"])
+    found = latest("judged", picture=sha, section=section["sha"], of=of(seen))
     if found:
         return found["said"], 0
     record = [{"row": n, **{c: r[c] for c in COLUMNS[:4]}} for n, r in enumerate(section["rows"], 1)]
@@ -280,20 +312,19 @@ def judge(sha, section, seen, ask=ask):
             for n, s in enumerate(seen, 1)]
     text = f"{COMPARE}\n\nThe record: {json.dumps({'screen': section['name'], 'for': section['purpose'], 'rows': record})}\n\nThe readings: {json.dumps(read)}"
     said, cost = ask(JUDGE, JUDGING, [{"type": "text", "text": text}], JUDGED)
-    screens.add("judged", [{"at": time.time(), "picture": sha, "section": section["sha"], "said": said}])
+    screens.add("judged", [{"at": time.time(), "picture": sha, "section": section["sha"], "of": of(seen), "said": said}])
     return said, cost
 
 
 def rows_of(section, seen, said):
-    """{row: {reader: [the items of theirs that are it]}}; row 0 is what no row covers, and the platform's own is left out."""
+    """{row: {reader: [the items of theirs that are it]}}; row 0 is what no row covers, and row -1 is the platform's own."""
     out = collections.defaultdict(lambda: collections.defaultdict(list))
     told = {(i["reader"], i["item"]): i for i in said["items"]}
     for n, reading in enumerate(seen, 1):
         for i, thing in enumerate(reading["controls"], 1):
             item = told.get((n, i), {"row": 0, "agrees": False, "standard": False})
             row = item["row"] if -1 <= item["row"] <= len(section["rows"]) else 0
-            if row >= 0:
-                out[row][n].append({**thing, "agrees": item["agrees"], "standard": item["standard"], "at": i})
+            out[row][n].append({**thing, "agrees": item["agrees"], "standard": item["standard"], "at": i})
     return out
 
 
@@ -301,10 +332,31 @@ def rank(section, row):
     return OFTEN.index(section["rows"][row - 1]["how often"].lower())
 
 
-def sought(section, things):
-    """The rows whose goal is put to readers: seen on this picture, not the main thing, and not a standard symbol for its job."""
-    return [n for n in range(1, len(section["rows"]) + 1) if things.get(n) and rank(section, n) != rank(section, 1)
-            and sum(any(t["standard"] for t in mine) for mine in things[n].values()) < MOST]
+def mains(section):
+    """The rows used as often as the first."""
+    return [n for n in range(1, len(section["rows"]) + 1) if rank(section, n) == rank(section, 1)]
+
+
+def started(reading, n, things):
+    """The rows that are what reader n would use first."""
+    named = [(row, t["at"]) for row, mine in things.items() for t in mine.get(n, []) if key(t["label"]) == key(reading["first_act"])]
+    return {row for row, at in named if at == reading.get("first_number")} or {row for row, _ in named}
+
+
+def begun(section, seen, things, rows):
+    """How many readers would start with one of these rows, and with nothing that only shares its label."""
+    return sum(bool(first) and first <= set(rows) for first in (started(r, n, things) for n, r in enumerate(seen, 1)))
+
+
+def sought(section, seen, things):
+    """The rows whose goal is put to readers, whether anyone listed the thing or not. Left out: the main thing, which is judged cold;
+    another as frequent that readers would start with; and a standard symbol for its job, when nothing else here has the same label."""
+    own, main, out = owners(things), mains(section), []
+    for n in range(1, len(section["rows"]) + 1):
+        plain = sum(any(t["standard"] and len(own[key(t["label"])]) == 1 for t in mine) for mine in things.get(n, {}).values())
+        if plain < MOST and main != [n] and not (n in main and begun(section, seen, things, [n]) >= MOST):
+            out.append(n)
+    return out
 
 
 def stem(word):
@@ -315,53 +367,93 @@ def stem(word):
 
 
 def leaks(row, things):
-    """The words of a goal that are on the thing itself, or that say where it is."""
-    words = lambda text: {w for w in flat(text).split() if w not in SMALL}
-    label = {stem(w) for text in [row["element"], *(t["label"] for mine in things.values() for t in mine)] for w in words(text)}
-    return [w for w in dict.fromkeys(flat(row["came to"]).split()) if w not in SMALL and (stem(w) in label or w in PLACES)]
+    """The words of a goal that are on the thing itself, alone or inside a longer word, or that say where it is."""
+    goal, found = flat(row["came to"]), []
+    for text in [row["element"], *(t["label"] for mine in things.values() for t in mine)]:
+        label = [w for w in flat(text).split() if w not in SMALL]
+        if not label and flat(text) and f" {flat(text)} " in f" {goal} ":        # "For you" has no word of its own
+            found += flat(text).split()
+        found += [w for w in goal.split() if w not in SMALL and any(alike(w, one) for one in label)]
+    found += [w for w in goal.split() if w in PLACES] + SIDE.findall(goal)
+    return [w for w in dict.fromkeys(goal.split()) if w in found]
 
 
-def places(section, sha, things, ask=None):
-    """({what a reader said they would tap: the rows it can be}, what it cost), or (None, 0) when it has not been worked out.
-    A label the first readers gave names its rows; the second model, which is not told the goals, places the others."""
-    known = collections.defaultdict(set)
+def alike(one, other):
+    """The same word, or one with the other at either end: passcode and code, songbook and song."""
+    short, long = sorted((one, other), key=len)
+    whole, end = stem(long), stem(short)
+    return whole == end or (len(short) >= 4 and len(long) - len(short) >= 3 and (whole.startswith(end) or whole.endswith(end)))
+
+
+def given(section, n, things, said):
+    """What in the goal of row n gives the answer away: words that are on the thing, or what the second model says does."""
+    return leaks(section["rows"][n - 1], things.get(n, {})) or [g["words"] for g in said.get("giveaways", []) if g["row"] == n]
+
+
+def goals_of(section, seen, things, said):
+    """{row: its goal} of what is put to readers."""
+    return {n: section["rows"][n - 1]["came to"] for n in sought(section, seen, things) if not given(section, n, things, said)}
+
+
+def owners(things):
+    """{a label: the rows that the first readers' things with that label are}."""
+    out = collections.defaultdict(set)
     for row, mine in things.items():
         for thing in (t for each_one in mine.values() for t in each_one):
-            known[key(thing["label"])].add(row)
-    goals = {section["rows"][n - 1]["came to"] for n in sought(section, things)}
-    said = {s for r in screens.rows("goals") if r.get("picture") == sha and r["goal"] in goals for one in r["seen"] for s in (one["tap"], one["then"])}
-    new = sorted({key(s) for s in said} - set(known) - {"", "scroll", "nothing"})
+            out[key(thing["label"])].add(row)
+    return out
+
+
+def spot(label, near, own):
+    """What a tap is known by: its label, and also what is near it unless the label names one row."""
+    return key(label) if len(own.get(key(label), ())) == 1 else f"{key(label)} near {key(near)}"
+
+
+def answers(read, goals):
+    """Everything readers who had one of these goals said they would tap, there or further down: [(label, near)]."""
+    rows = [latest(name, picture=read["picture"], app=read["app"], goal=g) for name in ("goals", "further") for g in goals]
+    each_one = [one for r in rows if r for one in (r["seen"].values() if isinstance(r["seen"], dict) else r["seen"])]
+    return [pair for one in each_one for pair in ((one["tap"], one["near"]), (one["then"], one["then_near"]))]
+
+
+def places(section, read, said, ask=None):
+    """({what a tap is known by: its row}, what it cost), or (None, 0) when it has not been worked out. A label that the first
+    readers gave to one row is that row; the second model, which is not told the goals, places the others by what is near them."""
+    things = rows_of(section, read["seen"], said)
+    own, mark, new = owners(things), of(read["seen"]), {}
+    known = {label: next(iter(rows)) for label, rows in own.items() if len(rows) == 1}
     for row in screens.rows("placed"):
-        if row.get("picture") == sha and row.get("section") == section["sha"]:
-            known.update({k: {v} for k, v in row["rows"].items()})
-    new, cost = [s for s in new if s not in known], 0
-    if new and not ask:
+        if (row.get("picture"), row.get("section"), row.get("of")) == (read["picture"], section["sha"], mark):
+            known.update(row["rows"])
+    for label, near in answers(read, goals_of(section, read["seen"], things, said).values()):
+        if key(label) not in ("", "scroll", "nothing") and spot(label, near, own) not in known:
+            new.setdefault(spot(label, near, own), {"tap": len(new) + 1, "said": label, "near": near})
+    if not new:
+        return known, 0
+    if not ask:
         return None, 0
-    if new:
-        listed = [{"row": n, "thing": r["element"], "labels": sorted({t["label"] for mine in things.get(n, {}).values() for t in mine})}
-                  for n, r in enumerate(section["rows"], 1)]
-        text = f"{MATCH}\n\nThe rows: {json.dumps(listed)}\n\nThe taps: {json.dumps([{'tap': n, 'said': s} for n, s in enumerate(new, 1)])}"
-        got, cost = ask(JUDGE, JUDGING, [{"type": "text", "text": text}], MATCHED)
-        rows = {**dict.fromkeys(new, 0), **{new[t["tap"] - 1]: t["row"] for t in got["taps"] if 1 <= t["tap"] <= len(new)}}
-        screens.add("placed", [{"at": time.time(), "picture": sha, "section": section["sha"], "rows": rows}])
-        known.update({k: {v} for k, v in rows.items()})
-    return known, cost
+    listed = [{"row": n, "thing": r["element"], "labels": {t["label"]: t["purpose"] for mine in things.get(n, {}).values() for t in mine}}
+              for n, r in enumerate(section["rows"], 1)]
+    text = f"{MATCH}\n\nThe rows: {json.dumps(listed)}\n\nThe taps: {json.dumps(list(new.values()))}"
+    got, cost = ask(JUDGE, JUDGING, [{"type": "text", "text": text}], MATCHED)
+    rows = {**dict.fromkeys(new, 0), **{list(new)[t["tap"] - 1]: t["row"] for t in got["taps"] if 1 <= t["tap"] <= len(new)}}
+    screens.add("placed", [{"at": time.time(), "picture": read["picture"], "section": section["sha"], "of": mark, "rows": rows}])
+    return {**known, **rows}, cost
 
 
-def hunt(section, sha, app, things, known):
+def hunt(section, read, said, known):
     """{row: (how many readers found it, what the others would tap)}, or None when a goal was not asked."""
-    out = {}
-    for n in sought(section, things):
-        row = section["rows"][n - 1]
-        if leaks(row, things[n]):
-            continue
-        read = latest("goals", picture=sha, app=app, goal=row["came to"])
-        if not read:
+    out, things = {}, rows_of(section, read["seen"], said)
+    own = owners(things)
+    for n, goal in goals_of(section, read["seen"], things, said).items():
+        asked, opened, further = (latest(name, picture=read["picture"], app=read["app"], goal=goal) for name in ("goals", "next", "further"))
+        if not asked:
             return None
-        opened = latest("next", picture=sha, app=app, goal=row["came to"]) or {"seen": {}}
         hits, other = 0, []
-        for i, one in enumerate(read["seen"]):
-            if n in known.get(key(one["tap"]), ()) or opened["seen"].get(str(i)) == "yes":
+        for i, one in enumerate(asked["seen"]):
+            below = (further or {"seen": {}})["seen"].get(str(i))
+            if (known.get(spot(one["tap"], one["near"], own)) == n or (opened or {"seen": {}})["seen"].get(str(i)) == "yes"
+                    or below and known.get(spot(below["tap"], below["near"], own)) == n):
                 hits += 1
             else:
                 other.append({"scroll": "scroll away from it", "nothing": "see no way to do it"}.get(flat(one["tap"]), f"tap {one['tap']}"))
@@ -369,20 +461,37 @@ def hunt(section, sha, app, things, known):
     return out
 
 
-def follow(path, section, read, things, known, then, ask=ask):
+def follow(section, read, said, known, then, ask=ask):
     """What it cost to show what a control opens to each reader who had it as their second choice."""
-    cost, sha, app = 0, read["picture"], read["app"]
-    for n in sought(section, things):
-        row = section["rows"][n - 1]
-        if row["element"] not in then or latest("next", picture=sha, app=app, goal=row["came to"]):
+    cost, things = 0, rows_of(section, read["seen"], said)
+    own, mine = owners(things), {"picture": read["picture"], "app": read["app"]}
+    for n, goal in goals_of(section, read["seen"], things, said).items():
+        opens = then.get(section["rows"][n - 1]["element"])
+        if not opens or latest("next", **mine, goal=goal, opens=digest(opens)):
             continue
-        tries = {i: one["then"] for i, one in enumerate((latest("goals", picture=sha, app=app, goal=row["came to"]) or {"seen": []})["seen"])
-                 if n not in known.get(key(one["tap"]), ()) and n in known.get(key(one["then"]), ())}
+        tries = {i: one["then"] for i, one in enumerate((latest("goals", **mine, goal=goal) or {"seen": []})["seen"])
+                 if known.get(spot(one["tap"], one["near"], own)) != n and known.get(spot(one["then"], one["then_near"], own)) == n}
         if not tries:
             continue
-        got, more = each([(shown(then[row["element"]]), f"{scene(app, read['device'], read['from'], 'saw a screen')} {OPENED.format(goal=row['came to'], label=label)}", FITS) for label in tries.values()], ask)
-        screens.add("next", [{"at": time.time(), "picture": sha, "app": app, "goal": row["came to"], "opens": digest(then[row["element"]]),
-                              "seen": {str(i): g["here"] for i, g in zip(tries, got)}}])
+        got, more = each([(shown(opens), f"{scene(read['app'], read['device'], read['from'], 'saw a screen')} {OPENED.format(goal=goal, label=label)}", FITS)
+                          for label in tries.values()], ask)
+        screens.add("next", [{"at": time.time(), **mine, "goal": goal, "opens": digest(opens), "seen": {str(i): g["here"] for i, g in zip(tries, got)}}])
+        cost += more
+    return cost
+
+
+def scrolled(path, read, things, goals, ask=ask):
+    """What it cost to show what is further down: for a thing that most did not see on the first picture, to every reader who has its
+    goal, and for any other to each reader who would have looked there."""
+    cost, mine = 0, {"picture": read["picture"], "app": read["app"]}
+    for n, goal in goals.items():
+        asked = (latest("goals", **mine, goal=goal) or {"seen": []})["seen"]
+        tries = [i for i, one in enumerate(asked) if len(things.get(n, {})) < MOST or "scroll" in (key(one["tap"]), key(one["then"]))]
+        if not tries or latest("further", **mine, goal=goal, opens=digest(path)):
+            continue
+        before = scene(read["app"], read["device"], read["from"], "scrolled down, and this is what you see")
+        got, more = each([(shown(path), f"{before} {WANT.format(goal=goal)}", TAP)] * len(tries), ask)
+        screens.add("further", [{"at": time.time(), **mine, "goal": goal, "opens": digest(path), "seen": {str(i): g for i, g in zip(tries, got)}}])
         cost += more
     return cost
 
@@ -392,8 +501,7 @@ def follow(path, section, read, things, known, then, ask=ask):
 def faults(section, seen, said, found):
     """[(row number or 0, what is wrong, the way out: a key of WAYS)], from what most of the readers did. found is hunt()'s."""
     rows, out, things = section["rows"], [], rows_of(section, seen, said)
-    top, last = rank(section, 1), len(OFTEN) - 1
-    main = [n for n in range(1, len(rows) + 1) if rank(section, n) == top]
+    main, last = mains(section), len(OFTEN) - 1
     lost = collections.defaultdict(dict)
     for n, mine in things[0].items():
         for thing in mine:
@@ -413,17 +521,17 @@ def faults(section, seen, said, found):
                 out.append((n, f"{row['element']} is what the screen is for, and readers took it for this: {taken[0]}", "mixed"))
         elif rank(section, n) == last and sum(any(t["place"] == "content" and t["at"] < reached[r] for t in ts) for r, ts in mine.items()) >= MOST:
             out.append((n, f"{row['element']} ({row['how often']}) stands above {rows[0]['element']} ({rows[0]['how often']})", "place"))
-    for n in sought(section, things):
-        row, said_too = rows[n - 1], leaks(rows[n - 1], things[n])
-        if said_too:
-            out.append((n, f"what someone came to {rows[n - 1]['element']} for uses its own words ({', '.join(said_too)}), so it gives the answer away", "words"))
+    for n in sought(section, seen, things):
+        row, giveaway = rows[n - 1], given(section, n, things, said)
+        if giveaway:
+            out.append((n, f"what someone came to {row['element']} for gives the answer away ({', '.join(giveaway)})", "words"))
         elif found[n][0] < MOST:
-            out.append((n, f"someone who came to {row['came to']} would not find {row['element']}. Readers would {found[n][1][0]}", "find"))
+            out.append((n, f"someone who came to {row['came to']} would not find {row['element']}. Readers would {found[n][1][0]}",
+                        "find" if len(things.get(n, {})) >= MOST else "unseen"))
     off = [r["screen_for"] for n, r in enumerate(seen, 1) if not any(m["reader"] == n and m["agrees"] for m in said["main"])]
     if len(off) >= MOST:
         out.append((0, f"the screen is for this: {section['purpose']}. Readers took it for this: {off[0]}", "main"))
-    first = [r["first_act"] for n, r in enumerate(seen, 1)
-             if not any(key(t["label"]) == key(r["first_act"]) for m in main for t in things.get(m, {}).get(n, []))]
+    first = [r["first_act"] for n, r in enumerate(seen, 1) if not started(r, n, things) or not started(r, n, things) <= set(main)]
     if len(first) >= MOST:                  # also when they found nothing to use, or would use something they did not list
         went = collections.Counter(first).most_common(1)[0][0] or "nothing they could see"
         out.append((0, f"the screen is mainly for {rows[0]['element']}, and readers would start with {went}", "main"))
@@ -436,15 +544,53 @@ def told(fault):
     return f"{fault[1]}{'' if fault[1].endswith(('?', '.')) else '.'} {WAYS[fault[2]]}"
 
 
-def changed_goals(repo, section, base):
-    """Why goals that readers failed were changed since, or None. A row that is still there answers for itself. Settled once a
-    change to the section merges."""
-    now, before = {r["came to"] for r in section["rows"]}, (parse(base).get(section["name"].lower()) or {}).get("sha", "")
-    for miss in screens.rows("missed"):
-        if (miss["repo"], miss["screen"], miss["base"]) == (repo, section["name"].lower(), before) and miss["goal"] not in now and now - set(miss["all"]):
-            return (f"readers who came to \"{miss['goal']}\" did not find {miss['element']}, and that goal was then changed. Put it back word "
-                    "for word, and change the screen. If the thing is gone, its row can go once this has merged")
+def stamp(record, name):
+    """A section as it stands on the main branch, "" when it is not there."""
+    return [record[name]["sha"], record[name]["from"]] if name in record else ""
+
+
+def reading(repo, branch, record, section, base, device, way, found, asked, excused):
+    """What a reading came to, for changed() to hold later ones to."""
+    name, goal = section["name"].lower(), lambda n: section["rows"][n - 1]["came to"]
+    lost = [n for n, _, kind in found if kind in ("find", "unseen") and n not in excused]
+    return {"at": time.time(), "repo": repo, "branch": branch, "screen": name, "names": list(record), "files": section["files"], "device": device,
+            "from": way, "base": stamp(base, name), "all": {r["element"]: r["came to"] for r in section["rows"]},
+            "lost": {section["rows"][n - 1]["element"]: goal(n) for n in lost}, "won": [goal(n) for n in asked if n not in lost],
+            "clean": all(n in excused for n, *_ in found)}
+
+
+def changed(repo, branch, record, section, base):
+    """Why the question was changed after readers failed the screen, or None. The goals and the way here stay as they were until
+    readers of a new picture, on the same device, pass with them, or a change to the section merges."""
+    name, now = section["name"].lower(), {r["came to"] for r in section["rows"]}
+    past = [r for r in screens.rows("read") if r["repo"] == repo]
+    for i, miss in enumerate(past):
+        old = set(miss["all"].values())
+        if miss["screen"] == name:
+            if stamp(base, name) != miss["base"]:
+                continue
+        elif (name in miss["names"] or name in base                    # another screen, or a new name for this one?
+              or not (now & old or set(section["files"]) & set(miss["files"]) and miss["branch"] in (branch, ""))):
+            continue
+        later = [r for r in past[i + 1:] if r["device"] == miss["device"] and r["screen"] in (name, miss["screen"])]
+        for element, goal in miss["lost"].items():
+            holds_it = [r["element"] for r in section["rows"] if r["came to"] == goal]
+            kept = any(e == element or e not in miss["all"] for e in holds_it)
+            if not kept and (holds_it or now - old) and not any(goal in r["won"] for r in later):
+                return (f"readers of {miss['screen']} who came to \"{goal}\" did not find {element}, and that goal was then changed. Put it back "
+                        "word for word, and change the screen. When readers find it there, the goal can change")
+        if (miss["from"] != section["from"] and not miss["clean"] and (miss["screen"] == name or miss["screen"] not in record)
+                and not any(r["clean"] and r["from"] == miss["from"] for r in later)):
+            return (f"readers who were told the way here is `{miss['from']}` failed the screen, and From was then changed. Put it back, and "
+                    "change the screen. When it passes, From can change")
     return None
+
+
+def dropped(repo, section):
+    """The things readers did not find, whose rows then went."""
+    names, now = {r["element"] for r in section["rows"]}, {r["came to"] for r in section["rows"]}
+    return list(dict.fromkeys(e for r in screens.rows("read") if (r["repo"], r["screen"]) == (repo, section["name"].lower())
+                              for e, goal in r["lost"].items() if e not in names and goal not in now))
 
 
 def key(label):
@@ -534,22 +680,20 @@ def command(picture, screen):
 
 def findings(section, sha, app):
     """faults() from what is on file, or None when the picture has not been read against this section."""
-    read, judged = latest("readers", picture=sha, app=app), latest("judged", picture=sha, section=section["sha"])
-    if not (sha and read and judged):
-        return None
-    things = rows_of(section, read["seen"], judged["said"])
-    known, _ = places(section, sha, things)
-    found = None if known is None else hunt(section, sha, app, things, known)
+    read = latest("readers", picture=sha, app=app) if sha else None
+    judged = read and latest("judged", picture=sha, section=section["sha"], of=of(read["seen"]))
+    known = judged and places(section, read, judged["said"])[0]
+    found = None if known is None or not judged else hunt(section, read, judged["said"], known)
     return None if found is None else faults(section, read["seen"], judged["said"], found)
 
 
-def hold(looks, text, base="", said_by_owner=None, repo="", app=""):
+def hold(looks, text, base="", said_by_owner=None, repo="", app="", branch=""):
     """Why the purpose of the screens holds a pull request, or None.
 
     looks: [(file, screen, picture, look)], every picture that counted as looked at, from screens.hold. The reading must be
     of the very picture that reviewer opened. text and base: docs/SCREENS.md at the head and on the base branch. app: its one
-    line on the base branch."""
-    record, wrong, excused = parse(text), {}, {}
+    line on the base branch. A thing nobody saw on one picture of a screen may be on another, from the same kind of device."""
+    record, main_record, wrong, excused, read = parse(text), parse(base), {}, {}, []
     for path, screen, picture, look in looks:
         name = screen.split(",")[0].strip()
         said, section = wrong.setdefault(name, []), record.get(name.lower())
@@ -568,13 +712,18 @@ def hold(looks, text, base="", said_by_owner=None, repo="", app=""):
         if latest("readers", picture=sha, app=app)["from"] != section["from"]:
             said.append(f"the readers of {picture} were told another way here than its From line says. Take the picture again, and read that")
         opened = {r.get("sha") for r in screens.rows("opened") if screens.who(r) == screens.who(look)}
-        unseen = [r for r in screens.rows("next") if r["picture"] == sha and r["app"] == app and r["opens"] not in opened]
-        if unseen:
-            said.append(f"the reviewer of {picture} did not open the picture of what a control on it leads to, for \"{unseen[0]['goal']}\"")
-        said += [why for why in [changed_goals(repo, section, base)] if why]
+        shown_too = {(kind, r["goal"]): r for kind in ("next", "further") for r in screens.rows(kind) if (r["picture"], r["app"]) == (sha, app)}
+        said += [f"the reviewer of {picture} did not open the picture of what {'a control on it leads to' if kind == 'next' else 'is further down'}, for \"{goal}\""
+                 for (kind, goal), r in shown_too.items() if r["opens"] not in opened][:1]
+        said += [why for why in [changed(repo, branch, record, section, main_record)] if why]
         if found and name not in excused:
             excused[name] = ruled(section, base, said_by_owner)
-        said += [told(f) for f in found if f[0] not in excused.get(name, ())]
+        read.append((name, device_of(screen), found))
+    for name, device, found in read:
+        elsewhere = [{n for n, _, kind in other if kind in ("find", "unseen", "words")} for its_name, its_device, other in read
+                     if (its_name, its_device) == (name, device) and other is not found]
+        wrong[name] += [told(f) for f in found if f[0] not in excused.get(name, ())
+                        and not (f[2] == "unseen" and any(f[0] not in lost for lost in elsewhere))]
     wrong = {name: list(dict.fromkeys(why)) for name, why in wrong.items() if why}
     if not wrong:
         return None
@@ -582,18 +731,25 @@ def hold(looks, text, base="", said_by_owner=None, repo="", app=""):
             + f" {NEVER}. Fix the screen, not the words in {RECORD}, unless the record is what is wrong. Then take the picture again")
 
 
+def untold(branch):
+    """What to say when the readers had no line about the app."""
+    return f"Readers were not told what the app is: {branch} has no description in manifest.json or index.html. Give it one, so they know what a newcomer knows."
+
+
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, timeout=10).stdout
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="purpose.py", description="Ask newcomers, who see only the picture, what a screen is for and where they would tap.")
+    ap = argparse.ArgumentParser(prog="purpose.py", description="Ask newcomers, who know what the app is and how they got here, what a screen is for and where they would tap.")
     ap.add_argument("do", choices=["read"])
     ap.add_argument("picture")
     ap.add_argument("--screen", required=True, help=f"the name of its section in {RECORD}, a comma, and the device: \"Home, iPhone\"")
     ap.add_argument("--then", nargs=2, action="append", default=[], metavar=("ELEMENT", "PICTURE"),
                     help="what a thing on the screen opens, for a reader who had it as their second choice")
+    ap.add_argument("--further", metavar="PICTURE", help="the same screen scrolled down, for a reader who would look there")
     a = ap.parse_args(argv)
+    further = a.further and os.path.abspath(a.further)
     a.picture, then = os.path.abspath(a.picture), {e: os.path.abspath(p) for e, p in a.then}
     name, device = a.screen.split(",")[0].strip(), device_of(a.screen)
     try:
@@ -601,7 +757,8 @@ def main(argv=None):
             raise ValueError(f"--screen names the device too, such as \"{name}, iPhone\"")
         os.chdir(git("rev-parse", "--show-toplevel").strip() or ".")
         text = git("show", f"HEAD:{RECORD}")
-        section, now = parse(text).get(name.lower()), parse(Path(RECORD).read_text() if Path(RECORD).is_file() else "").get(name.lower())
+        record = parse(text)
+        section, now = record.get(name.lower()), parse(Path(RECORD).read_text() if Path(RECORD).is_file() else "").get(name.lower())
         if section != now:
             raise ValueError(f"commit the section {name} of {RECORD} first. Readers are asked what the commit says")
         if section is None:
@@ -610,31 +767,31 @@ def main(argv=None):
             return 1
         wrong = gaps(section) + [f"--then names {e}, and the section has no such element" for e in then
                                  if e not in {r["element"] for r in section["rows"]}]
+        wrong += [f"its `From:` line says {s}, and that is no label in the app's committed code. Use the words on the thing, or `{ITEM}`" for s in not_labels(section["from"])]
+        wrong += [f"its `Files:` line names {f}, and the commit has no such file" for f in section["files"] if not git("ls-tree", "HEAD", "--", f)]
         if wrong:
             print("\n".join(f"Fix: {w}" for w in wrong))
             return 1
         main_branch = git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").strip() or "origin/main"
         app = one_line(lambda path: git("show", f"{main_branch}:{path}"))
-        base, repo = git("show", f"{main_branch}:{RECORD}"), slug(git("config", "--get", "remote.origin.url"))
-        held = changed_goals(repo, section, base)
+        base, repo, branch = git("show", f"{main_branch}:{RECORD}"), slug(git("config", "--get", "remote.origin.url")), git("branch", "--show-current").strip()
+        held = changed(repo, branch, record, section, parse(base))
         if held:
             print(f"Fix: {held}")
             return 1
         read, cost = readers(a.picture, app, device, section["from"])
         said, more = judge(read["picture"], section, read["seen"])
         things = rows_of(section, read["seen"], said)
-        goals = [section["rows"][n - 1]["came to"] for n in sought(section, things) if not leaks(section["rows"][n - 1], things[n])]
-        cost += more + seekers(a.picture, read, goals)
-        known, more = places(section, read["picture"], things, ask)
-        cost += more + follow(a.picture, section, read, things, known, then)
+        goals = goals_of(section, read["seen"], things, said)
+        cost += more + seekers(a.picture, read, goals.values())
+        cost += scrolled(further, read, things, goals) if further else 0
+        known, more = places(section, read, said, ask)
+        cost += more + follow(section, read, said, known, then)
         if read["from"] != section["from"]:
             print(f"Fix: this picture was read when From was `{read['from']}`. Take it again, and read that")
         found = findings(section, read["picture"], app)
         excused = ruled(section, base) if any(n for n, *_ in found) else set()
-        screens.add("missed", [{"at": time.time(), "repo": repo, "screen": name.lower(), "goal": section["rows"][n - 1]["came to"],
-                                "element": section["rows"][n - 1]["element"], "all": [r["came to"] for r in section["rows"]],
-                                "base": (parse(base).get(name.lower()) or {}).get("sha", "")}
-                               for n, _, way in found if way == "find" and n not in excused])
+        screens.add("read", [reading(repo, branch, record, section, parse(base), read["device"], read["from"], found, goals, excused)])
     except (OSError, RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as err:
         print(f"Not read: {err}")
         return 1
@@ -642,11 +799,11 @@ def main(argv=None):
         print(f"{'Owner ruled' if f[0] in excused else 'Fix'}: {told(f)}")
     if found:
         print(f"{NEVER}.")
-    absent = [r["element"] for n, r in enumerate(section["rows"], 1) if not things.get(n)]
-    if absent:
-        print(f"No reader noticed: {'; '.join(absent)}. If it is on this picture, that is a finding.")
+    gone = dropped(repo, section)
+    if gone:
+        print(f"Readers did not find these, and their rows then went: {'; '.join(gone)}. If one is still on the screen, that is a finding.")
     if not app:
-        print(f"Readers were not told what the app is: {main_branch} has no description in manifest.json or index.html.")
+        print(untold(main_branch))
     print(f"Newcomers say it is for: {read['seen'][0]['screen_for']}\nIt cost ${cost:.3f}.")
     return 1 if [f for f in found if f[0] not in excused] else 0
 

@@ -4,15 +4,19 @@ One section for each screen, written before the screen is built or changed. It s
 they came to do, and how often. A change to a screen does not merge without it (`fleet-plugin/kit/policy/MERGE-POLICY.md`).
 
 - **Files** are the files that draw the screen, on every platform.
-- **From** is what a person taps to get here: the names on the things, four words each at most, such as `Library > History`.
-  The first screen says `open`.
+- **From** is what a person taps to get here: the labels on the things, word for word as the app's code has them, four
+  words each at most, such as `Library > History`. The first screen says `open`. A thing whose name changes from day to
+  day is `an item`, as in `Library > an item`. Once readers fail the screen, this line stays as it is until the screen
+  passes.
 - **For** is what a person comes to the screen to do.
-- **Element** is the thing as a person sees it. A set of like things, such as a shelf, is one row.
+- **Element** is the thing as a person sees it. A set of like things, such as a shelf, is one row. Every row is asked
+  about, also when no reader noticed the thing. A platform that leaves something out has its own section, such as
+  `Sing on TV`, with the rows it has.
 - **Who** is the person, in the moment they need it. "Users" is not an answer.
 - **Came to** is what they wanted, as they would say it to a friend, not what the control does. It finishes the sentence
-  "I came here to". Three new readers are given it word for word and asked where they would tap, so it may not use a word
-  that is on the control or say where to look. Commit it before the first reading: a goal that readers failed cannot be
-  changed, only the screen can.
+  "I came here to". Three new readers are given it word for word and asked where they would tap, so it may not name the
+  control, by its own word or another for it, or say where to look. Commit it before the first reading: a goal that
+  readers failed cannot be changed until the screen passes with it, and a new name for the section does not free it.
 - **How often** is one of `most visits`, `many visits`, `some visits`, or `rarely`. Put the most used first. Something
   used rarely goes below the main thing on the screen, in the bar, or off the screen.
 - **Owner** stays empty, unless the owner ruled on that row. Then quote their words, with the date. The words must name the
@@ -22,8 +26,9 @@ they came to do, and how often. A change to a screen does not merge without it (
 Readers know what a newcomer knows: the device, how they got here, and what the app is in one line. That line is the
 `description` in `manifest.json`, or else in `index.html`, as it stands on the main branch. Give the app one.
 
-A quiet button with a plain name, in the bar, is enough for something rare. Do not add a line that explains it, and do not
-make it larger, to pass a reading.
+A thing further down the screen, or on what a quiet button opens, counts when the readers are shown that picture too
+(`--further`, `--then`). A quiet button with a plain name, in the bar, is enough for something rare.
+Do not add a line that explains it, and do not make it larger, to pass a reading.
 
 Copy this file to `docs/SCREENS.md`, and replace the example.
 

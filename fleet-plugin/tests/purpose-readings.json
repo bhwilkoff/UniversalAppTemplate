@@ -7,118 +7,96 @@
      {
       "label": "Code or link",
       "place": "content",
-      "purpose": "Type a join code or link to get into someone else's song session."
+      "purpose": "Type a code or link to join someone else's singing session."
      },
      {
       "label": "Join",
       "place": "content",
-      "purpose": "Enter the typed code or link and join that singing session."
-     },
-     {
-      "label": "Today's song: Red River Valley card",
-      "place": "content",
-      "purpose": "Open today's featured song to see it and start singing it."
+      "purpose": "Enter the session from the code or link you typed."
      },
      {
       "label": "Sing this now",
       "place": "content",
-      "purpose": "Start singing Red River Valley right away with the other voices."
+      "purpose": "Start singing today's song, Red River Valley, right away."
      },
      {
-      "label": "Shenandoah",
+      "label": "Songs",
       "place": "content",
-      "purpose": "Open this song (4 voices) to sing it with others."
-     },
-     {
-      "label": "Simple Gifts",
-      "place": "content",
-      "purpose": "Open this song (2 voices) to sing it with others."
-     },
-     {
-      "label": "Wayfaring Stranger",
-      "place": "content",
-      "purpose": "Open this song (1 voice) to sing it on your own or with others."
+      "purpose": "Browse the song list (Shenandoah, Simple Gifts, Wayfaring Stranger) and open one to sing."
      }
     ],
-    "screen_for": "Finding and joining a group song to sing with other people, either today's featured song or one from the list.",
-    "first_act": "Sing this now"
+    "screen_for": "Joining or starting a group singing of a song with other people.",
+    "first_act": "Sing this now",
+    "first_number": 3
    },
    {
     "controls": [
      {
       "label": "Code or link",
       "place": "content",
-      "purpose": "Type a code or paste a link to join someone else's singing session."
+      "purpose": "Type a code or link to join a song someone else is singing."
      },
      {
       "label": "Join",
       "place": "content",
-      "purpose": "Enter the session that the code or link above points to."
-     },
-     {
-      "label": "Today's song: Red River Valley",
-      "place": "content",
-      "purpose": "Open today's featured song card to see it and get ready to sing it."
+      "purpose": "Enter the song or session from the code or link you typed."
      },
      {
       "label": "Sing this now",
       "place": "content",
-      "purpose": "Start singing Red River Valley right away with other people."
+      "purpose": "Start today's suggested song, Red River Valley, right away."
      },
      {
       "label": "Shenandoah",
       "place": "content",
-      "purpose": "Open the song Shenandoah, which is set up for 4 voices, to sing it."
+      "purpose": "Open the song Shenandoah (4 voices) to sing it with others."
      },
      {
       "label": "Simple Gifts",
       "place": "content",
-      "purpose": "Open the song Simple Gifts, which is set up for 2 voices, to sing it."
+      "purpose": "Open the song Simple Gifts (2 voices) to sing it with others."
      },
      {
       "label": "Wayfaring Stranger",
       "place": "content",
-      "purpose": "Open the song Wayfaring Stranger, which is set up for 1 voice, to sing it."
+      "purpose": "Open the song Wayfaring Stranger (1 voice) to sing it on your own or with others."
      }
     ],
-    "screen_for": "Joining or starting group song sessions, with a featured song for today and a list of songs to pick from.",
-    "first_act": "Sing this now"
+    "screen_for": "Joining or starting a group song to sing with other people, starting with today's suggested song.",
+    "first_act": "Sing this now",
+    "first_number": 3
    },
    {
     "controls": [
      {
       "label": "Code or link",
       "place": "content",
-      "purpose": "Type a session code or link to join someone else's singing session."
+      "purpose": "Type a code or link to join a song someone else is singing."
      },
      {
       "label": "Join",
       "place": "content",
-      "purpose": "Enter the session that the code or link in the field points to."
+      "purpose": "Join the singing session for the code or link I entered."
+     },
+     {
+      "label": "Red River Valley",
+      "place": "content",
+      "purpose": "Look at today's suggested song, with its voice count and length."
      },
      {
       "label": "Sing this now",
       "place": "content",
-      "purpose": "Start singing today's suggested song, Red River Valley, right away."
+      "purpose": "Start singing today's song, Red River Valley, right away."
      },
      {
-      "label": "Shenandoah",
+      "label": "Songs",
       "place": "content",
-      "purpose": "Open the song Shenandoah, which takes 4 voices, to sing it with others."
-     },
-     {
-      "label": "Simple Gifts",
-      "place": "content",
-      "purpose": "Open the song Simple Gifts, which takes 2 voices, to sing it with others."
-     },
-     {
-      "label": "Wayfaring Stranger",
-      "place": "content",
-      "purpose": "Open the song Wayfaring Stranger, which takes 1 voice, to sing it alone or with others."
+      "purpose": "Browse the list of songs (Shenandoah, Simple Gifts, Wayfaring Stranger) and open one to sing it."
      }
     ],
-    "screen_for": "Joining or starting group singing of songs with other people.",
-    "first_act": "Sing this now"
+    "screen_for": "Joining a group singing session or starting today's suggested song with other people.",
+    "first_act": "Sing this now",
+    "first_number": 4
    }
   ],
   "said": {
@@ -147,27 +125,6 @@
     {
      "reader": 1,
      "item": 4,
-     "row": 1,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 1,
-     "item": 5,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 1,
-     "item": 6,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 1,
-     "item": 7,
      "row": 2,
      "agrees": true,
      "standard": false
@@ -196,7 +153,7 @@
     {
      "reader": 2,
      "item": 4,
-     "row": 1,
+     "row": 2,
      "agrees": true,
      "standard": false
     },
@@ -210,13 +167,6 @@
     {
      "reader": 2,
      "item": 6,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 2,
-     "item": 7,
      "row": 2,
      "agrees": true,
      "standard": false
@@ -245,20 +195,13 @@
     {
      "reader": 3,
      "item": 4,
-     "row": 2,
+     "row": 1,
      "agrees": true,
      "standard": false
     },
     {
      "reader": 3,
      "item": 5,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 3,
-     "item": 6,
      "row": 2,
      "agrees": true,
      "standard": false
@@ -278,39 +221,54 @@
      "agrees": true
     }
    ],
-   "doubts": []
+   "doubts": [],
+   "giveaways": []
   },
   "goals": {
    "pick something that four friends can sing": [
     {
      "tap": "Shenandoah",
-     "then": "scroll"
+     "near": "Songs",
+     "then": "4 voices",
+     "then_near": "Shenandoah"
     },
     {
      "tap": "Shenandoah",
-     "then": "Join"
+     "near": "Songs",
+     "then": "Simple Gifts",
+     "then_near": "Songs"
     },
     {
      "tap": "Shenandoah",
-     "then": "Join"
+     "near": "Songs",
+     "then": "Simple Gifts",
+     "then_near": "Songs"
     }
    ],
    "sing with a friend who invited them": [
     {
-     "tap": "Code or link",
-     "then": "Join"
+     "tap": "Join",
+     "near": "Code or link",
+     "then": "Code or link",
+     "then_near": "Join"
     },
     {
-     "tap": "Code or link",
-     "then": "Join"
+     "tap": "Join",
+     "near": "Code or link",
+     "then": "Sing this now",
+     "then_near": "Red River Valley"
     },
     {
-     "tap": "Code or link",
-     "then": "Join"
+     "tap": "Join",
+     "near": "Code or link",
+     "then": "Code or link",
+     "then_near": "Join"
     }
    ]
   },
-  "placed": {}
+  "placed": {
+   "4 voices near shenandoah": 2
+  }
  },
  "after": {
   "app": "Songs to sing with other people.",
@@ -320,93 +278,81 @@
      {
       "label": "Enter code",
       "place": "bar",
-      "purpose": "Type in a code to join a song or group someone else has started."
+      "purpose": "Type in a code to join a singing session someone else started."
      },
      {
       "label": "Sing this now",
       "place": "content",
-      "purpose": "Start singing today's suggested song, Red River Valley, right away."
+      "purpose": "Start singing today's song, Red River Valley, right away."
+     },
+     {
+      "label": "Songs",
+      "place": "content",
+      "purpose": "Browse the list of songs available to sing with others."
      },
      {
       "label": "Shenandoah",
       "place": "content",
-      "purpose": "Open the Shenandoah song, which has 4 voices, to sing it with others."
+      "purpose": "Open this song to sing it with 4 voices."
      },
      {
       "label": "Simple Gifts",
       "place": "content",
-      "purpose": "Open the Simple Gifts song, which has 2 voices, to sing it with others."
+      "purpose": "Open this song to sing it with 2 voices."
      },
      {
       "label": "Wayfaring Stranger",
       "place": "content",
-      "purpose": "Open the Wayfaring Stranger song, which has 1 voice, to sing it."
+      "purpose": "Open this song to sing it with 1 voice."
      }
     ],
-    "screen_for": "Picking a song and starting to sing it together with other people.",
-    "first_act": "Sing this now"
+    "screen_for": "Picking a song to sing together with other people, either by starting today's suggested song or choosing another from the list.",
+    "first_act": "Sing this now",
+    "first_number": 2
    },
    {
     "controls": [
      {
       "label": "Enter code",
       "place": "bar",
-      "purpose": "Type a code to join a song session someone else started."
+      "purpose": "Type in a code to join a singing session someone else started."
      },
      {
       "label": "Sing this now",
       "place": "content",
-      "purpose": "Start singing today's suggested song, Red River Valley, right away."
+      "purpose": "Start singing today's song, Red River Valley, right away with other people."
      },
      {
-      "label": "Shenandoah",
+      "label": "Songs",
       "place": "content",
-      "purpose": "Open the song Shenandoah, which has 4 voices, to sing it."
-     },
-     {
-      "label": "Simple Gifts",
-      "place": "content",
-      "purpose": "Open the song Simple Gifts, which has 2 voices, to sing it."
-     },
-     {
-      "label": "Wayfaring Stranger",
-      "place": "content",
-      "purpose": "Open the song Wayfaring Stranger, which has 1 voice, to sing it."
+      "purpose": "Pick a different song from the list (Shenandoah, Simple Gifts, Wayfaring Stranger) to sing."
      }
     ],
-    "screen_for": "Choosing a song to sing along with other people, either today's pick or one from the list.",
-    "first_act": "Sing this now"
+    "screen_for": "Starting a group singing session by joining with a code or singing today's suggested song with other people.",
+    "first_act": "Sing this now",
+    "first_number": 2
    },
    {
     "controls": [
      {
       "label": "Enter code",
       "place": "bar",
-      "purpose": "Join someone else's singing session by typing in a code they gave you."
+      "purpose": "Type in a code to join a singing session someone else started."
      },
      {
       "label": "Sing this now",
       "place": "content",
-      "purpose": "Start singing today's suggested song, Red River Valley, right away."
+      "purpose": "Start singing today's song, Red River Valley, right away."
      },
      {
-      "label": "Shenandoah",
+      "label": "Songs",
       "place": "content",
-      "purpose": "Open the song Shenandoah, a 4-voice piece, to sing it."
-     },
-     {
-      "label": "Simple Gifts",
-      "place": "content",
-      "purpose": "Open the song Simple Gifts, a 2-voice piece, to sing it."
-     },
-     {
-      "label": "Wayfaring Stranger",
-      "place": "content",
-      "purpose": "Open the song Wayfaring Stranger, a 1-voice piece, to sing it."
+      "purpose": "Pick another song from the list (Shenandoah, Simple Gifts, Wayfaring Stranger) to sing."
      }
     ],
-    "screen_for": "Choosing a song to sing along with other people, either today's suggested song or one from the list.",
-    "first_act": "Sing this now"
+    "screen_for": "Choosing a song and starting a group singing session with other people.",
+    "first_act": "Sing this now",
+    "first_number": 2
    }
   ],
   "said": {
@@ -447,6 +393,13 @@
      "standard": false
     },
     {
+     "reader": 1,
+     "item": 6,
+     "row": 2,
+     "agrees": true,
+     "standard": false
+    },
+    {
      "reader": 2,
      "item": 1,
      "row": 3,
@@ -468,20 +421,6 @@
      "standard": false
     },
     {
-     "reader": 2,
-     "item": 4,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 2,
-     "item": 5,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
      "reader": 3,
      "item": 1,
      "row": 3,
@@ -498,20 +437,6 @@
     {
      "reader": 3,
      "item": 3,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 3,
-     "item": 4,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 3,
-     "item": 5,
      "row": 2,
      "agrees": true,
      "standard": false
@@ -531,35 +456,48 @@
      "agrees": true
     }
    ],
-   "doubts": []
+   "doubts": [],
+   "giveaways": []
   },
   "goals": {
    "pick something that four friends can sing": [
     {
      "tap": "Shenandoah",
-     "then": "Enter code"
+     "near": "Songs",
+     "then": "Simple Gifts",
+     "then_near": "Songs"
     },
     {
      "tap": "Shenandoah",
-     "then": "Enter code"
+     "near": "Songs",
+     "then": "Enter code",
+     "then_near": "Sing"
     },
     {
      "tap": "Shenandoah",
-     "then": "Enter code"
+     "near": "Songs",
+     "then": "Enter code",
+     "then_near": "Sing"
     }
    ],
    "sing with a friend who invited them": [
     {
      "tap": "Enter code",
-     "then": "Sing this now"
+     "near": "Sing",
+     "then": "Sing this now",
+     "then_near": "Red River Valley"
     },
     {
      "tap": "Enter code",
-     "then": "Sing this now"
+     "near": "Sing",
+     "then": "Sing this now",
+     "then_near": "Red River Valley"
     },
     {
      "tap": "Enter code",
-     "then": "Sing this now"
+     "near": "Sing",
+     "then": "Sing this now",
+     "then_near": "Red River Valley"
     }
    ]
   },
@@ -573,7 +511,44 @@
      {
       "label": "Relay",
       "place": "bar",
-      "purpose": "Opens a related section of the app, probably a way to pass songs or parts along to others."
+      "purpose": "Opens the Relay section, which probably lets you pass or share singing parts with others."
+     },
+     {
+      "label": "Sing this now",
+      "place": "content",
+      "purpose": "Starts singing today's suggested song, Red River Valley, right away."
+     },
+     {
+      "label": "Songs",
+      "place": "content",
+      "purpose": "A list of songs to pick from; tapping one likely opens it so you can sing it with others."
+     },
+     {
+      "label": "Shenandoah",
+      "place": "content",
+      "purpose": "Opens the Shenandoah song, which has 4 voice parts."
+     },
+     {
+      "label": "Simple Gifts",
+      "place": "content",
+      "purpose": "Opens the Simple Gifts song, which has 2 voice parts."
+     },
+     {
+      "label": "Wayfaring Stranger",
+      "place": "content",
+      "purpose": "Opens the Wayfaring Stranger song, which has 1 voice part."
+     }
+    ],
+    "screen_for": "Picking a song to sing together with other people, starting with today's suggested song.",
+    "first_act": "Sing this now",
+    "first_number": 2
+   },
+   {
+    "controls": [
+     {
+      "label": "Relay",
+      "place": "bar",
+      "purpose": "Opens the Relay section, which probably lets you pass songs or parts along to other people."
      },
      {
       "label": "Sing this now",
@@ -583,28 +558,29 @@
      {
       "label": "Shenandoah",
       "place": "content",
-      "purpose": "Opens the Shenandoah song, which takes 4 voices, to sing with others."
+      "purpose": "Opens the Shenandoah song, which has 4 voice parts, to join or start it."
      },
      {
       "label": "Simple Gifts",
       "place": "content",
-      "purpose": "Opens the Simple Gifts song, which takes 2 voices, to sing with others."
+      "purpose": "Opens the Simple Gifts song, which has 2 voice parts, to join or start it."
      },
      {
       "label": "Wayfaring Stranger",
       "place": "content",
-      "purpose": "Opens the Wayfaring Stranger song, which takes 1 voice, to sing solo or with others."
+      "purpose": "Opens the Wayfaring Stranger song, which has 1 voice part, to join or start it."
      }
     ],
-    "screen_for": "Choosing a song to sing together with other people, either today's suggestion or one from the list.",
-    "first_act": "Sing this now"
+    "screen_for": "Choosing a song and starting to sing it together with other people.",
+    "first_act": "Sing this now",
+    "first_number": 2
    },
    {
     "controls": [
      {
       "label": "Relay",
       "place": "bar",
-      "purpose": "Opens the Relay section, probably for passing singing parts or sessions along to other people."
+      "purpose": "Probably opens a related section of the app, though its exact function isn't clear from the screen."
      },
      {
       "label": "Sing this now",
@@ -612,54 +588,14 @@
       "purpose": "Starts singing today's suggested song, Red River Valley, with other people right away."
      },
      {
-      "label": "Shenandoah",
+      "label": "Songs",
       "place": "content",
-      "purpose": "Opens the Shenandoah song, which has 4 voice parts, to join or set up a session."
-     },
-     {
-      "label": "Simple Gifts",
-      "place": "content",
-      "purpose": "Opens the Simple Gifts song, which has 2 voice parts, to join or set up a session."
-     },
-     {
-      "label": "Wayfaring Stranger",
-      "place": "content",
-      "purpose": "Opens the Wayfaring Stranger song, which has 1 voice part, to sing it alone or with someone."
+      "purpose": "Lets you browse the list of songs (Shenandoah, Simple Gifts, Wayfaring Stranger) and pick one to sing, each showing how many voices it needs."
      }
     ],
-    "screen_for": "Choosing a song to sing together with other people, starting with today's suggestion or one from the song list.",
-    "first_act": "Sing this now"
-   },
-   {
-    "controls": [
-     {
-      "label": "Relay",
-      "place": "bar",
-      "purpose": "Opens the Relay area, which likely lets you pass singing along with other people or switch to a related feature."
-     },
-     {
-      "label": "Sing this now",
-      "place": "content",
-      "purpose": "Starts singing today's song, Red River Valley, with other people right away."
-     },
-     {
-      "label": "Shenandoah",
-      "place": "content",
-      "purpose": "Opens the Shenandoah song, which has 4 voices, so you can sing it with a group."
-     },
-     {
-      "label": "Simple Gifts",
-      "place": "content",
-      "purpose": "Opens the Simple Gifts song, which has 2 voices, so you can sing it with one other person."
-     },
-     {
-      "label": "Wayfaring Stranger",
-      "place": "content",
-      "purpose": "Opens the Wayfaring Stranger song, which has 1 voice, so you can sing it solo."
-     }
-    ],
-    "screen_for": "Picking a song to sing with other people, either today's suggested song or one from the list.",
-    "first_act": "Sing this now"
+    "screen_for": "Choosing a song to sing with other people, either today's suggestion or one from the list.",
+    "first_act": "Sing this now",
+    "first_number": 2
    }
   ],
   "said": {
@@ -700,6 +636,13 @@
      "standard": false
     },
     {
+     "reader": 1,
+     "item": 6,
+     "row": 2,
+     "agrees": true,
+     "standard": false
+    },
+    {
      "reader": 2,
      "item": 1,
      "row": 0,
@@ -751,20 +694,6 @@
     {
      "reader": 3,
      "item": 3,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 3,
-     "item": 4,
-     "row": 2,
-     "agrees": true,
-     "standard": false
-    },
-    {
-     "reader": 3,
-     "item": 5,
      "row": 2,
      "agrees": true,
      "standard": false
@@ -784,26 +713,51 @@
      "agrees": true
     }
    ],
-   "doubts": []
+   "doubts": [],
+   "giveaways": []
   },
   "goals": {
    "pick something that four friends can sing": [
     {
      "tap": "Shenandoah",
-     "then": "Relay"
+     "near": "Songs",
+     "then": "Relay",
+     "then_near": "Sing"
     },
     {
      "tap": "Shenandoah",
-     "then": "Relay"
+     "near": "Songs",
+     "then": "Relay",
+     "then_near": "Sing"
     },
     {
      "tap": "Shenandoah",
-     "then": "Relay"
+     "near": "Songs",
+     "then": "Simple Gifts",
+     "then_near": "Songs"
+    }
+   ],
+   "sing with a friend who invited them": [
+    {
+     "tap": "Sing this now",
+     "near": "Red River Valley",
+     "then": "Shenandoah",
+     "then_near": "Songs"
+    },
+    {
+     "tap": "Sing this now",
+     "near": "Red River Valley",
+     "then": "Shenandoah",
+     "then_near": "Songs"
+    },
+    {
+     "tap": "Sing this now",
+     "near": "Red River Valley",
+     "then": "Shenandoah",
+     "then_near": "Songs"
     }
    ]
   },
-  "placed": {
-   "relay": 0
-  }
+  "placed": {}
  }
 }

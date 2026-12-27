@@ -192,8 +192,11 @@ def unseen_screens(repo, pr, router, files, commits, comments):
         return (f"{why}\nEach screen also needs its section in {purpose.RECORD}, and a blind reading of each picture: "
                 f"`{purpose.command('PICTURE', 'ITS SECTION, DEVICE')}`")
     base = pr["base"]["ref"]        # what the readers were told of the app is not the pull request's to say
-    return purpose.hold(kept, record(repo, pr["head"]["sha"]), record(repo, base), repo=repo.lower(),
-                        app=purpose.one_line(lambda path: record(repo, base, path)))
+    app = purpose.one_line(lambda path: record(repo, base, path))
+    if kept and not app:
+        print(purpose.untold(base))
+    return purpose.hold(kept, record(repo, pr["head"]["sha"]), record(repo, base), repo=repo.lower(), app=app,
+                        branch=pr["head"].get("ref") or "")
 
 
 def record(repo, ref, path=purpose.RECORD):

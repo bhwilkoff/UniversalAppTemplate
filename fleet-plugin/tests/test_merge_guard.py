@@ -323,13 +323,20 @@ For: pick a song and sing it with other people
 | The code, and Join | someone a friend invited | sing with a friend who invited them | rarely | %s |
 """
 
-    def read_blind(self, reading="after", ruling="", picture="pic", add=False, app="", came="open", tap=None):
+    def read_blind(self, reading="after", ruling="", picture="pic", add=False, app="", came="open", tap=None, unnoticed=False):
         """What the models answered about docs/images/judge/purpose-<reading>.png, filed as the reading of read.png."""
         found = json.loads((Path(__file__).parent / "purpose-readings.json").read_text())[reading]
         section = purpose.parse(self.RECORD % ruling)["sing"]["sha"]
+        items = [i for i in found["said"]["items"] if not (unnoticed and i["row"] == 3)]
+        if unnoticed:
+            found["seen"] = [{**s, "controls": [{**c, "label": "Back"} if c["label"] == "Enter code" else c for c in s["controls"]]} for s in found["seen"]]
+            items += [{**i, "row": -1} for i in found["said"]["items"] if i["row"] == 3]
+            nothing = {"tap": "nothing", "near": "", "then": "nothing", "then_near": ""}
+            found["goals"] = {g: [nothing] * 3 if "invited" in g else [{**s, "then": "nothing"} for s in seen] for g, seen in found["goals"].items()}
+        mark = {"section": section, "of": purpose.of(found["seen"])}
         goals = [{"app": app, "goal": g, "seen": [{**s, "tap": tap or s["tap"]} for s in seen]} for g, seen in found["goals"].items()]
         for name, rows in (("readers", [{"seen": found["seen"], "app": app, "from": came}]), ("goals", goals),
-                           ("judged", [{"said": found["said"], "section": section}]), ("placed", [{"section": section, "rows": found["placed"]}])):
+                           ("judged", [{"said": {**found["said"], "items": items}, **mark}]), ("placed", [{"rows": found["placed"], **mark}])):
             log = self.state / "screens" / f"{name}.jsonl"
             log.write_text((log.read_text() if add else "") + "".join(json.dumps({"at": COMMITTED, "picture": picture, **row}) + "\n" for row in rows))
 
@@ -403,7 +410,8 @@ For: pick a song and sing it with other people
         self.read_blind(app="Friends join by code.")
         self.assertIn("nobody read read.png blind", self.screen(more=line)[2])
         self.read_blind(app="Songs for friends.")
-        self.assertEqual(self.screen(more=line)[:2], (0, True))
+        code, merged, out = self.screen(more=line)
+        self.assertEqual((code, merged, "Readers were not told" in out), (0, True, False), out)
         self.read_blind(came="Join a friend")
         code, merged, out = self.screen()
         self.assertEqual((code, merged), (1, False), out)
@@ -411,7 +419,7 @@ For: pick a song and sing it with other people
 
     # MEASURES (function): a picture of what a button opens counts only when the reviewer opened that picture too
     # IF RED (3): stop the release; a made-up next screen would pass a button nobody finds
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `and r["opens"] not in opened]` -> `and False]`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `for (kind, goal), r in shown_too.items() if r["opens"] not in opened][:1]` -> `for (kind, goal), r in ()][:1]`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_second_choice_needs_a_true_picture
     def test_a_second_choice_needs_a_true_picture(self):
         self.read_blind(tap="Shenandoah")
@@ -425,17 +433,47 @@ For: pick a song and sing it with other people
         self.record(more=("/tmp/shots/sheet.png",), sha={"/tmp/shots/sheet.png": "sheet"})
         self.assertEqual(self.screen()[:2], (0, True))
 
-    # MEASURES (function): a goal that readers failed, and that was then reworded, holds the merge until it is back or a change to the screen has merged
+    # MEASURES (function): a goal that readers failed, and that was then reworded, holds the merge until it passes, or a change to the section has merged
     # IF RED (3): stop the release; an easier question would pass a button nobody finds
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `said += [why for why in [changed_goals(repo, section, base)] if why]` -> `pass`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `for why in [changed(repo, branch, record, section, main_record)] if why]` -> `for why in []]`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_an_easier_goal_does_not_merge
     def test_an_easier_goal_does_not_merge(self):
         self.record()
-        miss = {"repo": "o/r", "screen": "sing", "base": "", "goal": "sing along tonight", "element": "The code, and Join", "all": ["sing along tonight"]}
-        for base, holds in (("", True), ("a record that has merged since", False)):
-            (self.state / "screens" / "missed.jsonl").write_text(json.dumps({**miss, "base": base}) + "\n")
+        was = {"repo": "o/r", "branch": "b", "screen": "sing", "names": ["sing"], "files": ["js/read.js"], "device": "a phone", "from": "open", "base": "",
+               "all": {"The code, and Join": "sing along tonight"}, "lost": {"The code, and Join": "sing along tonight"}, "won": [], "clean": False}
+        for more, holds in (({}, True), ({"screen": "song", "names": ["song"]}, True), ({"screen": "song", "names": ["song"], "files": ["js/map.js"]}, False),
+                            ({"from": "Library", "lost": {}}, True), ({"base": ["another", "open"]}, False)):
+            (self.state / "screens" / "read.jsonl").write_text(json.dumps({**was, **more}) + "\n")
             code, merged, out = self.screen()
-            self.assertEqual((merged, "that goal was then changed" in out), (not holds, holds), out)
+            self.assertEqual((merged, "then changed" in out), (not holds, holds), out)
+
+    # MEASURES (function): a thing nobody noticed on one picture holds the merge, unless another picture of that screen, from the same kind of device, shows it
+    # IF RED (3): stop the release; a control too faint to see would merge, or one that is only further down could not
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `if (its_name, its_device) == (name, device) and other is not found]` -> `if other is not found]`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `and not (f[2] == "unseen" and any(` -> `and not (f[2] == "" and any(`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_thing_nobody_noticed_needs_a_picture_that_shows_it
+    def test_a_thing_nobody_noticed_needs_a_picture_that_shows_it(self):
+        self.record(more=["/tmp/shots/more.png"], sha={"/tmp/shots/more.png": "pic2"})
+        self.read_blind(unnoticed=True)
+        code, merged, out = self.screen()
+        self.assertEqual((code, merged), (1, False), out)
+        self.assertIn("would not find The code, and Join. Readers would see no way to do it", out)
+        self.read_blind(picture="pic2", add=True)
+        for screen, passes in (("Sing, TV", False), ("Sing, phone, with friends", True)):
+            table = (f"{self.table()[0]}\n| {screen} | `js/read.js` | more.png | Pass |", "OWNER")
+            self.assertEqual(self.screen(comments=[table])[1], passes, screen)
+
+    # MEASURES (function): a merge says when the readers were told nothing about the app, whether it goes through or not
+    # IF RED (1): file it; an app would go on without a line, and only whoever ran the readers would hear of it
+    # SEEN RED: fleet-plugin/scripts/merge.py: `    if kept and not app:` -> `    if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_missing_line_about_the_app_is_said
+    def test_a_missing_line_about_the_app_is_said(self):
+        self.record()
+        for reading, passes in (("after", True), ("before", False)):
+            self.read_blind(reading)
+            code, merged, out = self.screen()
+            self.assertEqual(merged, passes, out)
+            self.assertIn("main has no description in manifest.json or index.html. Give it one", out)
 
     # MEASURES (feature): the owner's own words let a screen stand as they ruled; words they never typed, or that name nothing on it, do not
     # IF RED (3): stop the release; an agent could excuse any screen by writing a quote

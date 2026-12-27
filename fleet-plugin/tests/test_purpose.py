@@ -32,18 +32,28 @@ print(json.dumps({"type": "result", "structured_output": json.loads(os.environ[k
 """
 
 
-def faults(reading, section=SECTION, found=None):
-    """The findings for one of the real readings, or for one that a test has changed."""
-    things = purpose.rows_of(section, reading["seen"], reading["said"])
-    known = {**{purpose.key(t["label"]): {n} for n, mine in things.items() for ts in mine.values() for t in ts}}
-    known.update({k: {v} for k, v in reading["placed"].items()})
-    if found is None:
-        found = {}
-        for n in purpose.sought(section, things):
-            taps = reading["goals"].get(section["rows"][n - 1]["came to"], [])
-            hits = [t for t in taps if n in known.get(purpose.key(t["tap"]), ())]
-            found[n] = (len(hits), [f"tap {t['tap']}" for t in taps if t not in hits])
-    return [purpose.told(f) for f in purpose.faults(section, reading["seen"], reading["said"], found)]
+def tap(first, then="nothing", near="", then_near=""):
+    return {"tap": first, "near": near, "then": then, "then_near": then_near}
+
+
+def on_file(reading, section=SECTION, picture="pic"):
+    """One of the real readings, or one that a test has changed, as purpose.py files it: {the log: its rows}."""
+    mine = {"picture": picture, "app": "", "section": section["sha"], "of": purpose.of(reading["seen"])}
+    return {"readers": [{**mine, "seen": reading["seen"], "from": "open"}], "judged": [{**mine, "said": reading["said"]}],
+            "goals": [{**mine, "goal": g, "seen": seen} for g, seen in reading["goals"].items()], "placed": [{**mine, "rows": reading["placed"]}]}
+
+
+def faults(reading, section=SECTION):
+    """The findings for a reading."""
+    rows = on_file(reading, section)
+    with mock.patch.object(purpose.screens, "rows", lambda name: rows.get(name, [])):
+        return [purpose.told(f) for f in purpose.findings(section, "pic", "")]
+
+
+def recorded(old, new):
+    """The example's section with something in it changed."""
+    assert old in TEMPLATE, old
+    return purpose.parse(TEMPLATE.replace(old, new))["sing"]
 
 
 class Purpose(Case):
@@ -57,10 +67,10 @@ class Purpose(Case):
         (self.app / "code.png").write_bytes(b"what it opens")
         after = REAL["after"]
         more = {**self.env, "PATH": f"{self.tmp}{os.pathsep}{os.environ['PATH']}", "ASKED": str(self.tmp / "asked"),
-                "TOOLS": '["StructuredOutput"]', "SEEN": json.dumps(after["seen"][0]), "TAP": '{"tap": "Enter code", "then": "scroll"}',
+                "TOOLS": '["StructuredOutput"]', "SEEN": json.dumps(after["seen"][0]), "TAP": json.dumps(tap("Enter code")),
                 "HERE": '{"here": "yes"}', "PLACED": '{"taps": []}',
                 "SAID": json.dumps({"items": [{**i, "reader": n} for n in (1, 2, 3) for i in after["said"]["items"] if i["reader"] == 1],
-                                    "main": after["said"]["main"], "doubts": []})}
+                                    "main": after["said"]["main"], "doubts": [], "giveaways": []})}
         self.enterContext(mock.patch.dict(os.environ, more, clear=True))
 
     def git(self, *args):
@@ -77,14 +87,16 @@ class Purpose(Case):
         """An app whose main branch says what it is in one line, and has no record yet."""
         self.git("init", "-q", "-b", "work")
         (self.app / "manifest.json").write_text(json.dumps({"description": line}))
-        self.git("add", "manifest.json")
+        (self.app / "js").mkdir()
+        (self.app / "js/sing.js").write_text("const tabs = ['Library', 'Sing'];\n// 'Friends join by code'\n")
+        self.git("add", "manifest.json", "js")
         self.git("commit", "-qm", "app")
         self.git("remote", "add", "origin", "https://github.com/o/r.git")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.commit()
 
-    def read(self, *more, picture="home.png"):
-        done = subprocess.run([sys.executable, str(PLUGIN / "scripts/purpose.py"), "read", picture, "--screen", "Sing, phone", *more],
+    def read(self, *more, picture="home.png", screen="Sing, phone"):
+        done = subprocess.run([sys.executable, str(PLUGIN / "scripts/purpose.py"), "read", picture, "--screen", screen, *more],
                               cwd=self.app, capture_output=True, text=True, timeout=60, env=dict(os.environ))
         return done.returncode, done.stdout + done.stderr
 
@@ -120,11 +132,10 @@ class Purpose(Case):
 
     # MEASURES (function): a symbol everyone knows for its job is not put to the test, and one only the app's makers know is
     # IF RED (2): fix before release; a plain search or share icon would need words beside it
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `sum(any(t["standard"] for t in mine) for mine in things[n].values()) < MOST]` -> `True]`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `if plain < MOST and main` -> `if main`
     def test_a_standard_symbol_needs_no_reading(self):
         reading = copy.deepcopy(REAL["after"])
-        for reader in reading["goals"][INVITED]:
-            reader["tap"] = "nothing"
+        reading["goals"][INVITED] = [tap("nothing")] * 3
         self.assertIn("would not find The code, and Join", " ".join(faults(reading)))
         for item in reading["said"]["items"]:
             item["standard"] = item["row"] == 3
@@ -139,7 +150,7 @@ class Purpose(Case):
             told["agrees"] = False
         self.assertIn("the screen is for this: pick a song and sing it with other people. Readers took it for this:", " ".join(faults(other)))
         for reader in last["seen"]:
-            reader["first_act"] = "Enter code"
+            reader.update(first_act="Enter code", first_number=1)
         self.assertIn("the screen is mainly for Today's song, and readers would start with Enter code", " ".join(faults(last)))
 
     # MEASURES (function): something with no row, and a frequency nobody believes, are each refused
@@ -159,14 +170,14 @@ class Purpose(Case):
     # SEEN RED: fleet-plugin/scripts/purpose.py: `"place": "Move it below that, into the bar, or off the screen",` -> `"place": "Make it larger and add a line that says what it is for",`
     def test_no_finding_asks_for_more_words_or_size(self):
         self.assertIn("Do not add a line that explains it, and do not", TEMPLATE)
-        wide = purpose.parse(TEMPLATE.replace(INVITED, "join that friend"))["sing"]
+        wide = recorded(INVITED, "enter what a friend sent")
         lost, odd = copy.deepcopy(REAL["after"]), copy.deepcopy(REAL["before"])
         for reader in lost["seen"]:
-            reader["first_act"] = "Enter code"
+            reader.update(first_act="Enter code", first_number=1)
+        lost["goals"] = {goal: [tap("nothing")] * 3 for goal in lost["goals"]}
         for item in odd["said"]["items"]:
             item["agrees"] = False
-        nobody = {n: (0, ["see no way to do it"]) for n in (2, 3)}
-        said = (faults(REAL["before"]) + faults(lost, found=nobody) + faults(odd) + faults(REAL["after"], wide)
+        said = (faults(REAL["before"]) + faults(lost) + faults(odd) + faults(REAL["after"], wide)
                 + faults(REAL["relay"]) + faults({**REAL["after"], "said": {**REAL["after"]["said"], "items": []}}))
         ways = {way for finding in said for way, words in purpose.WAYS.items() if finding.endswith(words)}
         self.assertEqual(ways, set(purpose.WAYS) - {"doubt", "record"})
@@ -176,35 +187,133 @@ class Purpose(Case):
 
     # MEASURES (function): a goal that uses the words on the button, or says where to look, is refused, whatever form the word takes
     # IF RED (3): stop the release; "enter a code" would find Enter code every time, and every reading would pass
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `(stem(w) in label or w in PLACES)]` -> `False]`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `    return leaks(section["rows"][n - 1], things.get(n, {})) or [` -> `    return [`
     def test_a_goal_does_not_give_the_answer(self):
-        things = {1: [{"label": "Enter code"}]}
-        row = lambda goal: {"element": "The invitation, and Join", "came to": goal}
-        for goal, words in (("use the codes a friend sent", ["codes"]), ("see who is joining", ["joining"]), ("tap what is in the corner", ["tap", "corner"]),
-                            ("sing with a friend tonight", [])):
-            self.assertEqual(purpose.leaks(row(goal), things), words, goal)
+        words = lambda goal, label="Enter code": purpose.leaks({"element": "The invitation, and Join", "came to": goal}, {1: [{"label": label}]})
+        for goal, said in (("use the codes a friend sent", ["codes"]), ("see who is joining", ["joining"]), ("tap what is in the corner", ["tap", "corner"]),
+                           ("use the thing at the top right", ["top"]), ("open what is on the right", ["right"]), ("type the passcode", ["passcode"]),
+                           ("read out the codewords", ["codewords"]),
+                           ("find the right song without choosing", []), ("sing with a friend tonight", [])):
+            self.assertEqual(words(goal), said, goal)
+        self.assertEqual(words("hear something new", "New"), ["new"])
+        self.assertEqual((words("find songs for you", "For you"), words("sing something for a friend", "For you")), (["for", "you"], []))
         self.start()
         self.commit(TEMPLATE.replace(INVITED, "enter the code a friend sent"))
         code, out = self.read()
         self.assertEqual(code, 1, out)
-        self.assertIn("uses its own words (enter, code)", out)
+        self.assertIn("gives the answer away (enter, code)", out)
         self.assertFalse([w for w in self.asked("TAP") if "the code a friend sent" in w])
 
-    # MEASURES (function): a goal that readers failed cannot be reworded until they pass, and put back it is read against a new picture
-    # IF RED (3): stop the release; a builder could change the question and leave the screen as it is
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `miss["goal"] not in now and now - set(miss["all"]):` -> `False:`
-    def test_a_failed_goal_is_not_reworded(self):
+    # MEASURES (function): a goal that names the button in other words, which no word list would catch, is refused too, and no reader hears it
+    # IF RED (3): stop the release; "put in the letters they were sent" would lead every reader to Enter code
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `or [g["words"] for g in said.get("giveaways", []) if g["row"] == n]` -> `or []`
+    def test_other_words_for_the_button_are_caught(self):
         self.start()
-        os.environ["TAP"] = '{"tap": "Sing this now", "then": "nothing"}'
-        self.assertIn("would not find The code, and Join", self.read()[1])
-        os.environ["TAP"] = '{"tap": "Enter code", "then": "nothing"}'
-        (self.app / "home.png").write_bytes(b"another picture")
-        self.commit(TEMPLATE.replace(INVITED, "answer an invitation"))
+        said = json.loads(os.environ["SAID"])
+        os.environ["SAID"] = json.dumps({**said, "giveaways": [{"row": 3, "words": "the letters they were sent"}]})
+        self.commit(TEMPLATE.replace(INVITED, "put in the letters they were sent"))
         code, out = self.read()
         self.assertEqual(code, 1, out)
-        self.assertIn(f'readers who came to "{INVITED}" did not find The code, and Join, and that goal was then changed', out)
+        self.assertIn("gives the answer away (the letters they were sent). Say what they want as they would to a friend", out)
+        self.assertFalse([w for w in self.asked("TAP") if "letters" in w])
+
+    # MEASURES (function): something as frequent as the main thing is put to readers when they would not start with it, and not when they would
+    # IF RED (3): stop the release; a control marked "most visits" would never be tested
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `and main != [n] and not (n in main and begun(section, seen, things, [n]) >= MOST):` -> `and n not in main:`
+    def test_a_frequent_thing_is_tested_too(self):
+        often = recorded(TEMPLATE[TEMPLATE.index("| Songs |"):], f"| The code, and Join | someone invited | {INVITED} | most visits | |\n")
+        reading = copy.deepcopy(REAL["after"])
+        reading["said"]["items"] = [{**i, "row": {3: 2, 2: 1}.get(i["row"], i["row"])} for i in reading["said"]["items"]]
+        reading["goals"][INVITED] = [tap("nothing")] * 3
+        self.assertIn("would not find The code, and Join. Readers would see no way to do it", " ".join(faults(reading, often)))
+        for reader in reading["seen"]:
+            reader.update(first_act="Enter code", first_number=1)
+        reading["goals"]["sing something without choosing"] = [tap("Sing this now")] * 3
+        self.assertNotIn("would not find The code, and Join", " ".join(faults(reading, often)))
+
+    # MEASURES (function): a control in the record that no reader noticed is still asked about, and holds the screen until readers who want it find it
+    # IF RED (3): stop the release; a button too faint to see would pass because nobody saw it
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `        if plain < MOST and main` -> `        if things.get(n) and plain < MOST and main`
+    def test_a_thing_nobody_noticed_is_tested(self):
+        reading = copy.deepcopy(REAL["after"])
+        for reader in reading["seen"]:
+            reader["controls"].pop(0)
+            reader["first_number"] = 1
+        reading["said"]["items"] = [{**i, "item": i["item"] - 1} for i in reading["said"]["items"] if i["item"] > 1]
+        reading["placed"] = {purpose.spot("Enter code", "Sing", {}): 3}
+        reading["goals"][INVITED] = [tap("nothing")] * 3
+        self.assertIn("would not find The code, and Join. Readers would see no way to do it. Read a picture that has it: further down", " ".join(faults(reading)))
+        reading["goals"][INVITED] = [tap("Enter code", near="Sing")] * 3
+        self.assertEqual(faults(reading), [])
+
+    # MEASURES (function): when two things have the same label, a tap counts only for the one it is beside, and a first act only for the one it names
+    # IF RED (3): stop the release; one tap on Play would pass every button called Play
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `return key(label) if len(own.get(key(label), ())) == 1 else f"{key(label)} near {key(near)}"` -> `return key(label)`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `for row, at in named if at == reading.get("first_number")} or {row for row, _ in named}` -> `for row, at in named[:1]}`
+    def test_a_shared_label_counts_for_one_thing(self):
+        self.start()
+        play = lambda what: {"label": "Play", "place": "content", "purpose": what}
+        seen = {"controls": [play("Start today's song."), play("Hear what a friend sang.")], "screen_for": "Singing.", "first_act": "Play", "first_number": 1}
+        items = [{"reader": n, "item": i, "row": row, "agrees": True, "standard": True} for n in (1, 2, 3) for i, row in ((1, 1), (2, 2))]
+        said = {"items": items, "main": [{"reader": n, "agrees": True} for n in (1, 2, 3)], "doubts": [], "giveaways": []}
+        rows = TEMPLATE[TEMPLATE.index("| Today's song |"):]
+        self.commit(TEMPLATE.replace(rows, "| Today's song | someone alone | sing without choosing | most visits | |\n| The other voices | a friend | hear a friend | many visits | |\n"))
+        os.environ.update(SEEN=json.dumps(seen), SAID=json.dumps(said), TAP=json.dumps(tap("Play", "Play", "Today", "From friends")),
+                          PLACED='{"taps": [{"tap": 1, "row": 1}, {"tap": 2, "row": 2}]}')
+        self.assertIn("someone who came to hear a friend would not find The other voices. Readers would tap Play", self.read()[1])
+        self.assertIn('{"tap": 1, "said": "Play", "near": "Today"}, {"tap": 2, "said": "Play", "near": "From friends"}', self.asked("PLACED")[0])
+        (self.app / "home.png").write_bytes(b"another picture")
+        os.environ.update(TAP=json.dumps(tap("Play", near="From friends")), PLACED='{"taps": [{"tap": 1, "row": 2}]}')
+        self.assertEqual(self.read()[0], 0)
+        (self.app / "home.png").write_bytes(b"a third")
+        os.environ.update(SEEN=json.dumps({**seen, "first_number": 2}))
+        self.assertIn("the screen is mainly for Today's song, and readers would start with Play", self.read()[1])
+
+    # MEASURES (function): a goal that readers failed cannot be reworded until they pass with it, whatever the section is called by then
+    # IF RED (3): stop the release; a builder could change the question and leave the screen as it is
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `if not kept and (holds_it or now - old) and not any(goal in r["won"] for r in later):` -> `if False:`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `        if miss["screen"] == name:` -> `        if miss["screen"] != name:\n            continue\n        if True:`
+    def test_a_failed_goal_is_not_reworded(self):
+        self.start()
+        found, easier = os.environ["TAP"], TEMPLATE.replace(INVITED, "answer an invitation")
+        songs = TEMPLATE.replace(INVITED, "PLACE").replace("pick something that four friends can sing", INVITED).replace("PLACE", "pick a tune")
+        os.environ.update(TAP=json.dumps(tap("Sing this now")), PLACED='{"taps": []}')
+        self.assertIn("would not find The code, and Join", self.read()[1])
+        os.environ["TAP"] = found
+        (self.app / "home.png").write_bytes(b"another picture")
+        for text, screen in ((easier, "Sing"), (songs, "Sing"), (easier.replace("## Sing", "## Singing"), "Singing"),
+                             (TEMPLATE + easier[easier.index("## Sing"):].replace("## Sing", "\n## Singing"), "Singing")):
+            self.commit(text)
+            code, out = self.read(screen=f"{screen}, phone")
+            self.assertEqual(code, 1, out)
+            self.assertRegex(out, 'readers of sing who came to ".*" did not find .*, and that goal was then changed')
         self.commit()
         self.assertNotIn("then changed", self.read()[1])
+        self.commit(easier)
+        self.assertNotIn("then changed", self.read()[1])
+
+    # MEASURES (function): a second screen of the same app is not held for the first one's goals, and neither is a row that went, which is named
+    # IF RED (2): fix before release; one unfinished screen would stop work on every other
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `              or not (now & old or set(section["files"]) & set(miss["files"]) and miss["branch"] in (branch, ""))):` -> `              or False):`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `    if gone:` -> `    if False:`
+    def test_other_screens_are_left_alone(self):
+        self.start()
+        found = os.environ["TAP"]
+        os.environ["TAP"] = json.dumps(tap("Sing this now"))
+        self.read()
+        os.environ["TAP"] = found
+        (self.app / "js/map.js").write_text("draw()")
+        self.git("add", "js")
+        section = "\n" + TEMPLATE[TEMPLATE.index("## Sing"):].replace("## Sing", "## Map").replace("js/sing.js", "js/map.js")
+        for old, new in ((INVITED, "meet that friend"), ("sing something without choosing", "start"), ("pick something that four friends can sing", "look around")):
+            section = section.replace(old, new)
+        self.commit(TEMPLATE + section)
+        (self.app / "home.png").write_bytes(b"another picture")
+        self.assertNotIn("then changed", self.read(screen="Map, phone")[1])
+        self.commit(TEMPLATE[:TEMPLATE.index("| The code, and Join |")])
+        out = self.read()[1]
+        self.assertNotIn("then changed", out)
+        self.assertIn("Readers did not find these, and their rows then went: The code, and Join.", out)
 
     # MEASURES (function): readers are asked what the commit says, so a goal cannot be tried out before it is written down
     # IF RED (2): fix before release; goals could be tried until one passes, and only that one committed
@@ -243,23 +352,105 @@ class Purpose(Case):
 
     # MEASURES (feature): a button that was a reader's second choice passes when the screen it opens explains itself, and not when that screen does not
     # IF RED (2): fix before release; a quiet button would have to carry the explanation its own screen gives
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `opened["seen"].get(str(i)) == "yes"` -> `False`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `(opened or {"seen": {}})["seen"].get(str(i)) == "yes"` -> `False`
     def test_what_it_opens_can_speak_for_it(self):
         self.start()
-        os.environ["TAP"] = '{"tap": "Sing this now", "then": "Enter code"}'
+        os.environ.update(TAP=json.dumps(tap("Sing this now", "Enter code")), HERE='{"here": "no"}')
+        then = ("--then", "The code, and Join", "code.png")
         self.assertIn("would not find The code, and Join", self.read()[1])
-        self.assertNotIn("would not find The code, and Join", self.read("--then", "The code, and Join", "code.png")[1])
+        self.assertIn("would not find The code, and Join", self.read(*then)[1])
         self.assertIn(f'You came to do this: {INVITED}. You were not sure where to go, tapped "Enter code", and this opened.', self.asked("HERE")[0])
-        (self.app / "home.png").write_bytes(b"another picture")
-        os.environ["HERE"] = '{"here": "no"}'
-        self.assertIn("would not find The code, and Join", self.read("--then", "The code, and Join", "code.png")[1])
+        os.environ["HERE"] = '{"here": "yes"}'
+        self.assertIn("would not find The code, and Join", self.read(*then)[1])
+        (self.app / "code.png").write_bytes(b"what it opens, made plain")
+        self.assertNotIn("would not find The code, and Join", self.read(*then)[1])
 
-    # MEASURES (function): the way to a screen is a few short names, so it cannot be used to explain the screen
+    # MEASURES (feature): something further down is found by the readers who would scroll, once they are shown what is there
+    # IF RED (2): fix before release; whatever is below the first screenful would have to be moved up, or made larger
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `or below and known.get(spot(below["tap"], below["near"], own)) == n):` -> `or False):`
+    def test_further_down_is_still_on_the_screen(self):
+        self.start()
+        os.environ["TAP"] = json.dumps(tap("scroll"))
+        self.assertIn("would not find The code, and Join. Readers would scroll away from it", self.read()[1])
+        os.environ["TAP"] = json.dumps(tap("Enter code"))
+        out = self.read("--further", "code.png")[1]
+        self.assertNotIn("would not find The code, and Join", out)
+        self.assertIn(f"scrolled down, and this is what you see. You came here to do this: {INVITED}.", " ".join(self.asked("TAP")))
+
+    # MEASURES (function): a thing that is not in the first screenful is asked about where it is, also of readers who would not have scrolled
+    # IF RED (2): fix before release; whoever tapped the first scene they saw would fail every shelf below it
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `if len(things.get(n, {})) < MOST or "scroll" in` -> `if "scroll" in`
+    def test_what_is_only_further_down_is_asked_about_there(self):
+        self.start()
+        said = json.loads(os.environ["SAID"])
+        os.environ.update(SAID=json.dumps({**said, "items": [{**i, "row": -1 if i["row"] == 3 else i["row"]} for i in said["items"]]}),
+                          TAP=json.dumps(tap("Sing this now")), PLACED='{"taps": [{"tap": 1, "row": 3}]}')
+        self.assertIn("would not find The code, and Join", self.read()[1])
+        os.environ["TAP"] = json.dumps(tap("Join a friend"))
+        self.assertNotIn("would not find The code, and Join", self.read("--further", "code.png")[1])
+
+
+    # MEASURES (function): the way to a screen is made of labels in the app's code, so it has no room for a hint
     # IF RED (2): fix before release; the brief could say what to look for
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `for s in not_labels(section["from"])]` -> `for s in []]`
     # SEEN RED: fleet-plugin/scripts/purpose.py: `len(s.split()) <= 4 for s in names)` -> `True for s in names)`
-    def test_the_way_here_is_names_only(self):
+    def test_the_way_here_is_labels_only(self):
         held = lambda path: any("`From:`" in g for g in purpose.gaps({**SECTION, "from": path}))
         self.assertEqual([held(p) for p in ("open", "Library > Enter code", "", "Where friends join by code")], [False, False, True, True])
+        self.start()
+        self.commit(TEMPLATE.replace("From: open", "From: Library > Friends join by code".replace(" by code", " by")))
+        self.assertIn("its `From:` line says Friends join by, and that is no label", self.read()[1])
+        self.commit(TEMPLATE.replace("From: open", "From: Library > an item"))
+        self.assertNotIn("is no label", self.read()[1])
+        self.assertIn('You opened it and tapped "Library", then one of the things on it, and this is what you see.', self.asked("SEEN")[0])
+
+    # MEASURES (function): once readers failed a screen, the way here cannot be changed for a new picture until it passes as it was
+    # IF RED (3): stop the release; the brief could be adjusted, picture after picture, until the readers pass
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `        if (miss["from"] != section["from"] and not miss["clean"]` -> `        if (False`
+    def test_the_way_here_is_not_adjusted_after_a_failure(self):
+        self.start()
+        text = "".join(line for line in TEMPLATE.splitlines(True) if not line.startswith("| Songs |"))
+        said = json.loads(os.environ["SAID"])
+        os.environ["SAID"] = json.dumps({**said, "items": [{**i, "row": {3: 2, 2: 1}.get(i["row"], 1)} for i in said["items"]]})
+        found, moved = os.environ["TAP"], text.replace("From: open", "From: Library")
+        os.environ["TAP"] = json.dumps(tap("Sing this now"))
+        self.commit(text)
+        self.assertEqual(self.read()[0], 1)
+        os.environ["TAP"] = found
+        self.commit(moved)
+        (self.app / "home.png").write_bytes(b"another picture")
+        self.assertIn("told the way here is `open` failed the screen, and From was then changed", self.read()[1])
+        self.commit(text)
+        self.assertEqual(self.read()[0], 0)
+        self.commit(moved)
+        (self.app / "home.png").write_bytes(b"a third")
+        self.assertEqual(self.read()[0], 0)
+
+    # MEASURES (function): readers told another line about the app are matched to the record afresh, not by what was made of the first ones
+    # IF RED (3): stop the release; the new readers' answers would be read as other people's, item by item
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `"judged", picture=sha, section=section["sha"], of=of(seen))` -> `"judged", picture=sha, section=section["sha"])`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `latest("judged", picture=sha, section=section["sha"], of=of(read["seen"]))` -> `latest("judged", picture=sha, section=section["sha"])`
+    def test_new_readings_are_matched_afresh(self):
+        self.start()
+        self.read()
+        (self.app / "manifest.json").write_text('{"description": "Old songs, in parts."}')
+        self.git("add", "manifest.json")
+        self.commit(main=True)
+        seen = json.loads(os.environ["SEEN"])
+        os.environ["SEEN"] = json.dumps({**seen, "controls": seen["controls"][::-1]})
+        self.read()
+        self.assertEqual((len(self.asked("SEEN")), len(self.asked("SAID"))), (6, 2))
+        rows = {name: purpose.screens.rows(name) for name in ("readers", "judged", "goals", "placed")}
+        rows["judged"].pop()
+        with mock.patch.object(purpose.screens, "rows", lambda name: rows.get(name, [])):
+            self.assertIsNone(purpose.findings(SECTION, rows["readers"][-1]["picture"], "Old songs, in parts."))
+
+    # MEASURES (function): the builder is told when the readers had no line about the app, and where to write one
+    # IF RED (1): file it; readers would know less than a newcomer does, and nobody would know why they were puzzled
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `        print(untold(main_branch))` -> `        pass`
+    def test_an_app_with_no_line_is_named(self):
+        self.start(line="")
+        self.assertIn("origin/main has no description in manifest.json or index.html. Give it one", self.read()[1])
 
     # MEASURES (function): a reader that was given a tool saw more than the picture, and its reading is not kept
     # IF RED (3): stop the release; a reader who could open the code or the brief is not a newcomer
@@ -293,7 +484,8 @@ class Purpose(Case):
     # IF RED (3): stop the release; a blank or unreadable screen would pass as a clear one
     # SEEN RED: fleet-plugin/scripts/purpose.py: `    if len(first) >= MOST: ` -> `    if len(first) >= MOST and first[0]: `
     def test_a_screen_with_nothing_on_it_is_held(self):
-        nothing = {"seen": [{"controls": [], "screen_for": "", "first_act": ""}] * 3, "said": {"items": [], "main": [], "doubts": []}, "goals": {}, "placed": {}}
+        nothing = {"seen": [{"controls": [], "screen_for": "", "first_act": "", "first_number": 0}] * 3, "goals": {g: [tap("nothing")] * 3 for g in REAL["after"]["goals"]},
+                   "said": {"items": [], "main": [], "doubts": [], "giveaways": []}, "placed": {}}
         self.assertIn("the screen is mainly for Today's song, and readers would start with nothing they could see", " ".join(faults(nothing)))
 
     # MEASURES (function): the same picture is read once, so nobody can ask again until the answer suits them, and a second look is free
@@ -301,9 +493,9 @@ class Purpose(Case):
     # SEEN RED: fleet-plugin/scripts/purpose.py: `if not latest("goals", picture=read["picture"], app=read["app"], goal=g)]` -> `if g]`
     def test_the_first_readings_stand(self):
         self.start()
-        os.environ["TAP"] = '{"tap": "Sing this now", "then": "nothing"}'
+        os.environ["TAP"] = json.dumps(tap("Sing this now"))
         first = self.read()
-        os.environ.update(SEEN=json.dumps(REAL["before"]["seen"][0]), TAP='{"tap": "Enter code", "then": "nothing"}')
+        os.environ.update(SEEN=json.dumps(REAL["before"]["seen"][0]), TAP=json.dumps(tap("Enter code")))
         again = self.read()
         self.assertIn("would not find The code, and Join", first[1])
         self.assertEqual(again[1].replace("$0.000", ""), first[1].replace("$0.010", ""))
