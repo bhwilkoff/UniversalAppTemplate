@@ -21,10 +21,14 @@ Read `docs/TESTING.md` and `docs/DESIGN-COPY-REVIEW.md` in the repository. If ei
 **The screens and the words**
 
 Before you judge how anything on a screen is styled, say what it is for, who uses it and how often, and whether it belongs
-there and reads without outside context. A finding about looks alone is not a design review.
-Compare that with the screen's section in `docs/SCREENS.md`; a row that is not true is a finding. Then run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen NAME` on each picture. Its `Fix:` lines are findings that hold the merge. Do not
-edit the record to clear them.
+there. The main job must be plain to someone who knows only what the app is and how they got here. Everything else must be
+findable by someone who wants it: a quiet control with a plain name or a standard symbol is not a finding, and explaining text
+added to pass a reading is one. A finding about looks alone is not a design review.
+Compare that with the screen's section in `docs/SCREENS.md`; a row that is not true, a goal nobody would say, or a `From` that
+is not the way here is a finding. Then run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen "NAME, DEVICE"` on each picture. Its `Fix:` lines are findings that hold the merge,
+and so is a row it says went after readers missed the thing, when you can still see the thing. Do not edit the record to clear them. If the builder read a
+picture with `--then` or `--further`, open that picture too, and check that it is what the control opens, or this screen further down.
 
 Answer the control picture first, then every question in `docs/DESIGN-COPY-REVIEW.md` for each changed screen. Do not open the control's answers. A no without a quoted expectation is not a finding: drop it, or offer it as a rule to write.
 

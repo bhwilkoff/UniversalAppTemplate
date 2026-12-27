@@ -1064,6 +1064,8 @@ unstyled controls; every change to a screen costs one more agent and a set of pi
 
 ## 073 - A changed screen shows what it is for
 
+*Changed by 074: readers are told what a newcomer knows, and only the main job is judged cold.*
+
 **Decision**: an app keeps `docs/SCREENS.md`: for each screen, who uses each thing on it, what they came to do, and how
 often. A pull request that changes a screen does not merge until that section is whole, nothing rarely used stands above
 the main thing, and three readers given only the picture can tell what each thing is for and would start with the main
@@ -1084,3 +1086,35 @@ again with other words, and `purpose-after.png` is the same screen put right; re
 
 **Who was in the room, who gains, who pays:** the owner asked; people who open a screen for the first time gain; every
 changed screen costs a few written rows, about a minute, and about $0.05 at API prices for each picture.
+
+## 074 - A newcomer finds each thing, and need not explain it
+
+**Decision**: the readers of 073 are told what a newcomer knows: the app in one public line, the device, and what was tapped
+to get here. What the screen is mainly for is still judged cold. Every other thing is judged by whether someone who wants it
+would tap it: three new readers each get one goal, from the row's `Came to`, and two must find it. A standard symbol needs no
+reading, and a second choice counts when the screen it opens explains itself. No finding may be answerable only by adding
+text or by making a lesser control larger.
+
+**Why**: the owner, December 27, 2026: "I'm a little worried that requiring every button to be understood without any context is
+going to be tough. I like the approach, but I'm worried that it is going to make some features less visible. Any way that we
+can improve the blind readers so that they are more aware of context for each screen without removing the purpose of the blind
+reader (looking at a screen objectively)?" The old question, "what would a newcomer ask?", could only be answered with words.
+An app turned quiet bar buttons into wide rows with lines under them, against the rule that only essential words are on screen.
+
+**How to apply**: each part of the brief has a guard. The app's line is the `description` in `manifest.json` or `index.html`
+on the main branch, so a change cannot write its own. When there is none, the reading and the merge both say so. The way
+here is up to four labels that are in the app's code, so it has no room for a hint. The device comes from a fixed list. A
+goal that names the control is refused: a word list catches its own words, longer words made with them, and words for
+places, and the second model catches other words for it. So is a goal that was not committed. After readers fail a screen,
+its goals and its way here stay as they are until readers of a new picture pass with them on the same device, whatever the
+section is called by then. Besides a standard symbol, only the main thing is not asked about, because it is judged cold, and
+another as frequent that readers would start with. A thing no reader noticed is asked about like any other. It may be further down
+or on another picture, and a reading of that picture, from the same kind of device, counts. Two things with one label are
+told apart by what the reader says is beside the one they mean. The check cannot know whether `From`, the device, or a
+picture given to `--then` or `--further` is true, or whether a row was removed while its thing is still there; it names such
+rows, and the reviewer looks. The words a box needs are not judged when people who want it find it: a "Code or link" box
+fails for standing first, not for its label. `purpose-before.png` must fail, `purpose-after.png` must pass, and
+`purpose-relay.png`, a name that says nothing, must fail; read them again when a model changes.
+
+**Who was in the room, who gains, who pays:** the owner asked; people get quieter screens, and find rare things where the
+platform keeps them; each picture costs $0.05 to $0.15 at API prices and up to a minute more.

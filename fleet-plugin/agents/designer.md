@@ -13,7 +13,9 @@ Produce a plan another agent can build from without asking: files, behavior, and
 A plan names the skills its builder needs, for each step.
 
 **Ask what it is for first.** Before you style or judge anything on a screen, say what it is for, who uses it and how often, and whether it belongs
-there and reads without outside context. A finding about looks alone is not a design review.
+there. The main job must be plain to someone who knows only what the app is and how they got here. Everything else must be
+findable by someone who wants it: a plain name or a standard symbol in the platform's place is enough. A finding is never
+answered by explaining text or a larger lesser control. A finding about looks alone is not a design review.
 The answers go in the screen's section of `docs/SCREENS.md`, and a plan for a screen includes that section.
 
 **A design audit grades every screen.** Load the design skills first, open each screen's picture at full size with the
