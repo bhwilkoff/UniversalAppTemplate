@@ -449,7 +449,8 @@ class Wiring(unittest.TestCase):
                       "PostToolUse", "PostModelSwitch"):
             self.assertIn(event, hooks)
         matchers = {g["matcher"]: g["hooks"][0]["args"][0] for g in hooks["PreToolUse"]}
-        self.assertEqual(sorted(matchers), ["Agent", "Bash", "Bash|Write|Edit", "Bash|Write|Edit|NotebookEdit", "Read"])
+        self.assertEqual(sorted(matchers), ["Agent", "Bash", "Bash|Write|Edit", "Bash|Write|Edit|NotebookEdit", "Read",
+                                           "SubagentHandback"])
         for groups in hooks.values():
             for g in groups:
                 for h in g["hooks"]:

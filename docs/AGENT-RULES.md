@@ -44,7 +44,7 @@ A test counts once it has been seen to fail for the right reason. Say what a per
 
 ## Design
 
-- Work that needs design needs a design skill: `mobile-first-density-design` for any screen, `frontend-design` for a new look, `ten-foot-detail-design` on a TV. Name the one you used.
+- Work that needs design needs a design skill: `mobile-first-density-design` for any screen, `frontend-design` for a new look, `ten-foot-detail-design` on a TV. Name the one you used. Someone other than the builder opens a picture of each changed screen before the merge; the fleet plugin checks both (`DECISIONS.md` 072 in the template).
 - Same features on every platform, each in its own idiom. Rebuild every platform that uses a shared file you touched.
 - `PARITY.md` has a row per feature and an honest cell per platform: ⏳ with a note for later, 🚫 with a reason for never, `n/a` when the device cannot. Audit it (`cross-platform-parity-discipline`).
 - Past about five views, a platform gets a binding design doc from `docs/templates/`. Where one doc inverts another on purpose, it says so; don't harmonize them. A rule the owner approves for all goes into every platform's doc the same day.

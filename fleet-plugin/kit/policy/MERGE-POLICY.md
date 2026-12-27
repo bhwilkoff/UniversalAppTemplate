@@ -10,6 +10,8 @@ Claude merges every pull request. This file says what Claude needs before it mer
 
 **Ask first.** Anything that changes what an app does, or touches stores, credentials, or permission settings. If even one changed file is outside the shared list and is not a guard file, the whole pull request is in this tier. A session asks the owner about it as a multiple-choice question, and once they have answered, Claude merges it, changes it, or closes it as they chose. Claude does not merge these without that answer, and the page lists them so none sits unseen.
 
+**A changed screen is looked at.** `merge.py` holds a pull request that changes screen code in two cases. Whoever last changed the file had no design skill loaded, or nobody but its builder has opened a picture of it made after the change. The remedy is `fleet:test-judge` with the pictures, and its table in a comment under `Screens at <commit>`. Changes that draw nothing, edits under five lines that add no element, bots, and the sync branch pass. It applies to every pull request from the day it is installed, with no start date.
+
 **A red main waits.** `merge.py` merges nothing onto a main branch whose last run of a workflow failed, unless the pull request passed that same workflow (`--fixes` names a workflow no pull request runs). The automatic tier merges through `sync_apps.py --merge-ready`, which does not check this yet.
 
 ## Shared files
@@ -61,7 +63,7 @@ A reviewer, a person or a Claude session, reads the diff and the list of changed
 12. Does any guard make a network call, or write anywhere but `~/.humanshaped/fleet/`? It must not. The session brief may run `git fetch` and read GitHub; nothing else may.
 13. Does every agent file name its model, and is it `haiku`, `sonnet`, `opus`, or `fable`? Both must be yes. `inherit` is not a model.
 14. For `.claude/settings.json`: does every hook the diff adds run a script already in that repository or in the fleet plugin, and is every marketplace it adds, and the marketplace of every plugin it turns on, one that `fleet.json` names under `plugins`? Both must be yes. If a hook file is removed, does the plugin already do that hook's work? It must. If you cannot tell from the diff, hold it and say which of these the diff does not show.
-15. Do the changed files need a skill (`skill_routes.py for-diff` in a checkout of the branch, or `merge.py for-pr`)? If so, does the diff follow it, and does a `Skills:` line in a commit, the description, or a comment name it? Both must be yes.
+15. Do the changed files need a skill (`skill_routes.py for-diff` in a checkout of the branch, or `merge.py for-pr`)? If so, does the diff follow it, and does a `Skills:` line in a commit, the description, or a comment name it? Both must be yes. If the change draws a screen, does `merge.py for-pr` say its screens were looked at? It must.
 16. If every answer was right, merge it with the command the queue printed, which names the commit it listed, so that GitHub refuses the merge if anything was pushed since. Add a comment that says "Reviewed against MERGE-POLICY.md: clean." plus one plain sentence on what changed. Otherwise comment "Held:" followed by the reason in one sentence and leave it open.
 
 ## Untrusted content

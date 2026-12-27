@@ -1040,3 +1040,24 @@ itself through `python3 tools/devlease.py build -- ...`. Local sizes go in the e
 
 **Who was in the room, who gains, who pays:** the owner asked; he keeps a Mac that answers while
 agents work; a session waits its turn, and the runner takes a job less often on a busy Mac.
+
+## 072 - A changed screen is looked at before it merges, and an audit shows its screens
+
+**Decision**: the fleet plugin records who changes screen code, which skills they had loaded, and who
+opens a picture. `merge.py` holds a pull request that changes a screen until its last writer had a
+design skill loaded, and someone else, with one loaded, has opened a picture made after the change. A
+design audit that was asked for is sent back until it ends in a table of screens whose pictures were
+opened. The checks apply as soon as they are installed. The skills check of December 25 loses its start date.
+
+**Why**: the owner, December 26, 2026, after a control with the browser's own style shipped and a
+"full design audit" was pictures nobody with a design skill had judged: "I just need you to actually
+use your design skills whether I ask you to or not (and I did ask)." And: "We have to fix the
+tooling." The rule was already written in three places. Nothing checked it.
+
+**How to apply**: what counts as a screen is in `fleet-plugin/routes.json` (the design rows, less
+`not_screens`), never in an app. A hook sees that a picture was opened, by whom, and when it was
+made. It cannot see whether the picture is the right one, whether the list names every screen, or
+whether the judgment was good. Read the table, and look at one picture yourself.
+
+**Who was in the room, who gains, who pays:** the owner asked; people who use the apps stop meeting
+unstyled controls; every change to a screen costs one more agent and a set of pictures.

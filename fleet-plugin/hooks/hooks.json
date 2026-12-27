@@ -245,6 +245,20 @@
             "if": "Read(//**/SKILL.md)"
           }
         ]
+      },
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--report"
+            ],
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -300,6 +314,61 @@
               "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
               "--loaded"
             ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--opened"
+            ],
+            "if": "Read(//**/*.png)",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--opened"
+            ],
+            "if": "Read(//**/*.jpg)",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--opened"
+            ],
+            "if": "Read(//**/*.jpeg)",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--opened"
+            ],
+            "if": "Read(//**/*.webp)",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--opened"
+            ],
+            "if": "Read(//**/*.gif)",
             "timeout": 5
           }
         ]
@@ -417,6 +486,15 @@
               "--count"
             ],
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--report"
+            ],
+            "timeout": 5
           }
         ]
       },
@@ -461,6 +539,15 @@
               "--turn"
             ],
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--stop"
+            ],
+            "timeout": 5
           }
         ]
       }
@@ -474,6 +561,15 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/skill_guard.py",
               "--prompt"
+            ],
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
+              "--asked"
             ],
             "timeout": 5
           }

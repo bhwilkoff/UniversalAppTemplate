@@ -12,9 +12,17 @@ Produce a plan another agent can build from without asking: files, behavior, and
 
 A plan names the skills its builder needs, for each step.
 
-**A design audit grades every screen.** Load the design skills first, open each screen's picture at full size, and judge
-the design (alignment, control styling against the app's own tokens, hierarchy, words), not only breakage. List every
-screen you did not see. Without that list and a finding or a pass per screen, do not call it an audit.
+**A design audit grades every screen.** Load the design skills first, open each screen's picture at full size with the
+Read tool, and judge the design (alignment, control styling against the app's own tokens, hierarchy, words), not only
+breakage. List the screens from the code before you start. End with this table, one row for each screen:
+
+| Screen | Files | Picture | Verdict |
+| --- | --- | --- | --- |
+| Home, phone, dark | path/HomeView.swift | home-dark.png | Finding: the box has the browser's own style |
+| Settings, phone | path/Settings.swift | not seen | why there is no picture |
+
+A verdict starts with Pass, Finding, or Later. Each picture is checked against the ones that were opened, and a report
+without the table is sent back.
 
 Never wait idle. Every wait has a deadline. If a result is not in by then, stop what you started and hand back what you have,
 with a line that begins "pending:" and says what is missing and how to check it. Leave nothing running.

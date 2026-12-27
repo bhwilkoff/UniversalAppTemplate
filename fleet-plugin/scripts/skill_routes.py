@@ -53,7 +53,7 @@ def words_re(words):
 class Router:
     def __init__(self, data):
         self.limits, self.swift = data["limits"], data["swift"]
-        self.ignore = paths_re(data["ignore"])
+        self.ignore, self.not_screens = paths_re(data["ignore"]), paths_re(data.get("not_screens"))
         self.home = {s: p for p, names in data["swift"]["plugins"].items() for s in names}
         self.rows, self.same, self.also = [], {}, {}
         for r in data["routes"]:
@@ -67,6 +67,9 @@ class Router:
                               "hint": paths_re(r.get("hint")), "code": re.compile("|".join(r["code"])) if r.get("code") else None,
                               "words": words_re(r.get("words")),
                               "prompt": words_re(r.get("words", []) + r.get("prompt_words", []))})
+
+        draws = [r["skill"] for r in self.rows if r["group"] == "design" and (r["need"] or r["code"])]
+        self.design = set(draws).union(*(self.also[s] for s in draws))      # the skills that judge a screen
 
     def name(self, skill):
         """A skill's own name, whatever plugin it was called through."""
@@ -82,8 +85,10 @@ class Router:
         if self.ignore.match(path):
             return [], []
         got, hints = {}, []
+        script = path.endswith((".py", ".sql"))         # a script that writes or searches for screen code draws none
         for r in self.rows:
-            if (r["need"] and r["need"].match(path)) or (r["code"] and SOURCE.search(path) and r["code"].search(text)):
+            code = r["code"] and SOURCE.search(path) and not (script and r["group"] in ("design", "apple"))
+            if (r["need"] and r["need"].match(path)) or (code and r["code"].search(text)):
                 got.setdefault(r["group"], r["skill"])
             elif r["hint"] and r["hint"].match(path):
                 hints.append(r["skill"])
@@ -93,6 +98,14 @@ class Router:
                     got.setdefault("apple", self.swift["imports"][module])
             hints += [s for pattern, s in self.swift["code"].items() if re.search(pattern, text)]
         return [got[g] for g in ORDER if g in got], [h for h in dict.fromkeys(hints) if h not in got.values()]
+
+    def screen(self, path, text=""):
+        """The design skill a file needs because it draws a screen, or None."""
+        return next((s for s in self.for_path(path, text)[0] if s in self.design), None)
+
+    def adds_element(self, text):
+        """Does this text draw something new, such as a view, a composable, or an element made in JavaScript?"""
+        return any(r["code"].search(text) for r in self.rows if r["code"] and r["skill"] in self.design)
 
     def for_brief(self, title, text, prompt=False, relative=lambda p: p, limit=None):
         """[(skill, why)] for a brief, or for a person's prompt, at most one a group."""
