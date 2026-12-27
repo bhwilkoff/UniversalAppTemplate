@@ -32,4 +32,9 @@ An app's own design document wins over the shared ones. A skill named here is in
 
 ## After judging
 
+The report ends with a table: the screen, its files, the picture that was opened, and Pass, Finding, or Later. A screen
+nobody saw keeps its row, with "not seen" and why. The fleet's merge step reads the table from a comment under
+`Screens at <commit>` and checks it against the pictures that were opened. It cannot check whether the judgment was
+good, or whether the picture is the right one. That is the reader's work.
+
 A no at level 2 or 3 holds the merge. When the same no comes back twice, it becomes a measured test with an `EXPECTS:` line, so nobody has to notice it a third time.

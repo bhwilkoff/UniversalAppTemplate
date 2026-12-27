@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import commit_guard  # noqa: E402  how a shell line is read
 import common  # noqa: E402
+import screens  # noqa: E402
 import skill_routes  # noqa: E402
 
 LONG = 4000                     # a call longer than this is told, not thrown away
@@ -399,7 +400,7 @@ def write(data):
         size = len(text)
     scratch = data.get("scratchpad_dir")
     scratch = os.path.realpath(scratch) + os.sep if scratch else None
-    need, hint, first, wheres = [], [], {}, {}
+    need, hint, first, wheres, changed = [], [], {}, {}, []
     for full, text in found:
         full = os.path.realpath(full)
         root = skill_routes.repository(Path(full).parent)
@@ -407,6 +408,7 @@ def write(data):
         if not root or (scratch and full.startswith(scratch) and not str(root).startswith(scratch)):
             continue
         rel = os.path.relpath(full, root)
+        changed.append((root, rel))
         if rel.endswith(".swift"):
             text = skill_routes.on_disk(full, text)
         if root not in wheres:
@@ -420,6 +422,7 @@ def write(data):
     if not need and not hint:
         if read:
             record(data, read)
+        screens.wrote(data, changed)
         return say("PreToolUse", told)
 
     long, now, verdict, asked = size > LONG, time.time(), "", []
@@ -468,8 +471,10 @@ def write(data):
         if advised:
             log("hinted", advised)
 
-    if read and verdict != "refused":                 # a refused command read nothing
-        record(data, read)
+    if verdict != "refused":                          # a refused command read and wrote nothing
+        if read:
+            record(data, read)
+        screens.wrote(data, changed)
     deny = ""
     if verdict:
         wanted = {}

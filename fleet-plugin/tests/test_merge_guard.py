@@ -74,6 +74,7 @@ class Merge(Case):
                for n in range(len(on_main))},
             "pulls/7": {"number": 7, "state": "open", "updated_at": updated, "head": {"sha": "abc12345", "ref": "b"},
                         "base": {"ref": "main"}},
+            "pulls/7/files": [], "pulls/7/commits": [],
             "issues/7/comments": [{"body": b, "author_association": a} for b, a in comments],
             "check-runs": {"check_runs": [{"name": n, "status": s, "conclusion": c} for n, s, c in checks]},
             "commits/abc12345/status": {"statuses": []},
@@ -213,36 +214,41 @@ class SkillsRead(Merge):
         super().setUp()
         copy = self.tmp / "plugin"
         shutil.copytree(PLUGIN / "scripts", copy / "scripts")
-        table = json.loads((PLUGIN / "routes.json").read_text())
-        table["limits"]["merge_since"] = "2026-06-01"
-        (copy / "routes.json").write_text(json.dumps(table))
+        shutil.copy(PLUGIN / "routes.json", copy)
         self.copy = copy
-        skill = self.tmp / "claude" / "skills" / "roku-brightscript-app" / "SKILL.md"
-        skill.parent.mkdir(parents=True)
-        skill.write_text("x")
+        self.has("roku-brightscript-app")
         self.env["CLAUDE_CONFIG_DIR"] = str(self.tmp / "claude")
 
-    def pull(self, message="Focus fix", comments=(), path="roku/components/Home.brs", lines=20, created="2026-07-01",
-             ref="b", user="User", body=""):
+    def has(self, *skills):
+        for skill in skills:
+            folder = self.tmp / "claude" / "skills" / skill
+            folder.mkdir(parents=True)
+            (folder / "SKILL.md").write_text("x")
+
+    def pull(self, message="Focus fix", comments=(), path="roku/source/Home.brs", lines=20, created="2026-07-01",
+             ref="b", user="User", body="", patch="@@\n" + "+x\n" * 20, more=()):
         pr = {"number": 7, "state": "open", "updated_at": "2020-01-01T00:00:00Z", "created_at": created, "body": body,
               "user": {"type": user}, "head": {"sha": "abc12345", "ref": ref, "repo": {"full_name": "o/r"}},
               "base": {"ref": "main"}}
+        when = {"date": "2026-07-01T12:00:00Z"}
         return self.merge(scripts=self.copy / "scripts", comments=comments, more={
             "pulls/7": pr,
             "pulls/7/files": [{"filename": path, "status": "modified", "additions": lines, "deletions": 0,
-                               "patch": "@@\n+x"}],
-            "pulls/7/commits": [{"sha": "abc12345", "commit": {"message": message}}]})
+                               "patch": patch}],
+            "pulls/7/commits": [{"sha": "abc12345", "commit": {"message": message, "author": when, "committer": when}}],
+            "commits/abc12345": {"commit": {"author": when}}, **dict(more)})
 
-    # MEASURES (feature): a change nobody read the skill for stays open, and the reason says who reads it and what
+    # MEASURES (feature): a change nobody read the skill for stays open, whenever it was opened, and the reason says who reads it and what
     # IF RED (2): hold the release; work done without the skill would reach main unread
     # SEEN RED: fleet-plugin/scripts/merge.py: `    return unread_skills(repo, pr)` -> `    return None`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_an_unread_skill_holds_the_merge
     def test_an_unread_skill_holds_the_merge(self):
-        code, merged, out = self.pull(comments=[("Skills: roku-brightscript-app", "NONE")])
-        self.assertEqual((code, merged), (1, False), out)
-        self.assertIn("roku/components/Home.brs needs roku-brightscript-app, and nobody who worked on this loaded it", out)
-        self.assertIn("Launch fleet:reviewer: `Review o/r#7 against these skills: ", out)
-        self.assertIn("roku-brightscript-app/SKILL.md", out)
+        for created in ("2020-01-01", "2026-07-01"):
+            code, merged, out = self.pull(comments=[("Skills: roku-brightscript-app", "NONE")], created=created)
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn("roku/source/Home.brs needs roku-brightscript-app, and nobody who worked on this loaded it", out)
+            self.assertIn("Launch fleet:reviewer: `Review o/r#7 against these skills: ", out)
+            self.assertIn("roku-brightscript-app/SKILL.md", out)
 
     # MEASURES (feature): naming the skill on a commit, the description, or an insider's comment lets it merge
     # IF RED (1): fix at once; reviewed work could never merge
@@ -258,19 +264,221 @@ class SkillsRead(Merge):
         (folder / "commits.jsonl").write_text(json.dumps({"head": "abc12345", "skills": ["roku-brightscript-app"]}))
         self.assertEqual(self.pull()[:2], (0, True))
 
-    # MEASURES (function): older work, a bot's, the fleet's sync, a small change, and a broken table are not held
-    # IF RED (2): fix before release; open work would be stopped by a rule made after it
-    # SEEN RED: fleet-plugin/scripts/merge.py: `(pr.get("created_at") or "") < since or ` -> ``
+    # MEASURES (function): a bot's change, the fleet's sync, a small change, and a broken table are not held
+    # IF RED (2): fix before release; work that needs no skill would be stopped
+    # SEEN RED: fleet-plugin/scripts/merge.py: `(pr.get("user") or {}).get("type") == "Bot"` -> `False`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_what_the_check_leaves_alone
     def test_what_the_check_leaves_alone(self):
-        for given in (dict(created="2026-05-31"), dict(user="Bot"), dict(ref="fleet/template-sync"), dict(lines=4),
-                      dict(path="notes.txt")):
+        for given in (dict(user="Bot"), dict(ref="fleet/template-sync"), dict(lines=4), dict(path="notes.txt")):
             self.assertEqual(self.pull(**given)[:2], (0, True), given)
         self.assertEqual(self.pull()[:2], (1, False))
         (self.copy / "routes.json").write_text("{broken")
         code, merged, out = self.pull()
         self.assertEqual((code, merged), (0, True), out)
         self.assertIn("The skills check was skipped", out)
+
+    # MEASURES (function): the owner's guards-off file turns this check off as well, and the merge says so
+    # IF RED (2): fix before release; the owner's one switch would leave a check on
+    # SEEN RED: fleet-plugin/scripts/merge.py: `    if common.guards_off():` -> `    if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_guards_off_reaches_the_merge
+    def test_guards_off_reaches_the_merge(self):
+        (self.state / "guards-off").touch()
+        code, merged, out = self.pull()
+        self.assertEqual((code, merged), (0, True), out)
+        self.assertIn("the owner turned the fleet guards off", out)
+
+
+DESIGN = "mobile-first-density-design"
+BOX = "@@\n+  row.append(el('input', { value: link }));\n"
+HOUR = 3600
+COMMITTED = dt.datetime(2026, 7, 1, 12, tzinfo=dt.timezone.utc).timestamp()
+
+
+class ScreensSeen(SkillsRead):
+    test_an_unread_skill_holds_the_merge = test_a_skills_line_lets_it_merge = None
+    test_what_the_check_leaves_alone = test_guards_off_reaches_the_merge = None
+
+    def setUp(self):
+        super().setUp()
+        self.has(DESIGN, "make-it-look-like-itself")
+        (self.state / "screens").mkdir()
+
+    def record(self, wrote=((DESIGN,), "builder", -2), opened=((DESIGN,), "judge", -1), branch="b", kind="fleet:test-judge",
+               about=("o/r#7",), more=()):
+        """wrote and opened: (skills, agent, hours from the commit). opened's hour is when the picture was made."""
+        folder = self.state / "screens"
+        for name in ("wrote", "opened"):
+            (folder / f"{name}.jsonl").unlink(missing_ok=True)
+        if wrote:
+            (folder / "wrote.jsonl").write_text(json.dumps({
+                "at": COMMITTED + wrote[2] * HOUR, "session": "s", "agent": wrote[1], "repo": "o/r", "branch": branch,
+                "path": "js/read.js", "skills": list(wrote[0])}) + "\n")
+        if opened:
+            (folder / "opened.jsonl").write_text("".join(json.dumps({
+                "at": COMMITTED + HOUR, "session": "s", "agent": opened[1], "type": kind, "path": path,
+                "made": COMMITTED + opened[2] * HOUR, "skills": list(opened[0]), "about": list(about)}) + "\n"
+                for path in ("/tmp/shots/read.png", *more)))
+
+    def table(self, picture="read.png", verdict="Pass", at="abc12345", file="js/read.js", who="OWNER"):
+        return (f"Screens at {at}\n\n| Screen | Files | Picture | Verdict |\n| --- | --- | --- | --- |\n"
+                f"| Read, phone | `{file}` | {picture} | {verdict} |", who)
+
+    def screen(self, comments=None, patch=BOX, lines=1, path="js/read.js", **more):
+        comments = [self.table()] if comments is None else comments
+        return self.pull(message=f"Box\n\nSkills: {DESIGN}", path=path, patch=patch, lines=lines, comments=comments, **more)
+
+    # MEASURES (feature): one unstyled box added to a page does not merge until someone other than its builder has opened a picture of it
+    # IF RED (3): stop the release; a default-styled control reaches people again with nobody having looked
+    # SEEN RED: fleet-plugin/scripts/merge.py: `return unseen_screens(repo, pr, router, files, commits, comments) if files else None` -> `return None`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_screen_waits_until_it_is_looked_at
+    def test_a_screen_waits_until_it_is_looked_at(self):
+        self.record(opened=None)
+        code, merged, out = self.screen(comments=[])
+        self.assertEqual((code, merged), (1, False), out)
+        self.assertIn("its screens have not been looked at. js/read.js (no row names it)", out)
+        self.assertIn("`Grade the screens of o/r#7 at abc12345`", out)
+        self.record()
+        self.assertEqual(self.screen()[:2], (0, True))
+
+    # MEASURES (function): a table that says a picture was seen counts only when the record shows a fit reader opened a fresh one
+    # IF RED (3): stop the release; the claim alone would pass, which is how an ungraded audit was called done
+    # SEEN RED: fleet-plugin/scripts/screens.py: `                seen = [r for r in seen if keep(r)]` -> `                seen = seen or [1]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_claim_is_checked_against_the_record
+    def test_a_claim_is_checked_against_the_record(self):
+        for given, said in ((dict(opened=None), "no agent on this computer opened read.png"),
+                            (dict(opened=((DESIGN,), "builder", -1)), "only the agent that built it opened read.png"),
+                            (dict(kind="fork"), "only the agent that built it opened read.png"),
+                            (dict(opened=(("web-platform-patterns",), "judge", -1)), f"had not loaded {DESIGN}"),
+                            (dict(opened=((DESIGN,), "judge", -3)), "read.png is older than the change"),
+                            (dict(wrote=None, opened=((DESIGN,), "judge", -1)), "read.png is older than the change")):
+            self.record(**given)
+            code, merged, out = self.screen()
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn(said, out)
+
+    # MEASURES (function): when one file draws two screens, both rows count: a finding on either holds, in one table or across two
+    # IF RED (3): stop the release; the second screen's fault would merge behind the first one's Pass
+    # SEEN RED: fleet-plugin/scripts/screens.py: `        for at, row in current if path not in wrong else ():` -> `        for at, row in current[:1] if path not in wrong else ():`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_every_row_of_a_file_counts
+    def test_every_row_of_a_file_counts(self):
+        self.record()
+        home = "| Home | `js/read.js` | read.png | Pass |"
+        head = self.table()[0].split("| Read")[0]
+        both = (f"{head}{home}\n| Join | `js/read.js` | read.png | Finding: nobody can tell what it is |", "OWNER")
+        again = (f"{head}{home}", "OWNER")
+        for comments in ([both], [both, again]):
+            code, merged, out = self.screen(comments=comments)
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn("js/read.js (Join: it has a finding to fix", out)
+        fixed = (f"{head}| Join | `js/read.js` | read.png | Pass |", "OWNER")
+        self.assertEqual(self.screen(comments=[both, fixed])[:2], (0, True))
+        old = (both[0].replace("abc12345", "99999999"), "OWNER")
+        blobs = {"contents/js/read.js?ref=99999999": {"sha": "zero"}, "contents/js/read.js?ref=abc12345": {"sha": "one"}}
+        self.assertIn("Join had a finding at 99999999, and no row of that name has judged it since",
+                      self.screen(comments=[old, again], more=blobs)[2])
+        self.assertEqual(self.screen(comments=[old, (f"{again[0]}\n| Join | `js/read.js` | read.png | Pass |", "OWNER")], more=blobs)[:2], (0, True))
+
+    # MEASURES (function): work done on another branch and merged locally is still its builder's: no skill holds it, and their own look is not another's
+    # IF RED (3): stop the release; building in a worktree would walk past both rules
+    # SEEN RED: fleet-plugin/scripts/screens.py: `and (row.get("branch") == head or row["at"] >= start)):` -> `and row.get("branch") == head):`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_work_from_another_branch_counts
+    def test_work_from_another_branch_counts(self):
+        self.record(wrote=(("web-platform-patterns",), "builder", -2), branch="worktree-box")
+        self.assertIn("whoever last changed it had no design skill loaded", self.screen()[2])
+        self.record(opened=((DESIGN,), "builder", -1), branch="worktree-box")
+        self.assertIn("only the agent that built it opened read.png", self.screen()[2])
+        self.record(branch="worktree-box")
+        self.assertEqual(self.screen()[:2], (0, True))
+        self.record(wrote=(("web-platform-patterns",), "builder", -72), branch="long-ago")      # another piece of work
+        self.assertEqual(self.screen(comments=[self.table()])[2].count("no design skill loaded"), 0)
+
+    # MEASURES (function): a picture another app's reader opened under the same name does not count here
+    # IF RED (3): stop the release; any home.png opened anywhere would pass every app's home screen
+    # SEEN RED: fleet-plugin/scripts/screens.py: `lambda r: this.lower() in r.get("about", [])` -> `lambda r: True`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_picture_from_other_work_does_not_count
+    def test_a_picture_from_other_work_does_not_count(self):
+        for about in ((), ("o/other#7",), ("o/r#70",)):
+            self.record(about=about)
+            code, merged, out = self.screen()
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn("whoever opened read.png was not sent to o/r#7", out)
+
+    # MEASURES (function): a row that names two pictures needs both opened, and one name for two pictures needs more of the path
+    # IF RED (2): hold the release; one opened picture would stand for every size and theme in the row
+    # SEEN RED: fleet-plugin/scripts/screens.py: `every = row["pictures"]` -> `every = row["pictures"][:1]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_every_picture_in_a_row_is_opened
+    def test_every_picture_in_a_row_is_opened(self):
+        self.record()
+        both = [self.table(picture="read.png, read-dark.png")]
+        code, merged, out = self.screen(comments=both)
+        self.assertEqual((code, merged), (1, False), out)
+        self.assertIn("no agent on this computer opened read-dark.png", out)
+        self.record(more=["/tmp/shots/read-dark.png"])
+        self.assertEqual(self.screen(comments=both)[:2], (0, True))
+        self.record(more=["/tmp/wide/read.png"])
+        self.assertIn("more than one opened picture is called read.png", self.screen()[2])
+        self.assertEqual(self.screen(comments=[self.table(picture="shots/read.png")])[:2], (0, True))
+
+    # MEASURES (function): a finding, an unseen screen, a missing verdict, and a stranger's table hold the merge; a problem that can wait does not
+    # IF RED (2): hold the release; a screen with a known fault would merge
+    # SEEN RED: fleet-plugin/scripts/screens.py: `        if row["verdict"] == "finding":` -> `        if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_what_the_table_says_counts
+    def test_what_the_table_says_counts(self):
+        self.record()
+        for table, said in ((self.table(verdict="Finding: the box has no style"), "it has a finding to fix: Finding: the box has no style"),
+                            (self.table(picture="not seen", verdict="no picture"), "js/read.js (Read, phone: not seen)"),
+                            (self.table(verdict="Looks fine"), "its row has no verdict"),
+                            (self.table(who="NONE"), "no row names it"), (self.table(file="js/other.js"), "no row names it")):
+            code, merged, out = self.screen(comments=[table])
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn(said, out)
+        self.assertEqual(self.screen(comments=[self.table(verdict="Later: the label could be shorter")])[:2], (0, True))
+
+    # MEASURES (function): a look at an earlier commit still counts while the screen's file is the same, and not after it changes
+    # IF RED (2): fix before release; an old look would pass new work, or every push would ask for a new one
+    # SEEN RED: fleet-plugin/scripts/screens.py: `sha.startswith(at) or blob(path, at) == blob(path, sha)` -> `True`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_an_earlier_look_counts_until_the_file_changes
+    def test_an_earlier_look_counts_until_the_file_changes(self):
+        self.record()
+        for before, held in (("one", False), ("two", True)):
+            code, merged, out = self.screen(comments=[self.table(at="99999999")], more={
+                "contents/js/read.js?ref=99999999": {"sha": before}, "contents/js/read.js?ref=abc12345": {"sha": "one"}})
+            self.assertEqual(merged, not held, out)
+            self.assertIn("it changed after 99999999" if held else "Merged", out)
+
+    # MEASURES (feature): a screen built with no design skill loaded is held, even when the commit names the skill and someone looked at it
+    # IF RED (3): stop the release; a written claim would again stand in for using the skill
+    # SEEN RED: fleet-plugin/scripts/screens.py: `if branches else not router.met(skill, named)` -> `if branches and False else not router.met(skill, named)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_the_builder_had_a_design_skill
+    def test_the_builder_had_a_design_skill(self):
+        for branch in ("b", "main"):
+            self.record(wrote=(("web-platform-patterns",), "builder", -2), branch=branch)
+            code, merged, out = self.screen()
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn("js/read.js draws a screen, and whoever last changed it had no design skill loaded", out)
+        folder = self.state / "skills" / "s"
+        folder.mkdir(parents=True)
+        (folder / "builder.json").write_text(json.dumps({"loaded": {"frontend-design": 1}}))     # loaded since
+        self.assertEqual(self.screen()[:2], (0, True))
+
+    # MEASURES (function): notes, data, tests, a page's head, comments, and a two-line edit ask for no picture; a new control in one line does
+    # IF RED (2): fix before release; ordinary changes would be refused, or a small control would slip by
+    # SEEN RED: fleet-plugin/scripts/screens.py: `return out if adds or small >= 5 else {}` -> `return out`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_what_needs_no_picture
+    def test_what_needs_no_picture(self):
+        def patch(line, count=20):
+            return dict(patch="@@\n" + f"+{line}\n" * count, lines=count)
+        for given in (dict(path="docs/NOTES.md", **patch("words")), dict(path="catalog/shows.json", **patch("{}")),
+                      dict(path="js/read.test.js", **patch("el('input')")), dict(path="tools/page.py", **patch("<button>")),
+                      dict(path="index.html", **patch('<meta name="description" content="x">')),
+                      dict(path="css/app.css", **patch("/* why */")), dict(path="css/app.css", **patch("a { top: 0 }", 2)),
+                      dict(path="js/store.js", **patch("save(x);"))):
+            code, merged, out = self.screen(comments=[], **given)
+            self.assertEqual((code, merged), (0, True), (given["path"], out))
+        self.assertEqual(self.pull(path="index.html", **patch('<meta name="robots" content="all">'))[:2], (0, True))
+        for given in (dict(), dict(path="css/app.css", **patch("a { top: 0 }")), dict(path="design-tokens.json", **patch('"ink": 1')),
+                      dict(path="windows/App/Views/Board.cs", **patch("x"))):
+            self.assertEqual(self.screen(comments=[], **given)[:2], (1, False), given)
 
 
 class Variables(Case):

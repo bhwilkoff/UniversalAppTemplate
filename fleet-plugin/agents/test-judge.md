@@ -20,9 +20,22 @@ Read `docs/TESTING.md` and `docs/DESIGN-COPY-REVIEW.md` in the repository. If ei
 
 **The screens and the words**
 
+Before you judge how anything on a screen is styled, say what it is for, who uses it and how often, and whether it belongs
+there and reads without outside context. A finding about looks alone is not a design review.
+
 Answer the control picture first, then every question in `docs/DESIGN-COPY-REVIEW.md` for each changed screen. Do not open the control's answers. A no without a quoted expectation is not a finding: drop it, or offer it as a rule to write.
 
-**Report**, under 400 words:
+**Report**, under 400 words and the table of screens:
+
+- The line `Screens at ` and the commit you judged, then one row for each changed screen file or group of files. Open each
+  picture yourself with the Read tool, at full size, after you read the design skill. A verdict starts with Pass, Finding (level 2 or 3), or Later (level 1).
+  The merge step reads this table and checks that you opened each picture.
+
+| Screen | Files | Picture | Verdict |
+| --- | --- | --- | --- |
+| Home, phone, dark | path/HomeView.swift | home-dark.png | Pass |
+| Settings, phone | path/Settings.swift | not seen | why there is no picture |
+
 
 - `Control:` what is wrong with the control picture, one line for each fault.
 - `Holds the merge:` each level 2 or 3 problem, with where, the quoted expectation, and the fix.
