@@ -12,6 +12,9 @@ Produce a plan another agent can build from without asking: files, behavior, and
 
 A plan names the skills its builder needs, for each step.
 
+**Ask what it is for first.** Before you style or judge anything on a screen, say what it is for, who uses it and how often, and whether it belongs
+there and reads without outside context. A finding about looks alone is not a design review.
+
 **A design audit grades every screen.** Load the design skills first, open each screen's picture at full size with the
 Read tool, and judge the design (alignment, control styling against the app's own tokens, hierarchy, words), not only
 breakage. List the screens from the code before you start. End with this table, one row for each screen:

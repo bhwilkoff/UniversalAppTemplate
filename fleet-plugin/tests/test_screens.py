@@ -74,11 +74,13 @@ class Screens(Case):
     # SEEN RED: fleet-plugin/scripts/screens.py: `    if not os.path.isfile(path):` -> `    if True:`
     def test_an_opened_picture_is_recorded(self):
         self.loaded("a1", DESIGN)
+        self.brief("Grade the screens of O/r#7 at abc12345, not https://github.com/o/x/pull/8.")
         self.open("home.png")
         self.open("notes.txt")
         self.assertEqual(len(self.rows("opened")), 1)
         row, = self.rows("opened")
         self.assertEqual((row["session"], row["agent"], row["skills"]), ("s1", "a1", [DESIGN]))
+        self.assertEqual(row["about"], ["o/r#7", "o/x#8"])
         self.assertTrue(row["path"].endswith("/home.png") and abs(row["made"] - time.time()) < 60, row)
 
     # MEASURES (function): a change to a source file is recorded with its repository, branch, writer, and the skills loaded, in a worktree too
@@ -99,6 +101,24 @@ class Screens(Case):
             row = self.rows("wrote")[-1]
             self.assertEqual((row["repo"], row["branch"], row["agent"], row["path"], row["skills"]),
                              ("o/r", branch, "b1", "js/read.js", [DESIGN]))
+
+    # MEASURES (function): a checkout whose remote uses an SSH alias, or no remote, is still known as its repository
+    # IF RED (3): stop the release; its builder would be a stranger, and their own look would count
+    # SEEN RED: fleet-plugin/scripts/screens.py: `\S*[:/]([^/:\s]+/[^/\s]+?)` -> `\S*github\.com[:/]([^/:\s]+/[^/\s]+?)`
+    def test_an_ssh_alias_is_the_same_repository(self):
+        for url in ("git@work-github:o/r.git", "ssh://git@github.com/o/r", "https://github.com/o/r.git/"):
+            (self.repo / ".git" / "config").write_text(f'[remote "origin"]\n\turl = {url}\n\tfetch = x\n')
+            self.assertEqual(screens.checkout(self.repo)[0], "o/r", url)
+        self.assertTrue(screens.same_repo("r", "o/R") and not screens.same_repo("o/other", "o/r"))
+
+    # MEASURES (function): work that only mentions screens or a review is not taken for an audit
+    # IF RED (2): fix before release; a builder or a reviewer would be sent back for a table nobody asked for
+    # SEEN RED: fleet-plugin/scripts/screens.py: `(?:designs?|screens?|surfaces?|ui|interface)\b" + END)]` -> `(?:designs?|screens?|surfaces?|ui|interface)\b")]`
+    def test_a_mention_of_screens_is_not_an_audit(self):
+        for text in ("Build the quiz and review screens", "Review the Home screen change in PR 12 against the policy",
+                     "Please review the UI strings for US spelling", "Fix the bug, then review screen reader labels",
+                     "Review the diff against the design", "Build the design review page."):
+            self.assertFalse(screens.asks(text), text)
 
     # MEASURES (function): a request for a design audit is heard, and a question about one, a rule for one, or other work is not
     # IF RED (2): fix before release; audits would go unchecked, or ordinary answers would be sent back

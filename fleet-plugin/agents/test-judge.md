@@ -20,6 +20,9 @@ Read `docs/TESTING.md` and `docs/DESIGN-COPY-REVIEW.md` in the repository. If ei
 
 **The screens and the words**
 
+Before you judge how anything on a screen is styled, say what it is for, who uses it and how often, and whether it belongs
+there and reads without outside context. A finding about looks alone is not a design review.
+
 Answer the control picture first, then every question in `docs/DESIGN-COPY-REVIEW.md` for each changed screen. Do not open the control's answers. A no without a quoted expectation is not a finding: drop it, or offer it as a rule to write.
 
 **Report**, under 400 words and the table of screens:

@@ -10,7 +10,8 @@ The answers come from what the hooks see, never from a sentence that says so:
   --stop                   Stop: the session that was asked reports it
 
 merge.py calls hold(): the last person to change a screen had a design skill loaded, and someone else, with one
-loaded, opened a picture of it made after the change. The table that ties pictures to files is a comment on the
+loaded, was sent to
+this pull request and opened a picture of it made after the change. The table that ties pictures to files is a comment on the
 pull request; every row of it is checked against the record.
 
 What no hook can tell: whether the picture shows the screen its row names, whether the list names every screen, and
@@ -39,12 +40,13 @@ ROTATE = 5_000_000
 DRAWN = re.compile(r"\.svg$|(?:^|/)design-tokens\.json$")      # draws a screen, and is not source code
 ASKS = 2                        # how often an unfinished audit is sent back
 OWED_FOR = 24 * 3600
-BEFORE = 2 * 86400              # work on the base branch this long before the first commit is the pull request's
+BEFORE = 2 * 86400              # work on any other branch this long before the first commit may be the pull request's
+PULL = re.compile(r"([\w.-]+/[\w.-]+)(?:#|/pull/)(\d+)\b")
 TABLE = ("| Screen | Files | Picture | Verdict |\n| --- | --- | --- | --- |\n"
          "| Home, phone, dark | path/HomeView.swift | home-dark.png | Pass |\n"
          "| Settings, phone | path/Settings.swift | not seen | why there is no picture |")
 RULES = ("One row for each screen. Picture is the name of the file that was opened with the Read tool, at full size, by an "
-         "agent with a design skill loaded. Verdict starts with Pass, Finding (it must be fixed), or Later (it can wait). "
+         "agent with a design skill loaded; give more of its path when two have the same name. Verdict starts with Pass, Finding (it must be fixed), or Later (it can wait). "
          "A screen nobody saw keeps its row, with `not seen` and why.")
 
 
@@ -102,8 +104,19 @@ def checkout(root):
         config = (shared / "config").read_text()
     except (OSError, IndexError):
         return Path(root).name, ""
-    origin = re.search(r'\[remote "origin"\][^\[]*?url\s*=\s*\S*github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?\s*$', config, re.M)
+    # Any host: an SSH alias stands for github.com under a name of its own.
+    origin = re.search(r'\[remote "origin"\][^\[]*?url\s*=\s*\S*[:/]([^/:\s]+/[^/\s]+?)(?:\.git)?/?\s*$', config, re.M)
     return (origin[1] if origin else shared.parent.name), (head[16:] if head.startswith("ref: refs/heads/") else "")
+
+
+def same_repo(one, other):
+    """By the last part of the name: a fork, a local clone, and a folder with no remote all hold the same app."""
+    return str(one).lower().split("/")[-1] == str(other).lower().split("/")[-1]
+
+
+def shows(cell, path):
+    """Is this the picture a cell names, by its file name or by more of its path?"""
+    return path == cell or path.endswith("/" + cell.removeprefix("./"))
 
 
 def wrote(data, files):
@@ -127,7 +140,8 @@ def opened(data):
         return
     session, agent = clean(data.get("session_id")), clean(data.get("agent_id"))
     add("opened", [{"at": time.time(), "session": session, "agent": agent, "type": data.get("agent_type") or "",
-                    "path": path, "made": os.stat(path).st_mtime, "skills": skills_of(session, agent)}])
+                    "path": path, "made": os.stat(path).st_mtime, "skills": skills_of(session, agent),
+                    "about": sorted({f"{r}#{n}".lower() for r, n in PULL.findall(" ".join(brief_of(data)))}) if agent else []}])
 
 
 # -- the table ------------------------------------------------------------
@@ -152,7 +166,7 @@ def read_table(text):
         said = re.match(r"(pass|finding|later)", row.get("verdict", ""), re.I)
         out.append({"screen": row.get("screen") or row.get("file") or "a screen", "files": split(row.get("file", "")),
                     "pictures": [] if re.match(r"(not seen|unseen|none|-|$)", picture, re.I) else
-                    [os.path.basename(p) for p in split(picture)],
+                    split(picture),
                     "verdict": said[1].lower() if said else "", "note": row.get("verdict", "")})
     return out
 
@@ -200,18 +214,20 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date):
     `Skills:` lines. comments: insiders' texts, oldest first. blob(path, sha) and date(sha) read GitHub."""
     sha, now = pr["head"]["sha"], max(seconds(c) for _, c in commits) + 120
     start = min(seconds(a) for a, _ in commits) - BEFORE
-    head, main = pr["head"].get("ref"), pr["base"]["ref"]
-    writes = {}
-    for row in rows("wrote"):
-        if (str(row.get("repo")).lower() == repo.lower() and row.get("path") in files and row["at"] <= now
-                and (row.get("branch") == head or (row.get("branch") == main and row["at"] >= start))):
+    head, writes = pr["head"].get("ref"), {}
+    for row in rows("wrote"):       # on any branch: work is merged locally, and pushed under another name
+        if (same_repo(row.get("repo"), repo) and row.get("path") in files and row["at"] <= now
+                and (row.get("branch") == head or row["at"] >= start)):
             writes.setdefault(row["path"], []).append(row)
 
     blind = []
     for path, skill in files.items():
-        last = writes.get(path, [])[-1:]
-        have = {s for row in last for s in [*row["skills"], *skills_of(*who(row))]} if last else named
-        if not router.met(skill, have):
+        branches, able = {}, lambda row: router.met(skill, {*row["skills"], *skills_of(*who(row))})
+        for row in writes.get(path, []):
+            branches[row.get("branch")] = row
+        # The last writer on each branch, unless someone able went over the file on the pull request's own branch since.
+        after = max((r["at"] for r in writes.get(path, []) if r.get("branch") == head and able(r)), default=0)
+        if (any(r["at"] > after and not able(r) for r in branches.values()) if branches else not router.met(skill, named)):
             blind.append(path)
     if blind:
         skill = files[blind[0]]
@@ -221,9 +237,8 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date):
                 f"another computer names it on a `Skills: {skill}` line in a commit or the description")
 
     builders = {who(row) for found in writes.values() for row in found}
-    looks, tables, wrong = {}, [], {}
-    for row in rows("opened"):
-        looks.setdefault(os.path.basename(row["path"]), []).append(row)
+    looks, tables, wrong = rows("opened"), [], {}
+    this = f"{repo}#{pr['number']}"
     for text in comments:
         at = re.search(r"^\W*Screens at `?([0-9a-f]{7,40})\b", text, re.M | re.I)
         if at:
@@ -253,38 +268,49 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date):
                 since = writes[path][-1]["at"]
             else:
                 since = made.setdefault(at, date(at))
-            seen = [r for p in row["pictures"] for r in looks.get(p, [])]
-            for why, keep in (("no agent on this computer opened its picture", lambda r: True),
-                              ("only the agent that built it opened its picture",
-                               lambda r: who(r) not in builders and r.get("type") != "fork"),
-                              (f"whoever opened its picture had not loaded {skill}", lambda r: router.met(skill, set(r["skills"]))),
-                              ("its picture is older than the change", lambda r: r["made"] >= since)):
-                seen = [r for r in seen if keep(r)]
-                if not seen:
-                    wrong[path] = why
-                    break
+            every = row["pictures"]
+            for picture in every:
+                seen = [r for r in looks if shows(picture, r["path"])]
+                for why, keep in ((f"no agent on this computer opened {picture}", lambda r: True),
+                                  (f"only the agent that built it opened {picture}",
+                                   lambda r: who(r) not in builders and r.get("type") != "fork"),
+                                  (f"whoever opened {picture} was not sent to {this}", lambda r: this.lower() in r.get("about", [])),
+                                  (f"whoever opened {picture} had not loaded {skill}",
+                                   lambda r: router.met(skill, set(r["skills"]))),
+                                  (f"{picture} is older than the change", lambda r: r["made"] >= since)):
+                    seen = [r for r in seen if keep(r)]
+                    if not seen:
+                        wrong[path] = why
+                        break
+                else:
+                    if len({r["path"] for r in seen}) > 1:
+                        wrong[path] = f"more than one opened picture is called {picture}, so the row needs more of its path"
     if not wrong:
         return None
     needs = sorted({files[p] for p in wrong})
     return (f"its screens have not been looked at. {names([f'{p} ({why})' for p, why in wrong.items()])}. Take a picture of "
             "each at this commit, after the last change. Then launch fleet:test-judge, never the agent that built it: "
-            f"`Grade the screens of {repo}#{pr['number']} at {sha[:8]}`, with the pictures, the files, and the skill "
+            f"`Grade the screens of {this} at {sha[:8]}`, in those words, with the pictures, the files, and the skill "
             f"{names(needs)}. Post its table as a comment under the line `Screens at {sha[:8]}`, and merge again:\n{TABLE}\n{RULES}")
 
 
 # -- an audit -------------------------------------------------------------
 
 LOOK = r"(?:design|ui|ux|visual|interface|screens?)"
+# What may follow the thing to audit. Another noun makes it something else: a screen reader, a UI string, a review page.
+END = (r"(?=\W*$|\s*[.,;:!?)\]]|\s+[-–—]|\s+(?:of|on|in|for|across|at|from|and|then|with|before|after|to|that|which|again|now|"
+       r"using|against|by|as|please|first|so|but)\b)")
 WORDS = r"^\W*(?:[\w'’]+\W+){0,40}?"
 ASK = [re.compile(p, re.I) for p in (
     # "do a full design audit", "I want another UI review", and "Design audit of the app"
     WORDS + r"(?:do|run|make|perform|give|carry out|complete|start|finish|conduct|want|need|redo|repeat)\b"
-    r"(?:\W+\w+){0,6}?\W+" + LOOK + r"\W+(?:\w+\W+){0,2}?(?:audit|review|critique)\b",
-    r"^\W*(?:(?:a|an|the|full|complete|another|fresh)\W+){0,3}" + LOOK + r"\W+(?:and\W+\w+\W+)?(?:audit|review|critique)\b(?!\W+(?:is|was|were|are|has|had|did|must|cannot|should)\b)",
+    r"(?:\W+\w+){0,6}?\W+" + LOOK + r"\W+(?:\w+\W+){0,2}?(?:audit|review|critique)\b" + END,
+    r"^\W*(?:(?:a|an|the|full|complete|another|fresh)\W+){0,3}" + LOOK + r"\W+(?:and\W+\w+\W+)?(?:audit|review|critique)\b" + END,
     # "audit every screen", "please review the design of the app", "you need to audit every surface"
     r"(?:^|" + WORDS + r"(?:need|want|like|have|please|then|and|you)\W+(?:you\W+)?(?:to\W+)?)\W*"
     r"(?:(?:please|now|then|and|can|could|you|to|fully|carefully|independently)\W+){0,4}(?:audit|critique|review|grade)\b"
-    r"(?:\W+\w+){0,4}?\W+(?:designs?|screens?|surfaces?|ui|interface)\b(?!\W+(?:docs?|documents?|tokens?|systems?|skills?|specs?|rules?|gate|guard|tool)\b)")]
+    r"\W+(?:(?:all|both|half)\W+(?:of\W+)?)?(?:the|every|each|all|this|that|these|those|its|our|my|your|their|both)\b"
+    r"(?:\W+(?!(?:in|of|against|for|to|on|with|at|from|and|or)\b)\w+){0,3}?\W+(?:designs?|screens?|surfaces?|ui|interface)\b" + END)]
 ABOUT = re.compile(r"^\W*(?:why|how come|did|didn't|what|when|where|who|which|if|a request|you (?:had|said|did|were))\b", re.I)
 NOT_ONE = re.compile(r"^\W*Not a design audit:\s*\S", re.M | re.I)
 SPEAKS = re.compile(r"\b(?:audit|review|critique|graded?|design|screens?)", re.I)
@@ -301,10 +327,8 @@ def judge(router, session, text, since):
     table = read_table(text)
     if not table:
         return None, ["there is no table of screens"]
-    design, looks, used, wrong = router.design, {}, {}, []
-    for row in rows("opened"):
-        if row.get("session") == session and row["at"] >= since:
-            looks.setdefault(os.path.basename(row["path"]), []).append(row)
+    design, used, wrong = router.design, {}, []
+    looks = [r for r in rows("opened") if r.get("session") == session and r["at"] >= since]
     for row in table:
         screen = row["screen"]
         if not row["pictures"]:
@@ -314,13 +338,13 @@ def judge(router, session, text, since):
         if not row["verdict"]:
             wrong.append(f"{screen}: the verdict is not Pass, Finding, or Later")
         for picture in row["pictures"]:
-            seen = looks.get(picture, [])
+            seen = [r for r in looks if shows(picture, r["path"])]
             if not seen:
                 wrong.append(f"{screen}: nobody opened {picture}")
             elif not any(design & set(r["skills"]) for r in seen):
                 wrong.append(f"{screen}: {picture} was opened with no design skill loaded")
-            elif used.setdefault(picture, screen) != screen:
-                wrong.append(f"{screen}: {picture} is already the picture of {used[picture]}")
+            elif used.setdefault(seen[-1]["path"], screen) != screen:
+                wrong.append(f"{screen}: {picture} is already the picture of {used[seen[-1]['path']]}")
     if wrong:
         return None, wrong
     seen = [r for r in table if r["pictures"]]
