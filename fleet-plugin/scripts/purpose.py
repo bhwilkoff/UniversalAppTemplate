@@ -9,10 +9,10 @@ screen does not merge until
   3. three readers who were given only the picture can tell what each thing is for, and would start with the main one.
 
 `purpose.py read PICTURE --screen NAME` asks the readers. This script sends each one the picture and a fixed question, with no
-tools, no project, no file name, and no brief, and checks that from what the session itself says it started with. So nobody
+tools, no settings, no project, no file name, and no brief, and refuses a reading from a session that had a tool. So nobody
 who built the screen writes the reading or grades it. A second model, which sees the readers' words and the record but not
 the picture, says which row each thing is and whether the two agree. The rest is counted here. A row the owner ruled on
-quotes them, and the quote is looked for in what they typed.
+quotes them. The quote is looked for in what they typed before it merges, and after that the file is the record of it.
 
 It cannot tell whether a row is true, only whether it is there, whether it is believable, and whether the screen bears it out.
 """
@@ -38,6 +38,11 @@ import screens  # noqa: E402
 
 RECORD = "docs/SCREENS.md"
 READER, JUDGE = "haiku", "opus"
+# Without the first two, the owner's settings are sent along, with the rules and repositories they name. Without the second
+# two, so are this computer, its folder, and the date. What is left, beside the picture and the question, is the address of
+# the account Claude Code is signed in to. It puts that in every request it makes to Anthropic, and has no switch for it.
+ALONE = ("--safe-mode", "--setting-sources", "", "--permission-mode", "manual")
+QUIET = {"CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO": "1", "CLAUDE_CODE_DISABLE_CURRENT_DATE": "1"}
 READERS, MOST = 3, 2            # three readings of a picture, and what two of them say stands
 OFTEN = ("most visits", "many visits", "some visits", "rarely")
 COLUMNS = ("element", "who", "came to", "how often", "owner")
@@ -131,10 +136,11 @@ def ask(model, system, content, schema):
     message = {"type": "user", "message": {"role": "user", "content": content}}
     with tempfile.TemporaryDirectory() as empty:
         done = subprocess.run(
-            ["claude", "-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--model", model,
+            ["claude", "-p", *ALONE, "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--model", model,
              "--effort", "low", "--system-prompt", system, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
              "--json-schema", json.dumps(schema)],
-            input=json.dumps(message) + "\n", capture_output=True, text=True, timeout=240, cwd=empty)
+            input=json.dumps(message) + "\n", capture_output=True, text=True, timeout=240, cwd=empty,
+            env={**os.environ, **QUIET})
     events = [json.loads(x) for x in done.stdout.splitlines() if x.startswith("{")]
     start = next((e for e in events if e.get("subtype") == "init"), None)
     end = next((e for e in events if e.get("type") == "result"), {})
@@ -197,7 +203,7 @@ def faults(section, seen, said):
         for i, thing in enumerate(reading["controls"], 1):
             row, agrees = row_of.get((n, i), (0, False))
             row = row if -1 <= row <= len(rows) else 0
-            starts = thing["label"] == reading["first_act"]
+            starts = flat(thing["label"]) == flat(reading["first_act"])
             if row == 0:
                 lost[thing["label"].lower().strip()][n] = thing["label"]
             if row < 1:
@@ -226,26 +232,70 @@ def faults(section, seen, said):
         if len(above[row]) >= MOST:
             out.append((row, f"{name} ({rows[row - 1]['how often']}) stands above {rows[0]['element']} ({rows[0]['how often']}). Move it down, or out"))
     starts = {row: len(who) for row, who in first.items() if row > 0 and rank(row) == top}
-    if sum(starts.values()) < MOST and sum(len(w) for w in first.values()) >= MOST:
-        went = collections.Counter(label for who in first.values() for label in who.values()).most_common(1)[0][0]
+    if sum(starts.values()) < MOST:         # also when they found nothing to use, or would use something they did not list
+        went = collections.Counter([label for who in first.values() for label in who.values()] or ["nothing they could see"]).most_common(1)[0][0]
         out.append((0, f"the screen is mainly for {rows[0]['element']}, and readers would start with {went}"))
     out += [(d["row"], f"{rows[d['row'] - 1]['element']}: \"{rows[d['row'] - 1]['how often']}\" is not believable. {d['why']}")
             for d in said["doubts"] if 1 <= d["row"] <= len(rows)]
     return out
 
 
-def ruled(section, said_by_owner):
-    """The rows the owner ruled on, by a quote of at least four words found in what they typed."""
+def flat(text):
+    return " ".join(re.findall(r"[a-z0-9]+", str(text).lower().replace("'", "").replace("\u2019", "")))
+
+
+def quoted(row):
+    found = re.search(r'["\u201c](.+)["\u201d]', row["owner"])
+    return flat(found[1]) if found else ""
+
+
+def names_it(quote, screen, element):
+    """Do the owner's words name this screen, or one of the things its row is about?"""
+    small = {"the", "a", "an", "its", "with", "and", "or", "of", "to"}
+    things = [flat(screen)] + [flat(t) for t in re.split(r",|\band\b|\bwith\b|\bor\b", element)]
+    words = quote.split()
+    return any(set(t.split()) - small and set(t.split()) - small <= set(words) for t in things)
+
+
+def ruled(section, base="", said_by_owner=None):
+    """The rows the owner ruled on: their quote names the screen or the thing, and it is on the base branch already, where
+    this same check let it in, or in what they typed. A session's record is gone in about a month; the file is what lasts."""
+    before = (parse(base).get(section["name"].lower()) or {}).get("rows", [])
+    known = {(r["element"], quoted(r)) for r in before if quoted(r)}
     out = set()
     for n, row in enumerate(section["rows"], 1):
-        quote = re.search(r'["“](.+)["”]', row["owner"])
-        if quote and len(quote[1].split()) >= 4 and said_by_owner(quote[1]):
+        quote = quoted(row)
+        if len(quote.split()) >= 4 and names_it(quote, section["name"], row["element"]) and (
+                (row["element"], quote) in known or (said_by_owner or typed)(quote)):
             out.add(n)
     return out
 
 
-def flat(text):
-    return re.sub(r"[^a-z0-9]+", " ", str(text).lower()).strip()
+def unproven(text, base, said_by_owner=None):
+    """Why the rulings in a changed record hold a pull request, or None."""
+    wrong = []
+    for section in parse(text).values():
+        fine = ruled(section, base, said_by_owner)
+        wrong += [f"{section['name']}, {row['element']}" for n, row in enumerate(section["rows"], 1) if row["owner"] and n not in fine]
+    if not wrong:
+        return None
+    return (f"{RECORD} gives the owner's ruling on {screens.names(wrong)}, and it is not one. The Owner column holds the "
+            "owner's own words in quotes, at least four of them, naming the screen or the thing, as they typed them in a "
+            "session on this computer. Otherwise leave it empty")
+
+
+def words_of(row):
+    """What a person typed or chose in one line of a session's record: a prompt, a message sent during a turn, or an answer."""
+    note, result = row.get("attachment"), row.get("toolUseResult")
+    human = lambda x: isinstance(x, dict) and isinstance(x.get("origin"), dict) and x["origin"].get("kind") == "human"
+    bodies = []
+    if row.get("type") == "user" and human(row):
+        bodies.append((row.get("message") or {}).get("content"))
+    if row.get("type") == "attachment" and human(note):
+        bodies.append(note.get("prompt"))
+    if row.get("type") == "user" and isinstance(result, dict) and isinstance(result.get("answers"), dict):
+        bodies += [str(a) for a in result["answers"].values()]
+    return [body if isinstance(body, str) else " ".join(b.get("text") or "" for b in body or [] if isinstance(b, dict)) for body in bodies]
 
 
 def typed(quote, where=None):
@@ -260,16 +310,7 @@ def typed(quote, where=None):
                     row = json.loads(line)
                 except ValueError:
                     continue
-                if not isinstance(row, dict) or row.get("type") != "user":
-                    continue
-                said = []
-                if isinstance(row.get("origin"), dict) and row["origin"].get("kind") == "human":
-                    body = (row.get("message") or {}).get("content")
-                    said += [body] if isinstance(body, str) else [b.get("text") or "" for b in body or [] if isinstance(b, dict)]
-                result = row.get("toolUseResult")
-                if isinstance(result, dict) and isinstance(result.get("answers"), dict):
-                    said += [str(a) for a in result["answers"].values()]
-                if any(words in flat(s) for s in said):
+                if isinstance(row, dict) and any(f" {words} " in f" {flat(said)} " for said in words_of(row)):
                     return True
     return False
 
@@ -280,37 +321,31 @@ def command(picture, screen):
     return f"python3 {Path(__file__).resolve()} read {picture} --screen \"{screen}\""
 
 
-def hold(this, files, tables, text, said_by_owner=typed):
-    """Why the purpose of the screens holds a pull request, or None. Asked once every changed screen was looked at.
+def hold(looks, text, base="", said_by_owner=None):
+    """Why the purpose of the screens holds a pull request, or None.
 
-    this: owner/repo#N. files: the changed files that draw a screen. tables: the rows of its tables, newest first.
-    text: docs/SCREENS.md at its head."""
-    record, looks, wrong = parse(text), screens.rows("opened"), {}
-    for path in files:
-        row = next((r for r in tables if any(path == f or path.endswith("/" + f) for f in r["files"])), None)
-        if row is None:
-            continue                    # the look at the screens says so
-        name = row["screen"].split(",")[0].strip()
-        section = record.get(name.lower())
+    looks: [(file, screen, picture, look)], every picture that counted as looked at, from screens.hold. The reading must be
+    of the very picture that reviewer opened. text and base: docs/SCREENS.md at the head and on the base branch."""
+    record, wrong, excused = parse(text), {}, {}
+    for path, screen, picture, look in looks:
+        name = screen.split(",")[0].strip()
+        said, section = wrong.setdefault(name, []), record.get(name.lower())
         if section is None or not any(path == f or path.endswith("/" + f) for f in section["files"]):
-            wrong.setdefault(name, []).append(f"{RECORD} has no section `{name}` whose Files name {path}")
+            said.append(f"{RECORD} has no section `{name}` whose Files name {path}")
             continue
         missing = gaps(section)
         if missing:
-            wrong.setdefault(name, []).extend(missing)
+            said += missing
             continue
-        excused = None
-        for picture in row["pictures"]:
-            seen = [r for r in looks if screens.shows(picture, r["path"]) and this.lower() in r.get("about", [])]
-            sha = seen[-1].get("sha") if seen else ""
-            read, judged = latest("readers", picture=sha), latest("judged", picture=sha, section=section["sha"])
-            if not (sha and read and judged):
-                wrong.setdefault(name, []).append(f"nobody read {picture} blind against its section. Run `{command(seen[-1]['path'] if seen else picture, name)}`")
-                continue
-            found = faults(section, read["seen"], judged["said"])
-            if found and excused is None:
-                excused = ruled(section, said_by_owner)
-            wrong.setdefault(name, []).extend(why for n, why in found if n not in (excused or ()))
+        sha = look.get("sha")
+        read, judged = latest("readers", picture=sha), latest("judged", picture=sha, section=section["sha"])
+        if not (sha and read and judged):
+            said.append(f"nobody read {picture} blind, as the reviewer saw it, against its section. Run `{command(look['path'], name)}`")
+            continue
+        found = faults(section, read["seen"], judged["said"])
+        if found and name not in excused:
+            excused[name] = ruled(section, base, said_by_owner)
+        said += [why for n, why in found if n not in excused.get(name, ())]
     wrong = {name: list(dict.fromkeys(why)) for name, why in wrong.items() if why}
     if not wrong:
         return None
@@ -340,7 +375,7 @@ def main(argv=None):
         if not found:
             said, more = judge(digest(a.picture), section, seen)
             found, cost = faults(section, seen, said), cost + more
-        excused = ruled(section, typed) if any(n for n, _ in found) else set()
+        excused = ruled(section) if any(n for n, _ in found) else set()
     except (OSError, RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired) as err:
         print(f"Not read: {err}")
         return 1

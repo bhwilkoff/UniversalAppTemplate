@@ -10,7 +10,9 @@ they came to do, and how often. A change to a screen does not merge without it (
 - **Came to** is what they wanted, not what the control does.
 - **How often** is one of `most visits`, `many visits`, `some visits`, or `rarely`. Put the most used first. Something
   used rarely goes below the main thing on the screen, or off it.
-- **Owner** stays empty, unless the owner ruled on that row. Then quote their words, with the date.
+- **Owner** stays empty, unless the owner ruled on that row. Then quote their words, with the date. The words must name the
+  screen or the thing, and they are looked for in what the owner typed. Write a ruling down soon: a session's record is
+  deleted after about a month, and this file is what lasts.
 
 Copy this file to `docs/SCREENS.md`, and replace the example.
 

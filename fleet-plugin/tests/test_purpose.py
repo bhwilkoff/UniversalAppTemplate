@@ -19,6 +19,7 @@ SECTION = purpose.parse((PLUGIN.parent / "docs/templates/SCREENS-template.md").r
 FAKE = """#!/usr/bin/env python3
 import json, os, sys
 open(os.environ["ASKED"], "a").write("x")
+json.dump({"args": sys.argv[1:], "env": dict(os.environ), "sent": json.loads(sys.stdin.readline())}, open(os.environ["ASKED"] + ".json", "w"))
 print(json.dumps({"type": "system", "subtype": "init", "tools": json.loads(os.environ["TOOLS"]), "mcp_servers": []}))
 print(json.dumps({"type": "result", "structured_output": json.loads(os.environ["ANSWER"]), "total_cost_usd": 0.001}))
 """
@@ -83,6 +84,28 @@ class Purpose(Case):
             refused = str(err)
         self.assertIn("was given more than the picture", refused)
         self.assertIsNone(purpose.latest("readers"))
+
+    # MEASURES (function): a reader is sent the picture and the question alone: no settings, whose rules name repositories, no folder, and no date
+    # IF RED (3): stop the release; a reader would learn what it is looking at, and the owner's rules would leave with the picture
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `ALONE = ("--safe-mode", "--setting-sources", "", "--permission-mode", "manual")` -> `ALONE = ("--safe-mode",)`
+    def test_a_reader_is_sent_nothing_else(self):
+        with mock.patch.object(purpose, "READERS", 1):
+            purpose.readers(self.tmp / "home.png")
+        asked = json.loads((self.tmp / "asked.json").read_text())
+        given = dict(zip(asked["args"], asked["args"][1:]))
+        self.assertEqual([given.get(k) for k in ("--setting-sources", "--permission-mode", "--tools")], ["", "manual", ""])
+        self.assertEqual({k: asked["env"].get(k) for k in purpose.QUIET}, {k: "1" for k in purpose.QUIET})
+        self.assertEqual([part["type"] for part in asked["sent"]["message"]["content"]], ["image", "text"])
+        self.assertEqual(asked["sent"]["message"]["content"][1]["text"], purpose.QUESTION)
+        self.assertNotIn("home.png", json.dumps([asked["args"], asked["sent"]]))
+
+    # MEASURES (function): readers who see nothing to use, or name a first step that is not there, hold the screen
+    # IF RED (3): stop the release; a blank or unreadable screen would pass as a clear one
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `    if sum(starts.values()) < MOST: ` -> `    if first and sum(starts.values()) < MOST: `
+    def test_a_screen_with_nothing_on_it_is_held(self):
+        nothing = [{"controls": [], "screen_for": "", "first_act": ""}] * 3
+        self.assertEqual([why for _, why in purpose.faults(SECTION, nothing, {"items": [], "doubts": []})],
+                         ["the screen is mainly for Today's song, and readers would start with nothing they could see"])
 
     # MEASURES (function): the same picture is read once, so nobody can ask again until the answer suits them, and a second look is free
     # IF RED (2): fix before release; a builder could retry a refusal away
