@@ -45,7 +45,7 @@ PULL = re.compile(r"([\w.-]+/[\w.-]+)(?:#|/pull/)(\d+)\b")
 TABLE = ("| Screen | Files | Picture | Verdict |\n| --- | --- | --- | --- |\n"
          "| Home, phone, dark | path/HomeView.swift | home-dark.png | Pass |\n"
          "| Settings, phone | path/Settings.swift | not seen | why there is no picture |")
-RULES = ("One row for each screen. Picture is the name of the file that was opened with the Read tool, at full size, by an "
+RULES = ("One row for each screen, and every row of a file counts. Picture is the name of the file that was opened with the Read tool, at full size, by an "
          "agent with a design skill loaded; give more of its path when two have the same name. Verdict starts with Pass, Finding (it must be fixed), or Later (it can wait). "
          "A screen nobody saw keeps its row, with `not seen` and why.")
 
@@ -171,6 +171,19 @@ def read_table(text):
     return out
 
 
+def rows_about(path, tables):
+    """[(commit, row)] of every row that names a file, newest table first. A newer table replaces only the screens it names."""
+    latest = {}
+    for at, table in reversed(tables):
+        here = {}
+        for row in table:
+            if any(path == f or path.endswith("/" + f) for f in row["files"]):
+                here.setdefault(row["screen"].lower(), []).append((at, row))
+        for screen, found in here.items():
+            latest.setdefault(screen, found)
+    return [one for found in latest.values() for one in found]
+
+
 def names(items, most=6):
     items = list(items)
     return ", ".join(items[:most]) + (f", and {len(items) - most} more" if len(items) > most else "")
@@ -238,53 +251,62 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date):
 
     builders = {who(row) for found in writes.values() for row in found}
     looks, tables, wrong = rows("opened"), [], {}
-    this = f"{repo}#{pr['number']}"
+    this, made = f"{repo}#{pr['number']}", {}
+
+    def unseen(path, skill, at, row):
+        """Why one row does not show that its screen was looked at, or None."""
+        if not row["pictures"]:
+            return "not seen"
+        if row["verdict"] == "finding":
+            return f"it has a finding to fix: {row['note'][:120]}"
+        if not row["verdict"]:
+            return "its row has no verdict"
+        if path not in writes and at not in made:
+            made[at] = date(at)
+        since = writes[path][-1]["at"] if path in writes else made[at]
+        every = row["pictures"]
+        for picture in every:
+            seen = [r for r in looks if shows(picture, r["path"])]
+            for why, keep in ((f"no agent on this computer opened {picture}", lambda r: True),
+                              (f"only the agent that built it opened {picture}",
+                               lambda r: who(r) not in builders and r.get("type") != "fork"),
+                              (f"whoever opened {picture} was not sent to {this}", lambda r: this.lower() in r.get("about", [])),
+                              (f"whoever opened {picture} had not loaded {skill}",
+                               lambda r: router.met(skill, set(r["skills"]))),
+                              (f"{picture} is older than the change", lambda r: r["made"] >= since)):
+                seen = [r for r in seen if keep(r)]
+                if not seen:
+                    return why
+            if len({r["path"] for r in seen}) > 1:
+                return f"more than one opened picture is called {picture}, so the row needs more of its path"
+        return None
+
     for text in comments:
         at = re.search(r"^\W*Screens at `?([0-9a-f]{7,40})\b", text, re.M | re.I)
         if at:
             tables.append((at[1], read_table(text)))
-    same, made = {}, {}
+    same = {}
+
+    def as_it_is(path, at):
+        if (path, at) not in same:
+            same[path, at] = sha.startswith(at) or blob(path, at) == blob(path, sha)
+        return same[path, at]
+
     for path, skill in files.items():
-        found = next(((at, row) for at, table in reversed(tables) for row in table
-                      if any(path == f or path.endswith("/" + f) for f in row["files"])), None)
+        found = rows_about(path, tables)
+        current = [(at, row) for at, row in found if as_it_is(path, at)]
+        unjudged = [(at, row) for at, row in found if row["verdict"] == "finding" and not as_it_is(path, at)]
         if not found:
             wrong[path] = "no row names it"
-            continue
-        at, row = found
-        if not sha.startswith(at):
-            if (path, at) not in same:
-                same[path, at] = blob(path, at) == blob(path, sha)
-            if not same[path, at]:
-                wrong[path] = f"it changed after {at[:8]}, where it was looked at"
-                continue
-        if not row["pictures"]:
-            wrong[path] = "not seen"
-        elif row["verdict"] == "finding":
-            wrong[path] = f"it has a finding to fix: {row['note'][:120]}"
-        elif not row["verdict"]:
-            wrong[path] = "its row has no verdict"
-        else:
-            if path in writes:
-                since = writes[path][-1]["at"]
-            else:
-                since = made.setdefault(at, date(at))
-            every = row["pictures"]
-            for picture in every:
-                seen = [r for r in looks if shows(picture, r["path"])]
-                for why, keep in ((f"no agent on this computer opened {picture}", lambda r: True),
-                                  (f"only the agent that built it opened {picture}",
-                                   lambda r: who(r) not in builders and r.get("type") != "fork"),
-                                  (f"whoever opened {picture} was not sent to {this}", lambda r: this.lower() in r.get("about", [])),
-                                  (f"whoever opened {picture} had not loaded {skill}",
-                                   lambda r: router.met(skill, set(r["skills"]))),
-                                  (f"{picture} is older than the change", lambda r: r["made"] >= since)):
-                    seen = [r for r in seen if keep(r)]
-                    if not seen:
-                        wrong[path] = why
-                        break
-                else:
-                    if len({r["path"] for r in seen}) > 1:
-                        wrong[path] = f"more than one opened picture is called {picture}, so the row needs more of its path"
+        elif not current:
+            wrong[path] = f"it changed after {found[0][0][:8]}, where it was looked at"
+        elif unjudged:
+            wrong[path] = f"{unjudged[0][1]['screen']} had a finding at {unjudged[0][0][:8]}, and no row of that name has judged it since"
+        for at, row in current if path not in wrong else ():
+            why = unseen(path, skill, at, row)
+            if why:
+                wrong[path] = f"{row['screen']}: {why}"
+                break
     if not wrong:
         return None
     needs = sorted({files[p] for p in wrong})

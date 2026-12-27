@@ -356,6 +356,28 @@ class ScreensSeen(SkillsRead):
             self.assertEqual((code, merged), (1, False), out)
             self.assertIn(said, out)
 
+    # MEASURES (function): when one file draws two screens, both rows count: a finding on either holds, in one table or across two
+    # IF RED (3): stop the release; the second screen's fault would merge behind the first one's Pass
+    # SEEN RED: fleet-plugin/scripts/screens.py: `        for at, row in current if path not in wrong else ():` -> `        for at, row in current[:1] if path not in wrong else ():`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_every_row_of_a_file_counts
+    def test_every_row_of_a_file_counts(self):
+        self.record()
+        home = "| Home | `js/read.js` | read.png | Pass |"
+        head = self.table()[0].split("| Read")[0]
+        both = (f"{head}{home}\n| Join | `js/read.js` | read.png | Finding: nobody can tell what it is |", "OWNER")
+        again = (f"{head}{home}", "OWNER")
+        for comments in ([both], [both, again]):
+            code, merged, out = self.screen(comments=comments)
+            self.assertEqual((code, merged), (1, False), out)
+            self.assertIn("js/read.js (Join: it has a finding to fix", out)
+        fixed = (f"{head}| Join | `js/read.js` | read.png | Pass |", "OWNER")
+        self.assertEqual(self.screen(comments=[both, fixed])[:2], (0, True))
+        old = (both[0].replace("abc12345", "99999999"), "OWNER")
+        blobs = {"contents/js/read.js?ref=99999999": {"sha": "zero"}, "contents/js/read.js?ref=abc12345": {"sha": "one"}}
+        self.assertIn("Join had a finding at 99999999, and no row of that name has judged it since",
+                      self.screen(comments=[old, again], more=blobs)[2])
+        self.assertEqual(self.screen(comments=[old, (f"{again[0]}\n| Join | `js/read.js` | read.png | Pass |", "OWNER")], more=blobs)[:2], (0, True))
+
     # MEASURES (function): work done on another branch and merged locally is still its builder's: no skill holds it, and their own look is not another's
     # IF RED (3): stop the release; building in a worktree would walk past both rules
     # SEEN RED: fleet-plugin/scripts/screens.py: `and (row.get("branch") == head or row["at"] >= start)):` -> `and row.get("branch") == head):`
@@ -399,12 +421,12 @@ class ScreensSeen(SkillsRead):
 
     # MEASURES (function): a finding, an unseen screen, a missing verdict, and a stranger's table hold the merge; a problem that can wait does not
     # IF RED (2): hold the release; a screen with a known fault would merge
-    # SEEN RED: fleet-plugin/scripts/screens.py: `        elif row["verdict"] == "finding":` -> `        elif False:`
+    # SEEN RED: fleet-plugin/scripts/screens.py: `        if row["verdict"] == "finding":` -> `        if False:`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_what_the_table_says_counts
     def test_what_the_table_says_counts(self):
         self.record()
         for table, said in ((self.table(verdict="Finding: the box has no style"), "it has a finding to fix: Finding: the box has no style"),
-                            (self.table(picture="not seen", verdict="no picture"), "js/read.js (not seen)"),
+                            (self.table(picture="not seen", verdict="no picture"), "js/read.js (Read, phone: not seen)"),
                             (self.table(verdict="Looks fine"), "its row has no verdict"),
                             (self.table(who="NONE"), "no row names it"), (self.table(file="js/other.js"), "no row names it")):
             code, merged, out = self.screen(comments=[table])
@@ -414,7 +436,7 @@ class ScreensSeen(SkillsRead):
 
     # MEASURES (function): a look at an earlier commit still counts while the screen's file is the same, and not after it changes
     # IF RED (2): fix before release; an old look would pass new work, or every push would ask for a new one
-    # SEEN RED: fleet-plugin/scripts/screens.py: `same[path, at] = blob(path, at) == blob(path, sha)` -> `same[path, at] = True`
+    # SEEN RED: fleet-plugin/scripts/screens.py: `sha.startswith(at) or blob(path, at) == blob(path, sha)` -> `True`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_an_earlier_look_counts_until_the_file_changes
     def test_an_earlier_look_counts_until_the_file_changes(self):
         self.record()
