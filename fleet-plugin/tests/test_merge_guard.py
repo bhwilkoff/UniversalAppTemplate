@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import os
 import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -309,6 +310,21 @@ class ScreensSeen(SkillsRead):
         self.has(DESIGN, "make-it-look-like-itself")
         (self.state / "screens").mkdir()
         self.read_blind()
+        self.code({"js/read.js": "x"}, "main0")
+        self.code({"js/read.js": "y"}, "abc12345")
+
+    def code(self, files, name):
+        """A commit of the app in the folder that merge.py runs in, under the name that gh gives it."""
+        run = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.tmp, env=self.env, check=True, capture_output=True)
+        if not (self.tmp / ".git").exists():
+            run("init", "-q")
+            run("remote", "add", "origin", "https://github.com/o/r.git")
+        for path, text in files.items():
+            (self.tmp / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.tmp / path).write_text(text)
+            run("add", path)
+        run("commit", "-q", "--allow-empty", "-m", name)
+        run("tag", "-f", name)
 
     RECORD = """## Sing
 
@@ -363,13 +379,13 @@ For: pick a song and sing it with other people
     def screen(self, comments=None, patch=BOX, lines=1, path="js/read.js", record=None, more=(), **rest):
         comments = [self.table()] if comments is None else comments
         text = (self.RECORD % "" if record is None else record).replace("Files: js/read.js", f"Files: {path}")
-        more = {**{f"contents/{f}?ref=main": {"content": ""} for f in ("docs/SCREENS.md", "manifest.json", "index.html")},
+        more = {"compare/main...abc12345": {"merge_base_commit": {"sha": "main0"}}, **{f"contents/{f}?ref=main": {"content": ""} for f in ("docs/SCREENS.md", "manifest.json", "index.html")},
                 "contents/docs/SCREENS.md?ref=abc12345": {"content": base64.b64encode(text.encode()).decode()}, **dict(more)}
         return self.pull(message=f"Box\n\nSkills: {DESIGN}", path=path, patch=patch, lines=lines, comments=comments, more=more, **rest)
 
     # MEASURES (feature): a code box first on its screen does not merge, though everyone loaded a design skill and looked at it, and a quiet button for it does
     # IF RED (3): stop the release; this is the control the owner found, and only this check asks what it is for
-    # SEEN RED: fleet-plugin/scripts/merge.py: `    return purpose.hold(kept, record(repo, pr["head"]["sha"]), record(repo, base), repo=repo.lower(),` -> `    return None and dict(`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `    return (purpose.hold(kept, ours, main,` -> `    return (None and dict(`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_control_out_of_place_does_not_merge
     def test_a_control_out_of_place_does_not_merge(self):
         self.record()

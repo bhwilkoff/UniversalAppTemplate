@@ -228,7 +228,7 @@ class Purpose(Case):
 
     # MEASURES (function): something with no row, and a frequency nobody believes, are each refused
     # IF RED (2): fix before release; the record could leave out, or talk up, whatever does not belong
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `for d in said["doubts"] if 1 <= d["row"] <= len(rows)]` -> `for d in []]`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `for d in said["doubts"] if d["row"] in has(section)]` -> `for d in []]`
     def test_the_record_must_match_the_screen(self):
         extra = copy.deepcopy(REAL["after"])
         for reader in extra["seen"]:

@@ -7,7 +7,7 @@ the signed-in `gh`, then squash-merges the exact commit it read. Nothing merges 
 a workflow's last run on the base branch failed, only a pull request that passes that workflow may
 merge, or one let through by name with --fixes for a workflow that runs only after a merge. Nor does a
 change merge when nobody who worked on it loaded the skills its files need (routes.json), or when it
-changes a screen and nobody but its builder looked at the result (screens.py).
+changes a screen and nobody but its builder looked at the result (screens.py), or it did not pass on every device the app is for (grid.py).
 
     python3 merge.py for-pr 12 -R owner/name    # say which skills a pull request needs; merges nothing
 """
@@ -24,6 +24,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import grid  # noqa: E402
 import purpose  # noqa: E402
 import screens  # noqa: E402
 import skill_routes  # noqa: E402
@@ -251,8 +252,14 @@ def unseen_screens(repo, pr, router, files, commits, comments):
     app = purpose.one_line(lambda path: record(repo, base, path))
     if kept and not app:
         print(purpose.untold(base))
-    return purpose.hold(kept, record(repo, pr["head"]["sha"]), record(repo, base), repo=repo.lower(), app=app,
-                        branch=pr["head"].get("ref") or "")
+    ours, main = record(repo, pr["head"]["sha"]), record(repo, base)
+    return (purpose.hold(kept, ours, main, repo=repo.lower(), app=app, branch=pr["head"].get("ref") or "")
+            or grid.holds(repo, forked(repo, pr), pr["head"]["sha"], files, purpose.parse(ours), purpose.parse(main)))
+
+
+def forked(repo, pr):
+    """The commit a pull request started from, or last took from its base branch."""
+    return gh(f"repos/{repo}/compare/{quote(pr['base']['ref'])}...{pr['head']['sha']}")["merge_base_commit"]["sha"]
 
 
 def record(repo, ref, path=purpose.RECORD):

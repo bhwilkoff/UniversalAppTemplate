@@ -217,7 +217,7 @@ class Guard(Case):
 
     # MEASURES (function): a command that is refused read nothing, so a skill it would have shown is not counted
     # IF RED (3): fix; a skill nobody saw would count at the merge
-    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `    if read and verdict != "refused":` -> `    if read:`
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `    if verdict != "refused":` -> `    if True:`
     def test_a_refused_command_read_nothing(self):
         self.plugin("app-platforms", ["android-production-gotchas"])
         self.on["app-platforms@universal-app-skills"] = True

@@ -213,6 +213,7 @@ class Screens(Case):
             (self.repo / name).parent.mkdir()
             (self.repo / name).write_text("x")
         subprocess.run(["git", "-C", str(self.repo), "add", "."], env=self.env, check=True)
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], env=self.env, check=True)
         told = decision(self.hook("UserPromptSubmit", prompt="Do a full design audit of the app."))[1]
         self.assertIn("| Screen | Files | Picture | Verdict |", told or "")
         self.brief("Audit every screen.")
@@ -226,7 +227,7 @@ class Screens(Case):
 
     # MEASURES (feature): a session asked for an audit that reports one with no graded screens is sent back, and then the person is told
     # IF RED (3): stop the release; "full design audit" would again mean nobody looked
-    # SEEN RED: fleet-plugin/scripts/screens.py: `    if owed.get("asked", 0) < ASKS:` -> `    if False:`
+    # SEEN RED: fleet-plugin/scripts/screens.py: `    if working or (not record and not SPEAKS.search(text)):` -> `    if working or not record:`
     def test_a_session_cannot_call_it_done(self):
         self.hook("UserPromptSubmit", prompt="Do a full design audit of the app.")
         self.assertEqual(self.stop("The design audit is running.", tasks=[{"type": "subagent", "id": "x"}]), {})

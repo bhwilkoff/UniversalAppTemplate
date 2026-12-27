@@ -20,6 +20,7 @@ class Ship(Case):
         self.git(root, "remote", "add", "origin", f"https://github.com/someone/{name}.git")
         self.version(root, version)
         self.git(root, "add", "-A")
+        self.git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
         return root
 
     def git(self, root, *args):

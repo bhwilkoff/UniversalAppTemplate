@@ -9,7 +9,7 @@ how often. A change to a screen does not merge until
   3. three readers can tell what the screen is mainly for, and would start with that;
   4. for each other thing, two of three readers who want what its row says someone came to do would tap it.
 
-`purpose.py read PICTURE --screen "NAME, DEVICE"` asks the readers. Each gets what a newcomer has: the picture, the device, the
+`purpose.py read PICTURE --screen "NAME, DEVICE"` asks the readers, and has layout.py look at how it is laid out. Each gets what a newcomer has: the picture, the device, the
 app's public one-line description as it stands on the main branch, and the names of what they tapped to get here. They get no
 tools, no settings, no project, no file name, no brief, and nothing else from the record, and a reading from a session that had
 a tool is refused. What the screen is for is asked before any goal is named, and each goal is asked of a new reader who hears of
@@ -61,7 +61,7 @@ PLATFORMS = {"web": ("web website browser", r"\.(?:html|css|m?js|tsx?|jsx)$"), "
              "TV": ("tv tvos roku television", rf"{SWIFT}|{KOTLIN}|\.(?:brs|xml)$|(?:^|/)tv\b.*\.(?:html|css|js)$"),
              "car": ("car carplay auto", rf"{SWIFT}|{KOTLIN}"), "watch": ("watch", rf"{SWIFT}|{KOTLIN}")}
 BIGGEST = 5_000_000
-SKELETON = ("## {name}\n\nFiles: the files that draw it\nFrom: what a person taps to get here, such as `Library > History`, or `open` for the first screen\n"
+SKELETON = ("## {name}\n\nFiles: the files that draw it\nViews: each screen in the code that this is about, as roster.py names it\nFrom: what a person taps to get here, such as `Library > History`, or `open` for the first screen\n"
             "For: what a person comes to this screen to do, in one line\n\n"
             "| Element | Who | Came to | How often | Owner |\n| --- | --- | --- | --- | --- |\n| the most used thing first |  |  |  |  |")
 # The first that a word of the screen's name names. A fixed list, so nothing else can be said through it.
@@ -164,6 +164,7 @@ def parse(text):
         out[name.strip().lower()] = {
             "name": name.strip(), "files": [f.strip().strip("`") for f in line("Files").split(",") if f.strip()],
             "from": line("From").strip("`* "), "purpose": line("For"), "rows": rows,
+            "views": [v.strip().strip("`") for v in line("Views").split(",") if v.strip().strip("`")], "never": line("Never on"),
             "sha": hashlib.sha256(json.dumps([2, line("For"), asked]).encode()).hexdigest()}
     return out
 
@@ -730,10 +731,15 @@ def unproven(text, base, said_by_owner=None):
     wrong = []
     for section in parse(text).values():
         fine = ruled(section, base, said_by_owner)
+        import grid
+        listed, quote = grid.never_line(section)
+        if section["never"] and not (listed and len(quote.split()) >= 4 and (
+                grid.never_line(parse(base).get(section["name"].lower())) == (listed, quote) or (said_by_owner or typed)(quote))):
+            wrong.append(f"the `Never on:` line of {section['name']}")
         wrong += [f"{section['name']}, {row['element']}" for n, row in enumerate(section["rows"], 1) if row["owner"] and n not in fine]
     if not wrong:
         return None
-    return (f"{RECORD} gives the owner's ruling on {screens.names(wrong)}, and it is not one. The Owner column holds the "
+    return (f"{RECORD} gives the owner's ruling on {screens.names(wrong)}, and it is not one. The Owner column and a `Never on:` line hold the "
             "owner's own words in quotes, at least four of them, naming the screen or the thing, as they typed them in a "
             "session on this computer. Otherwise leave it empty")
 
@@ -882,7 +888,10 @@ def main(argv=None):
         if held:
             print(f"Fix: {held}")
             return 1
+        import grid             # it reads this file
+        crooked, looked = grid.file(".", section, a.screen, a.picture)
         read, cost = readers(a.picture, app, device, section["from"])
+        cost += looked
         said, more = judge(read["picture"], section, read["seen"],
                            system_search=bool(platforms_of(a.screen) & {"iPhone", "iPad"}) and SEARCH_TAB.search(git("grep", "-hE", r"role: *\.search", "HEAD", "--", "*.swift")))
         things = rows_of(section, read["seen"], said)
@@ -903,6 +912,8 @@ def main(argv=None):
     if section["off"]:
         left = "; ".join(section["rows"][n - 1]["element"] for n in sorted(section["off"]))
         print(f"Not asked about here, because their On leaves this platform out: {left}. If one is on this screen, that is a finding.")
+    for line in crooked:
+        print(f"Fix: {line}.")
     for f in found:
         print(f"{'Owner ruled' if f[0] in excused else 'Fix'}: {told(f)}")
     if found:
@@ -913,7 +924,7 @@ def main(argv=None):
     if not app:
         print(untold(main_branch))
     print(f"Newcomers say it is for: {read['seen'][0]['screen_for']}\nIt cost ${cost:.3f}.")
-    return 1 if [f for f in found if f[0] not in excused] else 0
+    return 1 if crooked or [f for f in found if f[0] not in excused] else 0
 
 
 def slug(url):

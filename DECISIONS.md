@@ -1142,3 +1142,32 @@ wrongly; the reading names every row it did not ask about, and the reviewer look
 
 **Who was in the room, who gains, who pays:** the owner asked for tooling that reaches every app; builders and reviewers stop
 taking pictures that show nothing new; a merge reads one more page from GitHub for each commit.
+
+## 076 - Every screen passes on every device, from a list the code makes
+
+**Decision**: the fleet plugin reads an app's screens and its devices from the committed code, and each screen on each device is
+a pair that has passed or has not. A pair passes when a picture of it, made since the code last changed it, has no plain layout
+fault, and newcomers knew what the screen is for (073 and 074). No picture is a failure. A pull request merges when what it
+changed has passed on every device it runs on. A version goes to a store, and the owner is asked about it, when every pair
+has. An audit of the app is not finished before that. Nobody has to ask for any of this: the plugin's hooks and `merge.py` run it.
+
+**Why**: Ear Drama 1.3.29 reached TestFlight with a recording pane on the open iPhone Duo whose words and button lay flush
+against square cards, under a large empty top, beside a column it did not relate to. The owner, December 27, 2026: "The whole
+point of building this tooling is so that obvious things like terrible design doesn't get through." Every guard had passed
+it. The pull request said "Not seen: the open Duo" and merged. The auditing agent made its own list. The screen check asked
+whether someone had opened a picture, the purpose check asked about meaning and not layout, and the app's own pane check
+measured widths and never the words inside. The density rules were in a skill that no guard applied.
+
+**How to apply**: do not add a second system. `roster.py` lists, `layout.py` judges, `grid.py` keeps the count, and the
+purpose check, the screen check, the merge, the ship guard, and the brief ask it. A new way of opening a screen that
+`roster.py` does not know still puts the view on the list, because every live view that draws has to be under some screen.
+No screens found in an app is an error, never a pass. Two pages in `control/` hold the readers to account: when they miss the
+broken one, or fault the right one, no answer counts. Read both again, and the numbers here, when a model changes: 46 of 48
+pages broken on purpose were held, 0 of 42 right ones were, and the owner's own picture was held each time. Both misses were
+slight faults at phone width. The first answers about a picture stand, and a fault goes away only when the screen changes and
+the second look no longer sees it. A `Never on:` line needs the owner's words. What it cannot see: a state with no picture
+(empty, loading, recording), dark, larger text, and long names unless pictured, motion, taste, and whether a row is true.
+
+**Who was in the room, who gains, who pays:** the owner asked, more than once; people on the less common devices gain, since
+theirs were the screens nobody looked at; builders pay with a picture for each device, about $0.05 at API prices each, and an
+app with hundreds of open pairs waits to ship until they are looked at.

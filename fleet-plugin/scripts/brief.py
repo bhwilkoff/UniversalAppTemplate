@@ -403,6 +403,20 @@ def error_lines(session_id: str) -> list[str]:
             "A crashed guard allows the call; fix it."]
 
 
+def screen_line(root: str) -> list[str]:
+    """How many of the app's screens have passed, from the last count: making a new one takes longer than a brief has."""
+    if not root or not any(Path(root, f).is_file() for f in ("PARITY.md", "docs/SCREENS.md")):
+        return []
+    app = slug(git(root, "config", "--get", "remote.origin.url") or "").lower().split("/")[-1] or Path(root).name.lower()
+    last = common.read_json(common.state_dir() / "screens" / "grid" / f"{re.sub(r'[^A-Za-z0-9_-]', '', app)}.json", {}) or {}
+    how = f"  Each one, and why: `python3 {Path(__file__).resolve().parent / 'grid.py'}`"
+    if not last.get("all"):
+        return [f"Screens: never counted here, and nothing goes to a store until each has passed on every device.", how]
+    left = last["all"] - last["passed"]
+    return [f"Screens: {left} of {last['all']} pairs of a screen and a device have not passed (counted {clock(last['at'])}), and nothing "
+            f"goes to a store until they do.", how] if left else []
+
+
 # ------------------------------------------------------------------ next work
 
 def fleet_checkout() -> Path | None:
@@ -531,7 +545,7 @@ def brief(data: dict, force: bool = False) -> str:
                 (2, resource_line(not c or c["online"])),
                 (4, usage_line()),
                 (3, model_line(record["model"])), (1, work[:4] if compact else work[:12]),
-                (2, error_lines(session_id))]
+                (1, screen_line(top)), (2, error_lines(session_id))]
     if compact:
         sections = [(rank, lines if rank < 2 else lines[:1]) for rank, lines in sections if rank != 4]
     return fit(sections, COMPACT_LINES if compact else MAX_LINES)

@@ -26,7 +26,9 @@ findable by someone who wants it: a quiet control with a plain name or a standar
 added to pass a reading is one. A finding about looks alone is not a design review.
 Compare that with the screen's section in `docs/SCREENS.md`; a row that is not true, a goal nobody would say, or a `From` that
 is not the way here is a finding. Then run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen "NAME, DEVICE"` on each picture. Its `Fix:` lines are findings that hold the merge,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen "NAME, DEVICE"` on each picture, one for each device a changed view runs on
+(`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/grid.py" NAME` lists them, with the iPhone Duo open and closed). A device with no picture is a finding, and
+not a line under `Not seen`. Its `Fix:` lines, for the layout too, are findings that hold the merge,
 and so is a row it says went after readers missed the thing, or was not asked about because of its On, when you can still see the thing. Do not edit the record to clear them. If the builder read a
 picture with `--then` or `--further`, open that picture too, and check that it is what the control opens, or this screen further down.
 
@@ -48,7 +50,7 @@ Answer the control picture first, then every question in `docs/DESIGN-COPY-REVIE
 - `Holds the merge:` each level 2 or 3 problem, with where, the quoted expectation, and the fix.
 - `Later:` level 1 problems.
 - `My break:` the break, and whether a test noticed.
-- `Not seen:` every screen, size, theme, or state you had no picture of.
+- `Not seen:` every theme, text size, or state you had no picture of. A screen or a device goes under `Holds the merge:`.
 
 Say plainly when there is nothing to hold. Do not praise, and do not score.
 
