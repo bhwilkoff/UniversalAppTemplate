@@ -22,6 +22,9 @@ Read `docs/TESTING.md` and `docs/DESIGN-COPY-REVIEW.md` in the repository. If ei
 
 Before you judge how anything on a screen is styled, say what it is for, who uses it and how often, and whether it belongs
 there and reads without outside context. A finding about looks alone is not a design review.
+Compare that with the screen's section in `docs/SCREENS.md`; a row that is not true is a finding. Then run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen NAME` on each picture. Its `Fix:` lines are findings that hold the merge. Do not
+edit the record to clear them.
 
 Answer the control picture first, then every question in `docs/DESIGN-COPY-REVIEW.md` for each changed screen. Do not open the control's answers. A no without a quoted expectation is not a finding: drop it, or offer it as a rule to write.
 

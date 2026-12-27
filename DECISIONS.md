@@ -1061,3 +1061,26 @@ whether the judgment was good. Read the table, and look at one picture yourself.
 
 **Who was in the room, who gains, who pays:** the owner asked; people who use the apps stop meeting
 unstyled controls; every change to a screen costs one more agent and a set of pictures.
+
+## 073 - A changed screen shows what it is for
+
+**Decision**: an app keeps `docs/SCREENS.md`: for each screen, who uses each thing on it, what they came to do, and how
+often. A pull request that changes a screen does not merge until that section is whole, nothing rarely used stands above
+the main thing, and three readers given only the picture can tell what each thing is for and would start with the main
+one. `fleet-plugin/scripts/purpose.py` asks them. The owner's typed words excuse a row when they name it, and nothing else does.
+
+**Why**: the owner, December 26, 2026, of a "Code or link" box that had just been restyled by an agent with every design
+skill loaded: "There is no context for what a code or link is and it seems like a field that is already an afterthought
+even though it is the first thing on the screen." And: "We are building tooling that can guarantee purpose-built design."
+A skill, a picture, and a reviewer had all passed it, because each of them already knew what it was.
+
+**How to apply**: only the screens a pull request changes are asked about, so an app writes its record one screen at a
+time. A small model reads, because it is quick to be puzzled and it is given nothing else: the script starts it with no
+tools and refuses a reading from a session that had any. The larger model only matches words to rows. A picture's first
+readings stand, and the one that counts is of the picture the reviewer opened. A reader is sent no settings, folder, or
+date. Claude Code still adds the address of the signed-in account to its requests to Anthropic, as it does in every
+session, and has no switch for it. The check cannot know whether a row is true. `docs/images/judge/purpose-before.png` is the mistake, made
+again with other words, and `purpose-after.png` is the same screen put right; read both when a model changes.
+
+**Who was in the room, who gains, who pays:** the owner asked; people who open a screen for the first time gain; every
+changed screen costs a few written rows, about a minute, and about $0.05 at API prices for each picture.

@@ -23,6 +23,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import purpose  # noqa: E402
 import screens  # noqa: E402
 import skill_routes  # noqa: E402
 
@@ -185,7 +186,22 @@ def unseen_screens(repo, pr, router, files, commits, comments):
         return screens.seconds(gh(f"repos/{repo}/commits/{sha}")["commit"]["author"]["date"])
     named = named_in(router, [c["commit"]["message"] for c in commits] + [pr.get("body") or ""])
     dates = [(c["commit"]["author"]["date"], c["commit"]["committer"]["date"]) for c in commits]
-    return screens.hold(router, repo, pr, files, dates, named, comments, blob, date)
+    kept = []
+    why = screens.hold(router, repo, pr, files, dates, named, comments, blob, date, kept)
+    if why:
+        return (f"{why}\nEach screen also needs its section in {purpose.RECORD}, and a blind reading of each picture: "
+                f"`{purpose.command('PICTURE', 'its section')}`")
+    return purpose.hold(kept, record(repo, pr["head"]["sha"]), record(repo, pr["base"]["ref"]))
+
+
+def record(repo, ref):
+    """docs/SCREENS.md at a commit or branch, or nothing when it is not there."""
+    try:
+        return base64.b64decode(gh(f"repos/{repo}/contents/{purpose.RECORD}?ref={quote(ref)}").get("content") or "").decode(errors="replace")
+    except RuntimeError as err:
+        if "404" not in str(err):
+            raise
+        return ""
 
 
 def unread_skills(repo, pr):
@@ -205,6 +221,10 @@ def unread_skills(repo, pr):
     changed = changed_files(repo, pr)
     files = screen_files(repo, pr, router, changed)
     needed = [n for n in skills_needed(changed, router) if n[0] not in router.design]     # the screens check asks for those
+    if any(f["filename"] == purpose.RECORD for f in changed):       # with or without a screen, or a made-up ruling could go first
+        why = purpose.unproven(record(repo, head.get("sha") or ""), record(repo, pr["base"]["ref"]))
+        if why:
+            return why
     if not needed and not files:
         return None
     commits = pages(f"repos/{repo}/pulls/{pr['number']}/commits")

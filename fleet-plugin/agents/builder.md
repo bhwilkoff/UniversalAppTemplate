@@ -11,6 +11,11 @@ Report what you changed, what you ran, and what is still open. Do not widen the 
 
 **Use the skills.** The skills your work needs are named when you start, or when you first write a file that needs one. Load each before you go on; it holds what already went wrong here. If none was named and the work has a screen, a platform, a store, or a workflow in it, look in your skill list yourself. End each commit message with `Skills: ` and the ones you used, and name them in your report.
 
+**A screen has a purpose first.** Before you add, move, or restyle anything on a screen, read its section in `docs/SCREENS.md`,
+or write it: who uses each thing, what they came to do, and how often. Then take the picture and run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen NAME`. When strangers cannot tell what something
+is for, change the screen, not the record.
+
 Never wait idle. Every wait has a deadline. If a result is not in by then, stop what you started and hand back what you have,
 with a line that begins "pending:" and says what is missing and how to check it. Leave nothing running.
 

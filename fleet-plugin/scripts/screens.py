@@ -24,6 +24,7 @@ It adds context, denies, or asks an agent to go on; it never allows. It writes o
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -140,7 +141,7 @@ def opened(data):
         return
     session, agent = clean(data.get("session_id")), clean(data.get("agent_id"))
     add("opened", [{"at": time.time(), "session": session, "agent": agent, "type": data.get("agent_type") or "",
-                    "path": path, "made": os.stat(path).st_mtime, "skills": skills_of(session, agent),
+                    "path": path, "sha": hashlib.sha256(Path(path).read_bytes()).hexdigest(), "made": os.stat(path).st_mtime, "skills": skills_of(session, agent),
                     "about": sorted({f"{r}#{n}".lower() for r, n in PULL.findall(" ".join(brief_of(data)))}) if agent else []}])
 
 
@@ -220,11 +221,12 @@ def seconds(when):
     return dt.datetime.fromisoformat(str(when).replace("Z", "+00:00")).timestamp()
 
 
-def hold(router, repo, pr, files, commits, named, comments, blob, date):
+def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=None):
     """Why the screens in a pull request hold it, or None.
 
     files: {path: skill}. commits: [(author date, committer date)]. named: skills on its commits' and description's
-    `Skills:` lines. comments: insiders' texts, oldest first. blob(path, sha) and date(sha) read GitHub."""
+    `Skills:` lines. comments: insiders' texts, oldest first. blob(path, sha) and date(sha) read GitHub.
+    kept: a list that gets (file, screen, picture, look) for every picture that counted."""
     sha, now = pr["head"]["sha"], max(seconds(c) for _, c in commits) + 120
     start = min(seconds(a) for a, _ in commits) - BEFORE
     head, writes = pr["head"].get("ref"), {}
@@ -279,6 +281,8 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date):
                     return why
             if len({r["path"] for r in seen}) > 1:
                 return f"more than one opened picture is called {picture}, so the row needs more of its path"
+            if kept is not None:
+                kept.append((path, row["screen"], picture, seen[-1]))
         return None
 
     for text in comments:
