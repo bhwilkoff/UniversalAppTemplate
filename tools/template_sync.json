@@ -113,6 +113,10 @@
     ],
     "never": [
       {
+        "patterns": ["docs/SCREENS.md"],
+        "why": "Each repository's own record of what its screens are for; an app writes it from docs/templates/SCREENS-template.md."
+      },
+      {
         "patterns": [".claude/skills/**", ".agents/skills/**"],
         "exclude": [".claude/skills/ui-ux-pro-max/**", ".claude/skills/frontend-design/**", ".claude/skills/killer-ui/**", ".claude/skills/OUTSIDE-SKILLS.json", ".agents/skills/template-skills/**"],
         "why": "The owner's skills reach apps through the skills plugin (decision 14 in docs/research/fleet-plan.md), never as copies."

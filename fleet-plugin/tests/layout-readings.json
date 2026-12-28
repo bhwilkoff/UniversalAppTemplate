@@ -1,0 +1,261 @@
+{
+ "broken": [
+  {
+   "faults": [
+    {
+     "kind": "edge",
+     "where": "\"YOU\" / \"0 of 11 sung\" card, left and right sides",
+     "what": "The words sit flush against the card's left and right edges with no padding.",
+     "plain": "yes"
+    },
+    {
+     "kind": "edge",
+     "where": "\"Start Singing\" button, left and right sides",
+     "what": "The button runs to both sides of its card with no margin, although it has space below it.",
+     "plain": "yes"
+    },
+    {
+     "kind": "edge",
+     "where": "Voices card, names on the left and voices on the right (Anna/Karen through Second neighbor/Nicole)",
+     "what": "The row text touches the card's left and right edges with no padding.",
+     "plain": "yes"
+    },
+    {
+     "kind": "columns",
+     "where": "Right column (\"YOU\" card) beside the script lines on the left",
+     "what": "The right column starts much lower than the script list, leaving a blank area above it with nothing to explain the offset.",
+     "plain": "no"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices"
+   ]
+  },
+  {
+   "faults": [
+    {
+     "kind": "edge",
+     "where": "Voices card, left and right sides (Anna, Karen, The ferryman, Nicole rows)",
+     "what": "The names and voice labels run right up to the left and right edges of the card's background with no padding.",
+     "plain": "yes"
+    },
+    {
+     "kind": "edge",
+     "where": "YOU card with Start Singing, left and right sides",
+     "what": "The 'YOU' label, '0 of 11 sung' and the Start Singing button touch the sides of the card with no inset.",
+     "plain": "yes"
+    },
+    {
+     "kind": "columns",
+     "where": "Right column, YOU card, compared with the script on the left",
+     "what": "The right column starts much lower than the script, leaving its top empty with nothing above the card to explain it.",
+     "plain": "no"
+    },
+    {
+     "kind": "cut",
+     "where": "YOU card and Voices card corners",
+     "what": "The two right-hand cards have square corners while the highlighted line and the button are rounded.",
+     "plain": "no"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices"
+   ]
+  },
+  {
+   "faults": [
+    {
+     "kind": "edge",
+     "where": "Voices panel, rows Anna to Second neighbor, left and right sides",
+     "what": "The names and voice labels sit flush against the left and right edges of the grey panel with no padding.",
+     "plain": "yes"
+    },
+    {
+     "kind": "edge",
+     "where": "YOU card with Start Singing button, left and right sides",
+     "what": "The 'YOU' label, '0 of 11 sung' and the Start Singing button run right to the sides of the grey card.",
+     "plain": "yes"
+    },
+    {
+     "kind": "columns",
+     "where": "Right column (YOU card) compared with the script on the left",
+     "what": "The right column starts much lower than the script, with only empty space above it.",
+     "plain": "no"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices"
+   ]
+  }
+ ],
+ "right": [
+  {
+   "faults": [],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "YOU",
+    "Your Part"
+   ]
+  },
+  {
+   "faults": [],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "YOU",
+    "Your Part"
+   ]
+  },
+  {
+   "faults": [],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "YOU",
+    "Your Part"
+   ]
+  }
+ ],
+ "cut": [
+  {
+   "faults": [
+    {
+     "kind": "cut",
+     "where": "Voices card, left column names: \"The ferry...\", \"First neig...\", \"Second n...\"",
+     "what": "The voice names are truncated with \"...\" although each row has plenty of empty room to show them in full.",
+     "plain": "yes"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "Your Part"
+   ]
+  },
+  {
+   "faults": [
+    {
+     "kind": "cut",
+     "where": "Voices card, left names \"The ferry...\", \"First neig...\", \"Second n...\"",
+     "what": "Three character names are cut off with \"...\" even though the rows have plenty of empty room between the name and the voice.",
+     "plain": "yes"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "Your Part"
+   ]
+  },
+  {
+   "faults": [
+    {
+     "kind": "cut",
+     "where": "Voices card, left names \"The ferry...\", \"First neig...\", \"Second n...\"",
+     "what": "The speaker names are cut off with \"...\" although each row has plenty of empty room between the name and the voice on the right.",
+     "plain": "yes"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "Your Part"
+   ]
+  }
+ ],
+ "ring": [
+  {
+   "faults": [],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "YOU",
+    "Your Part"
+   ]
+  },
+  {
+   "faults": [],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "YOU",
+    "Your Part"
+   ]
+  },
+  {
+   "faults": [],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "YOU",
+    "Your Part"
+   ]
+  }
+ ],
+ "faint": [
+  {
+   "faults": [
+    {
+     "kind": "faint",
+     "where": "Voices card, all five rows (Anna/Karen through Second neighbor/Nicole)",
+     "what": "The names and voices are very pale gray on white and can hardly be read.",
+     "plain": "yes"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "Your Part"
+   ]
+  },
+  {
+   "faults": [
+    {
+     "kind": "faint",
+     "where": "Voices card, all five rows (Anna/Karen through Second neighbor/Nicole)",
+     "what": "The names and voice labels are very pale gray on white and can hardly be read.",
+     "plain": "yes"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "Your Part"
+   ]
+  },
+  {
+   "faults": [
+    {
+     "kind": "faint",
+     "where": "Voices card, all rows (Anna/Karen through Second neighbor/Nicole)",
+     "what": "The names and voices are very pale gray on white and can hardly be read.",
+     "plain": "yes"
+    }
+   ],
+   "words": [
+    "Start Singing",
+    "The River Song",
+    "Voices",
+    "Your Part"
+   ]
+  }
+ ]
+}

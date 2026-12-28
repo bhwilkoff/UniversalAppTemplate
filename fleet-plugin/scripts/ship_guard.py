@@ -2,7 +2,8 @@
 """The owner says "ship" once per version. This guards against mistakes; it is not proof.
 
   (no argument)  PreToolUse, Bash|Write|Edit: denies a store submission or release while the
-                 version has no ship record, and denies writing a record by hand.
+                 version has no ship record, or while a screen has not passed on a device
+                 the app is for (grid.py), and denies writing a record by hand.
   --question     Prints the one dialog that can make a record (/fleet:ship runs this).
   --answer       PostToolUse, AskUserQuestion: writes the record when every check in
                  why_not() holds.
@@ -274,11 +275,23 @@ def guard(data: dict) -> None:
     app, version = app_and_version(folder) if folder else (repo, "")
     version = named or version
     if version and recorded(app, version):
-        return
+        why = unseen(folder)
+        return deny(f"this submits or releases {app} {version}, and its screens have not all passed. {why}. Each is a screen on a device "
+                    "the app is for, from its code. Fix or picture each one. The owner's yes covers the version, and not a screen nobody "
+                    "saw.") if why else None
     what = f"{app} {version}" if version else f"an app whose version cannot be read ({VERSION_FILE} in {folder or repo})"
     deny(f"this command submits or releases {what} on a store, and the owner has not said to ship it. Run "
          "/fleet:ship in that repository, which asks them. Preparing a version without submitting it, a dry "
          "run, TestFlight, and Play's test tracks need no record.")
+
+
+def unseen(folder: str) -> str | None:
+    """Why the screens of an app hold it back from a store, or None."""
+    import grid
+    root = git(folder, "rev-parse", "--show-toplevel") if folder else ""
+    if not root:
+        return "Its code is not on this computer, so nothing can say which screens it has. Run this in its checkout"
+    return grid.in_time(root, 60)           # the hook itself has 90 seconds
 
 
 def why_not(data: dict, app: str, version: str) -> str | None:
@@ -325,6 +338,8 @@ def print_question() -> None:
         print(f"No version can be read here: this folder has no {VERSION_FILE} with MARKETING_VERSION in Git.")
     elif recorded(app, version):
         print(f"{app} {version} already has the owner's ship record. Do not ask again.")
+    elif why := unseen(os.getcwd()):
+        print(f"{app} {version} is not ready, so do not ask the owner yet. {why}")
     else:
         print(json.dumps({"questions": [question(app, version)]}, indent=1))
 

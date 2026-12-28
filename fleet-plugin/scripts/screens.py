@@ -9,13 +9,15 @@ The answers come from what the hooks see, never from a sentence that says so:
   --report                 PreToolUse SubagentHandback, and SubagentStop: an agent asked for one hands back its table
   --stop                   Stop: the session that was asked reports it
 
+grid.py holds the list of screens, read from the code, and every device each one is for. A pair of the two with no picture has
+failed. An audit of the app is not finished, and no version goes to a store, until every pair has passed.
+
 merge.py calls hold(): the last person to change a screen had a design skill loaded, and someone else, with one
 loaded, was sent to
 this pull request and opened a picture of it made after the change. The table that ties pictures to files is a comment on the
 pull request; every row of it is checked against the record.
 
-What no hook can tell: whether the picture shows the screen its row names, whether the list names every screen, and
-whether the judgment was any good.
+What no hook can tell: whether a table's own words are true, and whether a screen that has no plain fault is a good design.
 
 It adds context, denies, or asks an agent to go on; it never allows. It writes only under
 ~/.humanshaped/fleet/screens/, makes no network call, and writes no prompt text. A crash allows the call
@@ -41,6 +43,9 @@ ROTATE = 5_000_000
 DRAWN = re.compile(r"\.svg$|(?:^|/)design-tokens\.json$")      # draws a screen, and is not source code
 ASKS = 2                        # how often an unfinished audit is sent back
 OWED_FOR = 24 * 3600
+ONE = re.compile(r"[\w.-]*#\d+\b|/pull/\d+|\bpull request\b|\b(?:this|that|the|one|a)\W+(?:[\w'’-]+\W+){0,3}(?:screen|sheet|page|view|pane|panel|window|dialog|popover|button|picture)\b(?!s)"
+                 r"|\.(?:swift|kt|html|css|m?js|png|jpe?g)\b", re.I)          # an audit of one thing, and not of the app
+ALL = re.compile(r"\b(?:every|each|all|whole|entire|full|complete)\b", re.I)
 BEFORE = 2 * 86400              # work on any other branch this long before the first commit may be the pull request's
 PULL = re.compile(r"([\w.-]+/[\w.-]+)(?:#|/pull/)(\d+)\b")
 TABLE = ("| Screen | Files | Picture | Verdict |\n| --- | --- | --- | --- |\n"
@@ -221,17 +226,21 @@ def seconds(when):
     return dt.datetime.fromisoformat(str(when).replace("Z", "+00:00")).timestamp()
 
 
-def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=None):
+def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=None, changes=lambda path, at: None):
     """Why the screens in a pull request hold it, or None.
 
     files: {path: skill}. commits: [(author date, committer date)]. named: skills on its commits' and description's
     `Skills:` lines. comments: insiders' texts, oldest first. blob(path, sha) and date(sha) read GitHub.
-    kept: a list that gets (file, screen, picture, look) for every picture that counted."""
+    kept: a list that gets (file, screen, picture, look) for every picture that counted.
+    changes(path, sha): {commit: (author date, committer date)} of the pull request's own changes to a file up to a commit,
+    without what a merge only brought in from the base branch, or None when that is not known."""
     sha, now = pr["head"]["sha"], max(seconds(c) for _, c in commits) + 120
     start = min(seconds(a) for a, _ in commits) - BEFORE
     head, writes = pr["head"].get("ref"), {}
+    # A write after the last commit that changed the file is not in this pull request.
+    until = {path: max((c for _, c in (changes(path, sha) or {}).values()), default=now - 120) + 120 for path in files}
     for row in rows("wrote"):       # on any branch: work is merged locally, and pushed under another name
-        if (same_repo(row.get("repo"), repo) and row.get("path") in files and row["at"] <= now
+        if (same_repo(row.get("repo"), repo) and row.get("path") in files and row["at"] <= until[row["path"]]
                 and (row.get("branch") == head or row["at"] >= start)):
             writes.setdefault(row["path"], []).append(row)
 
@@ -263,9 +272,9 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=Non
             return f"it has a finding to fix: {row['note'][:120]}"
         if not row["verdict"]:
             return "its row has no verdict"
-        if path not in writes and at not in made:
-            made[at] = date(at)
-        since = writes[path][-1]["at"] if path in writes else made[at]
+        if path not in writes and (path, at) not in made:
+            made[path, at] = max((a for a, _ in (changes(path, at) or {}).values()), default=0) or date(at)
+        since = writes[path][-1]["at"] if path in writes else made[path, at]
         every = row["pictures"]
         for picture in every:
             seen = [r for r in looks if shows(picture, r["path"])]
@@ -293,7 +302,8 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=Non
 
     def as_it_is(path, at):
         if (path, at) not in same:
-            same[path, at] = sha.startswith(at) or blob(path, at) == blob(path, sha)
+            same[path, at] = (sha.startswith(at) or blob(path, at) == blob(path, sha)
+                              or bool(changes(path, at)) and changes(path, at) == changes(path, sha))
         return same[path, at]
 
     for path, skill in files.items():
@@ -400,18 +410,33 @@ def owed_file(session, agent=""):
     return base() / "owed" / f"{clean(session) or 'none'}-{clean(agent) or 'main'}.json"
 
 
+WHOLE = (f"The list of screens comes from the code, and not from whoever audits: `python3 {Path(__file__).resolve().parent / 'grid.py'}` "
+         "prints every screen on every device the app is for, and why each has not passed. This is an audit of the app, so it is not "
+         "finished while any is left. Take the pictures with the app's own launch doors and capture tools, and file each with the command it names.")
+
+
+def unfinished(cwd):
+    """What the grid says of an audit of the whole app: a line about what is left, or None when every pair has passed."""
+    import grid             # it reads this file
+    root = skill_routes.repository(cwd or ".")
+    if not root:
+        return None
+    return grid.in_time(root, 30)           # the hook itself has 60 seconds
+
+
 def asked(data):
     text = data.get("prompt") or ""
     if text.startswith(("<", "/", "!", "This session is being continued")) or not asks(text):
         return
-    common.write_json(owed_file(data.get("session_id")), {"at": time.time(), "asked": 0})
+    app = bool(ALL.search(text) or not ONE.search(text))
+    common.write_json(owed_file(data.get("session_id")), {"at": time.time(), "asked": 0, "app": app})
     for old in (base() / "owed").glob("*.json"):
         if time.time() - old.stat().st_mtime > OWED_FOR:
             old.unlink(missing_ok=True)
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": (
-        "This asks for a design audit or review. It is finished when it ends in this table, from you or from an agent "
+        "This asks for a design audit or review. It ends in this table, from you or from an agent "
         f"you launch for it (fleet:designer):\n{TABLE}\n{RULES} The rows are checked against the pictures that were "
-        "opened, and the person is shown the count. An answer that is not an audit has the line `Not a design audit: ` and why.")}}))
+        f"opened, and the person is shown the count. {WHOLE + ' ' if app else ''}An answer that is not an audit has the line `Not a design audit: ` and why.")}}))
 
 
 def send_back(wrong):
@@ -489,9 +514,16 @@ def stop(data):
     working = any(isinstance(t, dict) and t.get("type") in ("subagent", "workflow") for t in data.get("background_tasks") or [])
     if working or (not record and not SPEAKS.search(text)):
         return                                      # not reported yet, so still owed
-    if record:
+    left = unfinished(data.get("cwd")) if record and owed.get("app") else None
+    if record and not left:
         file.unlink(missing_ok=True)
         return print(json.dumps({"systemMessage": told(record, drawn(router, data.get("cwd")))}))
+    if record:                  # it stays owed, so every later report of it carries the count
+        common.write_json(file, {**owed, "asked": owed.get("asked", 0) + 1})
+        if owed.get("asked", 0) < ASKS:
+            return print(json.dumps({"decision": "block", "reason": (
+                f"Fleet: this audit of the app is not finished. {left}. {WHOLE} If you must stop here, say that it is not finished, and how many are left.")}))
+        return print(json.dumps({"systemMessage": f"The design audit is NOT finished, whatever the answer says. {left}."}))
     if owed.get("asked", 0) < ASKS:
         common.write_json(file, {**owed, "asked": owed.get("asked", 0) + 1})
         return print(json.dumps({"decision": "block", "reason": send_back(wrong)}))

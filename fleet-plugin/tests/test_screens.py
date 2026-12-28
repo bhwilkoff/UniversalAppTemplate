@@ -102,6 +102,29 @@ class Screens(Case):
             self.assertEqual((row["repo"], row["branch"], row["agent"], row["path"], row["skills"]),
                              ("o/r", branch, "b1", "js/read.js", [DESIGN]))
 
+    # MEASURES (function): a script that only names a screen's file, as one that writes docs/SCREENS.md does, is not taken for its writer, and one that
+    # writes it is, however it is written; when that cannot be told, every file it names counts
+    # IF RED (3): stop the release; a reviewer who wrote the record would lose their looks, or a builder could pass as one
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `out += LIT.findall(b) if sure is None else sure` -> `out += LIT.findall(b)`
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `out += LIT.findall(b) if sure is None else sure` -> `out += sure or []`
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `    if not out or None in out or any(` -> `    if any(`
+    def test_a_file_that_is_only_named_is_not_written(self):
+        self.loaded("b1", DESIGN, "web-platform-patterns")
+        record = "p = 'docs/SCREENS.md'\nrows = [('Sing', 'js/read.js')]\nopen(p, 'w').write(str(rows))"
+        for script, writes in (
+                (record, False), ("from pathlib import Path\nf = 'js/read.js'\nPath('docs/SCREENS.md').write_text('Files: ' + f)", False),
+                (record + "\nfor q in ('js/read.js', 'js/b.js'):\n    open(q, mode='a').write('x')", True),
+                ("import pathlib\n(pathlib.Path('js') / 'read.js').write_text('x')", True),
+                (record + "\ndef put(f):\n    open(f, 'w').write('x')\nput('js/read.js')", True),
+                (record + "\nimport shutil\nshutil.copy('/tmp/x.js', 'js/read.js')", True),
+                (record + "\nimport os\nos.replace('/tmp/x.js', 'js/read.js')", True),
+                (record + "\nw = open\nw('js/read.js', 'w')", True),
+                ("const fs = require('fs'); fs.writeFileSync('js/read.js', 'x')", True)):
+            (self.state / "screens" / "wrote.jsonl").unlink(missing_ok=True)
+            self.script("skill_guard.py", {"session_id": "s1", "agent_id": "b1", "cwd": str(self.repo), "tool_name": "Bash",
+                                           "tool_input": {"command": f"python3 - <<'E'\n{script}\nE"}}, "--write")
+            self.assertEqual("js/read.js" in [r["path"] for r in self.rows("wrote")], writes, script)
+
     # MEASURES (function): a checkout whose remote uses an SSH alias, or no remote, is still known as its repository
     # IF RED (3): stop the release; its builder would be a stranger, and their own look would count
     # SEEN RED: fleet-plugin/scripts/screens.py: `\S*[:/]([^/:\s]+/[^/\s]+?)` -> `\S*github\.com[:/]([^/:\s]+/[^/\s]+?)`
@@ -190,6 +213,7 @@ class Screens(Case):
             (self.repo / name).parent.mkdir()
             (self.repo / name).write_text("x")
         subprocess.run(["git", "-C", str(self.repo), "add", "."], env=self.env, check=True)
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], env=self.env, check=True)
         told = decision(self.hook("UserPromptSubmit", prompt="Do a full design audit of the app."))[1]
         self.assertIn("| Screen | Files | Picture | Verdict |", told or "")
         self.brief("Audit every screen.")
@@ -203,7 +227,7 @@ class Screens(Case):
 
     # MEASURES (feature): a session asked for an audit that reports one with no graded screens is sent back, and then the person is told
     # IF RED (3): stop the release; "full design audit" would again mean nobody looked
-    # SEEN RED: fleet-plugin/scripts/screens.py: `    if owed.get("asked", 0) < ASKS:` -> `    if False:`
+    # SEEN RED: fleet-plugin/scripts/screens.py: `    if working or (not record and not SPEAKS.search(text)):` -> `    if working or not record:`
     def test_a_session_cannot_call_it_done(self):
         self.hook("UserPromptSubmit", prompt="Do a full design audit of the app.")
         self.assertEqual(self.stop("The design audit is running.", tasks=[{"type": "subagent", "id": "x"}]), {})

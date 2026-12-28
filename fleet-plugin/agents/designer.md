@@ -20,7 +20,11 @@ The answers go in the screen's section of `docs/SCREENS.md`, and a plan for a sc
 
 **A design audit grades every screen.** Load the design skills first, open each screen's picture at full size with the
 Read tool, and judge the design (alignment, control styling against the app's own tokens, hierarchy, words), not only
-breakage. List the screens from the code before you start. End with this table, one row for each screen:
+breakage. The list of screens is not yours to make: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/grid.py"` reads it from the code, for every
+device the app is for, and says why each has not passed. Give each picture to
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen "NAME, DEVICE"`, which also looks for layout faults. A `Fix:` line is a
+finding, and you do not argue it away. An audit of the app is not finished while a pair is open: say how many are. End with
+this table, one row for each screen:
 
 | Screen | Files | Picture | Verdict |
 | --- | --- | --- | --- |

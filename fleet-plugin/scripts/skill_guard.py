@@ -16,6 +16,7 @@ and the owner's guards-off file turns it off.
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -24,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import time
+import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -63,6 +65,102 @@ def pick(groups):
 QUOTED = re.compile(r""""(?:\\.|[^"\\\n])*"|'[^'\n]*'""")
 
 
+PLAIN = set("ast base64 collections csv datetime functools glob hashlib html io itertools json math os pathlib random re string struct sys "
+            "textwrap time typing unicodedata".split())      # modules that write no file but through open() and Path
+READS = {"path", "environ", "getcwd", "listdir", "walk", "makedirs", "stat", "sep", "linesep"}      # what of os writes no file
+
+
+def targets(body):
+    """The files a Python script writes, or None unless every one of them can be told from its text."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")             # about the script's own backslashes
+            nodes = list(ast.walk(ast.parse(body)))
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    called = {id(n.func) for n in nodes if isinstance(n, ast.Call)}
+    given, hidden = {}, set()
+
+    def give(target, values):
+        if isinstance(target, ast.Name) and values is not None:
+            given.setdefault(target.id, []).extend(values)
+        else:
+            hidden.update(n.id for n in ast.walk(target) if isinstance(n, ast.Name))
+
+    for n in nodes:
+        if isinstance(n, (ast.Import, ast.ImportFrom)):
+            names = [n.module or ""] if isinstance(n, ast.ImportFrom) else [a.name for a in n.names]
+            if any(x.split(".")[0] not in PLAIN for x in names) or isinstance(n, ast.ImportFrom) and n.module == "os":
+                return None
+            hidden.update((a.asname or a.name).split(".")[0] for a in n.names)
+            if any(a.asname for a in n.names):
+                return None
+        elif isinstance(n, ast.Assign):
+            for target in n.targets:
+                give(target, [n.value])
+        elif isinstance(n, (ast.For, ast.comprehension)):
+            give(n.target, n.iter.elts if isinstance(n.iter, (ast.Tuple, ast.List)) else None)
+        elif isinstance(n, ast.arg):
+            hidden.add(n.arg)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            hidden.add(n.name)
+        elif isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load):
+            given.setdefault(n.id, [])
+        if isinstance(n, (ast.AugAssign, ast.AnnAssign, ast.NamedExpr, ast.withitem)):
+            hidden.update(x.id for x in ast.walk(n) if isinstance(x, ast.Name) and not isinstance(x.ctx, ast.Load))
+
+    def said(n, deep=0):
+        """Every text an expression can be, or None."""
+        if deep > 9:
+            return None
+        if isinstance(n, ast.Constant):
+            return {n.value} if isinstance(n.value, str) else None
+        if isinstance(n, ast.Name):
+            found = None if n.id in hidden or not given.get(n.id) else [said(v, deep + 1) for v in given[n.id]]
+            return None if found is None or None in found else set().union(*found)
+        if isinstance(n, ast.Call) and not n.keywords and len(n.args) == 1 and ast.unparse(n.func) in ("Path", "pathlib.Path"):
+            return said(n.args[0], deep + 1)
+        if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Div, ast.Add)):
+            left, right = said(n.left, deep + 1), said(n.right, deep + 1)
+            join = os.path.join if isinstance(n.op, ast.Div) else str.__add__
+            return None if left is None or right is None else {join(a, b) for a in left for b in right}
+        return None
+
+    out = []
+    for n in nodes:
+        name = n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else ""
+        if name in ("open", "write_text", "write_bytes") and id(n) not in called and isinstance(n.ctx, ast.Load):
+            return None                                 # passed on under another name
+        if name in ("exec", "eval", "compile", "getattr", "globals", "vars", "__import__", "rename", "fdopen", "chdir", "modules"):
+            if not (name == "compile" and isinstance(n, ast.Attribute)):
+                return None
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "os" and n.attr not in READS:
+            return None
+        if not isinstance(n, ast.Call):
+            continue
+        way = n.func.attr if isinstance(n.func, ast.Attribute) else n.func.id if isinstance(n.func, ast.Name) else ""
+        if way.startswith("writeFile") or way == "replace" and len(n.args) + len(n.keywords) == 1:     # JavaScript, and Path.replace
+            return None
+        if way in ("write_text", "write_bytes"):
+            out.append(said(n.func.value))
+        elif way == "open":
+            alone = isinstance(n.func, ast.Name) or ast.unparse(n.func) == "io.open"
+            args = n.args[1:] if alone else n.args
+            mode = next((k.value for k in n.keywords if k.arg == "mode"), args[0] if args else ast.Constant("r"))
+            if any(k.arg in (None, "file", "opener") for k in n.keywords) or any(isinstance(a, ast.Starred) for a in n.args) or not isinstance(mode, ast.Constant):
+                return None
+            if set(str(mode.value)) & set("wax+"):
+                out.append((said(n.args[0]) if n.args else None) if alone else said(n.func.value))
+    if not out or None in out or any(set("$`") & set(x) for found in out for x in found):
+        return None
+    return sorted(set().union(*out))
+
+
+def inline(quoted):
+    """The script in a `python3 -c` argument, without its quotes."""
+    return re.sub(r'\\(["\\$`])', r"\1", quoted[1:-1]) if quoted[0] == '"' else quoted[1:-1]
+
+
 def writes(cmd):
     """The files a shell command writes, as it names them. A guess: it reads the line, it does not run it."""
     out = []
@@ -83,10 +181,11 @@ def writes(cmd):
         if len(w) > 1:
             d = w[-1]
             out += [d] if FILE.search(d) else [d.rstrip('/') + '/' + x.rsplit('/', 1)[-1] for x in w[:-1]]
-    for b in bodies + INLINE.findall(shell):
+    for b, script in [(b, b) for b in bodies] + [(b, inline(b)) for b in INLINE.findall(shell)]:
         out += [a or c for a, c in DIFF.findall(b)]
-        if SCRIPT.search(b):
-            out += LIT.findall(b)
+        if SCRIPT.search(b):                      # a file it only names, in a record or a table, is not one it writes
+            sure = targets(script)
+            out += LIT.findall(b) if sure is None else sure
     return list(dict.fromkeys(x.strip() for x in out                     # a name with a variable is not known
                               if FILE.search(x) and not x.startswith(('/dev/', '&')) and not set('$`') & set(x)))
 

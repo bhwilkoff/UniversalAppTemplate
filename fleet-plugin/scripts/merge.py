@@ -7,7 +7,7 @@ the signed-in `gh`, then squash-merges the exact commit it read. Nothing merges 
 a workflow's last run on the base branch failed, only a pull request that passes that workflow may
 merge, or one let through by name with --fixes for a workflow that runs only after a merge. Nor does a
 change merge when nobody who worked on it loaded the skills its files need (routes.json), or when it
-changes a screen and nobody but its builder looked at the result (screens.py).
+changes a screen and nobody but its builder looked at the result (screens.py), or it did not pass on every device the app is for (grid.py).
 
     python3 merge.py for-pr 12 -R owner/name    # say which skills a pull request needs; merges nothing
 """
@@ -18,11 +18,13 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import grid  # noqa: E402
 import purpose  # noqa: E402
 import screens  # noqa: E402
 import skill_routes  # noqa: E402
@@ -34,6 +36,7 @@ RED = {"failure", "timed_out", "startup_failure"}
 HARNESS = {"Set up job", "Complete job"}     # steps GitHub adds itself
 RERUN_DAYS = 30                              # GitHub cannot run an older run again
 SKILLS_LINE = re.compile(r"^Skills:[ \t]*(.+)$", re.M)
+MOST_COMMITS = 250                           # GitHub lists no more of a pull request's commits
 MIN_LINES = 5                                # a smaller change to one kind of file asks for no skill
 
 
@@ -172,6 +175,59 @@ def screen_files(repo, pr, router, changed):
     return {path: skill for path, skill in found.items() if where(skill)}
 
 
+def own_changes(repo, commits):
+    """changes(path, sha) for screens.hold: which of the pull request's commits, up to one of them, changed a file. A merge
+    of the base branch that Git makes by itself changed nothing of the pull request's: what it brings was looked at there."""
+    mine = {c["sha"]: c for c in commits}
+    parents = {sha: [p["sha"] for p in c.get("parents") or []] for sha, c in mine.items()}
+    files, bases, by_itself = {}, {}, {}
+
+    def text(path, sha):
+        found = gh(f"repos/{repo}/contents/{quote(path)}?ref={sha}")
+        if found.get("encoding") != "base64":           # too large to be sent
+            raise RuntimeError(f"{path} cannot be read")
+        return base64.b64decode(found["content"])
+
+    def merged_cleanly(path, sha):
+        ours, theirs = parents[sha]
+        try:
+            if sha not in bases:
+                bases[sha] = gh(f"repos/{repo}/compare/{ours}...{theirs}")["merge_base_commit"]["sha"]
+            with tempfile.TemporaryDirectory() as folder:
+                names = [str(Path(folder) / n) for n in ("ours", "base", "theirs")]
+                for name, at in zip(names, (ours, bases[sha], theirs)):
+                    Path(name).write_bytes(text(path, at))
+                done = subprocess.run(["git", "merge-file", "-p", *names], capture_output=True, timeout=30)
+            return done.returncode == 0 and done.stdout == text(path, sha)
+        except RuntimeError:                            # not in one of them
+            return False
+
+    def changed(path, sha):
+        if sha not in files:
+            files[sha] = {n for f in pages(f"repos/{repo}/commits/{sha}", "files") for n in (f["filename"], f.get("previous_filename"))}
+        if path not in files[sha]:
+            return False
+        if len(parents[sha]) != 2 or sum(p in mine for p in parents[sha]) != 1:
+            return True
+        if (path, sha) not in by_itself:
+            by_itself[path, sha] = merged_cleanly(path, sha)
+        return not by_itself[path, sha]
+
+    def changes(path, at):
+        found = [sha for sha in mine if sha.startswith(at)]
+        if len(found) != 1 or len(mine) >= MOST_COMMITS or not all(parents.values()):
+            return None
+        before, todo = set(), found
+        while todo:
+            sha = todo.pop()
+            if sha in mine and sha not in before:
+                before.add(sha)
+                todo += parents[sha]
+        when = lambda sha, who: screens.seconds(mine[sha]["commit"][who]["date"])
+        return {sha: (when(sha, "author"), when(sha, "committer")) for sha in before if changed(path, sha)}
+    return changes
+
+
 def unseen_screens(repo, pr, router, files, commits, comments):
     """Why the screens hold the pull request, or None."""
     def blob(path, sha):
@@ -187,7 +243,8 @@ def unseen_screens(repo, pr, router, files, commits, comments):
     named = named_in(router, [c["commit"]["message"] for c in commits] + [pr.get("body") or ""])
     dates = [(c["commit"]["author"]["date"], c["commit"]["committer"]["date"]) for c in commits]
     kept = []
-    why = screens.hold(router, repo, pr, files, dates, named, comments, blob, date, kept)
+    why = screens.hold(router, repo, pr, files, dates, named, comments, blob, date, kept,
+                       own_changes(repo, commits))
     if why:
         return (f"{why}\nEach screen also needs its section in {purpose.RECORD}, and a blind reading of each picture: "
                 f"`{purpose.command('PICTURE', 'ITS SECTION, DEVICE')}`")
@@ -195,8 +252,14 @@ def unseen_screens(repo, pr, router, files, commits, comments):
     app = purpose.one_line(lambda path: record(repo, base, path))
     if kept and not app:
         print(purpose.untold(base))
-    return purpose.hold(kept, record(repo, pr["head"]["sha"]), record(repo, base), repo=repo.lower(), app=app,
-                        branch=pr["head"].get("ref") or "")
+    ours, main = record(repo, pr["head"]["sha"]), record(repo, base)
+    return (purpose.hold(kept, ours, main, repo=repo.lower(), app=app, branch=pr["head"].get("ref") or "")
+            or grid.holds(repo, forked(repo, pr), pr["head"]["sha"], files, purpose.parse(ours), purpose.parse(main)))
+
+
+def forked(repo, pr):
+    """The commit a pull request started from, or last took from its base branch."""
+    return gh(f"repos/{repo}/compare/{quote(pr['base']['ref'])}...{pr['head']['sha']}")["merge_base_commit"]["sha"]
 
 
 def record(repo, ref, path=purpose.RECORD):

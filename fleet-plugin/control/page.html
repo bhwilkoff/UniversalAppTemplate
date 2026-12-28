@@ -1,0 +1,24 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Sing</title><style>
+:root{--bg:#101114;--card:#1d1f24;--ink:#f3f3f5;--dim:#a5a8b0;--line:#33363d;--key:#7fb0ff}
+.light{--bg:#f3f3f7;--card:#fff;--ink:#16171a;--dim:#62656d;--line:#e2e3e8;--key:#1f5fd0}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif;height:100vh;overflow:hidden}
+main{display:grid;grid-template-columns:1.35fr 1fr;height:100%;gap:24px;padding:28px}
+h1{font-size:26px;margin-bottom:18px}h2{font-size:15px;color:var(--dim);margin:22px 0 8px}
+.verse{padding:12px 16px;border-radius:12px}.verse b{display:block;font-size:14px;color:var(--key)}.verse.now{background:var(--card)}
+.card{background:var(--card);border-radius:14px;padding:16px;overflow:hidden}.row{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}.row:first-child{border:0}
+.row span:last-child{color:var(--dim)}.top{display:flex;justify-content:space-between;margin-bottom:14px}.top span{color:var(--dim)}
+button{width:100%;font:600 17px system-ui;border:0;border-radius:10px;padding:13px;background:#c8323c;color:#fff}
+@media(max-width:600px){main{grid-template-columns:1fr;padding:18px}#left .verse:nth-of-type(n+4){display:none}}
+</style><main><section id=left><h1>The River Song</h1>
+<div class=verse><b>ANNA</b>Do you hear the water under the bridge tonight?</div><div class="verse now"><b>YOU</b>I hear it, and I hear the boats going down to the sea.</div>
+<div class=verse><b>ANNA</b>Then sing me the part your father sang.</div><div class=verse><b>YOU</b>It was slow, and he never sang it the same way twice.</div><div class=verse><b>ANNA</b>All the better for us.</div></section>
+<section id=right><h1>Your Part</h1><div class=card id=rec><div class=top><b>YOU</b><span>0 of 11 sung</span></div><button>Start Singing</button></div>
+<h2>Voices</h2><div class=card id=cast><div class=row><span>Anna</span><span>Karen</span></div><div class=row><span>You</span><span>Your voice</span></div><div class=row><span>The ferryman</span><span>Michael</span></div><div class=row><span>First neighbor</span><span>Emma</span></div><div class=row><span>Second neighbor</span><span>Nicole</span></div></div></section></main>
+<script>const p=new URLSearchParams(location.search);if(p.get('t')=='light')document.body.className='light';
+const C={ok:'',edge_all:'.card{padding-left:0;padding-right:0;border-radius:0}',edge_left:'#cast{padding-left:0}',edge_right:'#cast{padding-right:1px}',edge_button:'#rec{padding:0 0 0}#rec .top{padding:14px}',edge_text_bottom:'#cast{padding-bottom:0}.row:last-child{padding-bottom:0;line-height:1}',
+cut_right:'.row span:first-child{width:90px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',cut_card:'#right{overflow:hidden}#cast{width:118%}',cut_line:'#rec{height:66px}',
+cover_button:'#cast{margin-top:-66px;position:relative;border:1px solid var(--line)}',faint:'.row span{color:#2b2e35!important}.light .row span{color:#e6e6ea!important}',ring:'#rec button{outline:3px solid var(--key);outline-offset:1px}',duo:'.card{padding-left:0;padding-right:0;border-radius:0}#right{padding-top:150px}#right h1{display:none}',cover_card:'#cast{margin-top:-70px;position:relative}h2{display:none}',
+cols_offset:'#right{padding-top:120px}#right h1{display:none}',cols_style:'#right{margin:0 -28px 0 0;padding-top:64px}#right .card{border-radius:0;border:2px solid var(--dim);padding:4px}#right h1{display:none}',
+space_top:'#rec{margin-top:230px}',broken_blank:'main{display:none}',broken_raw:''};
+const k=p.get('k')||'ok',s=document.createElement('style');s.textContent=C[k];document.head.append(s);
+if(k=='broken_raw')document.querySelector('#cast').innerHTML='<div class=row><span>{{voice.name}}</span><span>undefined</span></div><div class=row><span>{{voice.name}}</span><span>undefined</span></div><div class=row><span>TypeError: null is not an object</span></div>';</script>

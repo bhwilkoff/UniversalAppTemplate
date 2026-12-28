@@ -160,7 +160,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/ship_guard.py"
             ],
-            "timeout": 10
+            "timeout": 90
           }
         ]
       },
@@ -547,7 +547,7 @@
               "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
               "--stop"
             ],
-            "timeout": 5
+            "timeout": 60
           }
         ]
       }
@@ -571,7 +571,7 @@
               "${CLAUDE_PLUGIN_ROOT}/scripts/screens.py",
               "--asked"
             ],
-            "timeout": 5
+            "timeout": 30
           }
         ]
       }
