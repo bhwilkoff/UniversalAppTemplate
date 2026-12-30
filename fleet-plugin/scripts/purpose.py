@@ -2,7 +2,9 @@
 """What each thing on a screen is for, and whether a newcomer can find it.
 
 An app keeps docs/SCREENS.md: for each screen, how a person gets there, who uses each thing on it, what they came to do, and
-how often. A change to a screen does not merge until
+how often. A screen with nothing to tap, such as a TV page that waits for a phone, has the line `Controls: none` and no rows.
+A change to a screen does not merge without the first of these, and a store release does not go out without all of them
+(grid.py; at a merge, compare.py judges only what the change did):
 
   1. the screen has its section, and everything seen on it has a row;
   2. nothing rarely used stands above what the screen is mainly for (a bar is not above it: that is where such things go);
@@ -164,11 +166,12 @@ def parse(text):
         rows = [dict(zip(columns, cells)) for cells in table[1:] if not all(re.fullmatch(r":?-+:?", c) for c in cells)]
         rows = [{c: r.get(c, "").strip("`* ") for c in COLUMNS} for r in rows]
         asked = [[r[c] for c in COLUMNS[:4]] + [r["on"]] * bool(r["on"]) for r in rows]
+        idle = line("Controls").lower().strip(".") == "none"
         out[name.strip().lower()] = {
-            "name": name.strip(), "files": [f.strip().strip("`") for f in line("Files").split(",") if f.strip()],
+            "idle": idle, "name": name.strip(), "files": [f.strip().strip("`") for f in line("Files").split(",") if f.strip()],
             "from": line("From").strip("`* "), "purpose": line("For"), "rows": rows,
             "views": [v.strip().strip("`") for v in line("Views").split(",") if v.strip().strip("`")], "never": line("Never on"),
-            "sha": hashlib.sha256(json.dumps([2, line("For"), asked]).encode()).hexdigest()}
+            "sha": hashlib.sha256(json.dumps([2, line("For"), asked] + ["idle"] * idle).encode()).hexdigest()}
     return out
 
 
@@ -178,8 +181,10 @@ def gaps(section):
     if not steps(section["from"]):
         out.append("its `From:` line is not what a person taps to get here: names of four words at most, up to four, with > between, or `open`. "
                    f"Something whose name changes from day to day is `{ITEM}`")
-    if not section["rows"]:
-        out.append("it has no rows")
+    if not section["rows"] and not section["idle"]:
+        out.append("it has no rows. A screen with nothing to tap says so on a line `Controls: none`")
+    if section["rows"] and section["idle"]:
+        out.append("it says `Controls: none` and has rows: keep one of the two")
     last = 0
     for row in section["rows"]:
         name = row["element"] or "a row with no element"
@@ -430,7 +435,7 @@ def rank(section, row):
 
 def mains(section):
     """The rows used as often as the first one this platform has."""
-    return [n for n in has(section) if rank(section, n) == rank(section, has(section)[0])]
+    return [n for n in has(section) if rank(section, n) == rank(section, has(section)[0])]     # none, on a screen with no rows
 
 
 def started(reading, n, things):
@@ -598,7 +603,7 @@ def faults(section, seen, said, found):
     """[(row number or 0, what is wrong, the way out: a key of WAYS)], from what most of the readers did. found is hunt()'s."""
     rows, out, things = section["rows"], [], rows_of(section, seen, said)
     main, last = mains(section), len(OFTEN) - 1
-    first_row = rows[main[0] - 1]
+    first_row = rows[main[0] - 1] if main else None     # a screen with nothing to tap has no row to start with
     lost = collections.defaultdict(dict)
     for n, mine in things[0].items():
         for thing in mine:
@@ -632,7 +637,7 @@ def faults(section, seen, said, found):
     if len(off) >= MOST:
         out.append((0, f"the screen is for this: {section['purpose']}. Readers took it for this: {off[0]}", "main"))
     first = [r["first_act"] for n, r in enumerate(seen, 1) if not started(r, n, things) or not started(r, n, things) <= set(main)]
-    if len(first) >= MOST:                  # also when they found nothing to use, or would use something they did not list
+    if main and len(first) >= MOST:         # also when they found nothing to use, or would use something they did not list
         went = collections.Counter(first).most_common(1)[0][0] or "nothing they could see"
         out.append((0, f"the screen is mainly for {first_row['element']}, and readers would start with {went}", "main"))
     return out + [(d["row"], f"{rows[d['row'] - 1]['element']}: \"{rows[d['row'] - 1]['how often']}\" is not believable. {d['why']}", "doubt")
@@ -791,51 +796,25 @@ def findings(section, sha, app):
     return None if found is None else faults(section, read["seen"], judged["said"], found)
 
 
-def hold(looks, text, base="", said_by_owner=None, repo="", app="", branch=""):
-    """Why the purpose of the screens holds a pull request, or None.
+def unrecorded(looks, text, base="", repo="", branch=""):
+    """Why the record of the changed screens holds a pull request, or None. No model is asked: what the change did to a screen is
+    compare.py's, and newcomers read it for the store (grid.py).
 
-    looks: [(file, screen, picture, look)], every picture that counted as looked at, from screens.hold. The reading must be
-    of the very picture that reviewer opened. text and base: docs/SCREENS.md at the head and on the base branch. app: its one
-    line on the base branch. A thing nobody saw on one picture of a screen may be on another, from the same kind of device."""
-    record, main_record, wrong, excused, read = parse(text), parse(base), {}, {}, []
-    for path, screen, picture, look in looks:
+    looks: [(file, screen, picture, look)], every picture that counted as looked at, from screens.hold. text and base:
+    docs/SCREENS.md at the head and on the base branch."""
+    record, main_record, wrong = parse(text), parse(base), {}
+    for path, screen, _, _ in looks:
         name = screen.split(",")[0].strip()
         said, section = wrong.setdefault(name, []), record.get(name.lower())
         if section is None or not any(path == f or path.endswith("/" + f) for f in section["files"]):
             said.append(f"{RECORD} has no section `{name}` whose Files name {path}")
             continue
-        missing = gaps(section)
-        if missing:
-            said += missing
-            continue
-        sha, section = look.get("sha"), seen_on(section, screen)
-        # Whether a row may leave this platform out is checked in the code, when the picture is read as that platform's.
-        checked = not section["off"] or any((r.get("picture"), r.get("section"), r.get("on")) == (sha, section["sha"], sorted(platforms_of(screen)))
-                                            for r in screens.rows("read"))
-        found = findings(section, sha, app) if checked else None
-        if found is None:
-            said.append(f"nobody read {picture} blind, as the reviewer saw it, against its section. Run `{command(look['path'], screen)}`")
-            continue
-        if latest("readers", picture=sha, app=app)["from"] != section["from"]:
-            said.append(f"the readers of {picture} were told another way here than its From line says. Take the picture again, and read that")
-        opened = {r.get("sha") for r in screens.rows("opened") if screens.who(r) == screens.who(look)}
-        shown_too = {(kind, r["goal"]): r for kind in ("next", "further") for r in screens.rows(kind) if (r["picture"], r["app"]) == (sha, app)}
-        said += [f"the reviewer of {picture} did not open the picture of what {'a control on it leads to' if kind == 'next' else 'is further down'}, for \"{goal}\""
-                 for (kind, goal), r in shown_too.items() if r["opens"] not in opened][:1]
-        said += [why for why in [changed(repo, branch, record, section, main_record)] if why]
-        if found and name not in excused:
-            excused[name] = ruled(section, base, said_by_owner)
-        read.append((name, device_of(screen), found))
-    for name, device, found in read:
-        elsewhere = [{n for n, _, kind in other if kind in ("find", "unseen", "words")} for its_name, its_device, other in read
-                     if (its_name, its_device) == (name, device) and other is not found]
-        wrong[name] += [told(f) for f in found if f[0] not in excused.get(name, ())
-                        and not (f[2] == "unseen" and any(f[0] not in lost for lost in elsewhere))]
+        said += gaps(section) or [why for why in [changed(repo, branch, record, section, main_record)] if why]
     wrong = {name: list(dict.fromkeys(why)) for name, why in wrong.items() if why}
     if not wrong:
         return None
-    return ("a screen does not show what it is for. " + " ".join(f"{name}: {'; '.join(w.rstrip('.') for w in why[:6])}." for name, why in list(wrong.items())[:6])
-            + f" {NEVER}. Fix the screen, not the words in {RECORD}, unless the record is what is wrong. Then take the picture again")
+    return ("a changed screen's record is not whole. "
+            + " ".join(f"{name}: {'; '.join(w.rstrip('.') for w in why[:6])}." for name, why in list(wrong.items())[:6]))
 
 
 def untold(branch):

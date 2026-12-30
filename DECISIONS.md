@@ -1196,5 +1196,30 @@ app with hundreds of open pairs waits to ship until they are looked at.
 **How to apply**: `docs/SCREEN-CAPTURE.md`. Built: 1, the web half of the pictures, and 4's check
 (`fleet-plugin/tests/test_shots.py`; the readers drop any variable that would bill by the call). Not built yet: the Duo
 lane (2), the bench job (5), the readers' budget, and the new release gate (3): `grid.py` still holds a release until
-every pair has passed, which is stricter.
+every pair has passed, which is stricter. (The release gate was built with 078.)
 
+
+## 078 - A merge is held for what the change brought, and older problems go on a fix list
+
+**Decision**, the owner's choice of December 30, 2026, asked about the screen merge gate blocking design fixes on problems
+that predate the change: "Only new problems (Recommended)". The option read: "Changed screens still get a fresh picture and
+review. Older problems go on a fix list instead of blocking. Store releases still require no open findings."
+
+**Why**: five pull requests that fixed what a design audit found could not merge, because each changed screen had to pass a
+full newcomer reading, faults from before the change included: 112 pairs of a screen and a device, hundreds of model calls.
+
+**How to apply**:
+
+- A merge needs a fresh picture of each changed screen on each device it runs on, the reviewer's table (072), and the
+  screen's record in `docs/SCREENS.md`. Then `compare.py` puts each changed screen to a reader that did not build it, with
+  the picture from before and after on the devices where they differ: one call for a screen, none where the pictures are the
+  same to the pixel. It blocks on what the after picture has and the before one does not.
+- Which picture is which is not the author's to say: a picture counts for a commit when the code there gives the screen the
+  mark it was taken at. A screen that was there and has no picture from before counts every fault as new.
+- What was there before is committed to `docs/fix-list.json` on the base branch before the merge.
+- The blind newcomer readings (073, 074) and the three-reader layout check no longer run at a merge. They run for an audit,
+  and before a store release, on what changed. This was the builder's way of keeping a merge cheap, not the owner's words.
+- A release holds (077, now built) unless what changed since the last version has passed, every screen has a current
+  picture, and no finding is open: none on a current picture, and none on the fix list for a screen that has not changed and
+  passed since. The last version is the commit in its ship record, or the one that first had the version before this one.
+- A screen with nothing to tap says `Controls: none` in its section, and readers who see a control there still hold it.

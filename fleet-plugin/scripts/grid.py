@@ -8,6 +8,10 @@ A pair passes when
   3. nobody found a plain fault in its layout (layout.py), and
   4. newcomers could tell what the screen is for and find what is on it (purpose.py), on that kind of device.
 
+A version goes to a store (Decision 077) when what changed since the last one has passed, every other screen has a current
+picture, and no finding is open: none on a picture of the screen as it is now, and none on the app's fix list (compare.py)
+for a screen that has not changed and passed since. An audit of the app asks more: every pair.
+
 The list of pairs is roster.py's, from the code as committed, so a screen that an audit left out is a pair with no picture, and
 a pair with no picture has failed. `purpose.py read` files a picture, and `layout.py read --screen` does it without asking what
 things are for, which one device of each kind is enough for.
@@ -17,6 +21,7 @@ words: `Never on: Duo closed: "the studio is not for the closed Duo"`. The words
 counts once it is on the main branch. Nobody else can take a pair off.
 
   python3 grid.py [NAME]     the pairs that have not passed, with why; NAME for one screen
+  python3 grid.py --ship     what holds a store release, or that nothing does
 """
 from __future__ import annotations
 
@@ -127,8 +132,6 @@ def judged(app, pairs, record, base=None):
 
     def why(pair):
         section, row = named.get(pair["surface"].lower()), filed.get((pair["surface"], pair["shape"]))
-        if section and never(section, pair, base):
-            return None
         if row is None:
             return "no picture" if section else f"no picture, and no `Views:` line of {purpose.RECORD} names it"
         if row["look"] != pair["look"]:
@@ -144,7 +147,16 @@ def judged(app, pairs, record, base=None):
         if not said["clean"]:
             return "newcomers did not find " + (", ".join(said["lost"]) or "what it is mainly for")
         return None
-    return [{**p, "why": why(p)} for p in pairs]
+    def state(p):
+        section = named.get(p["surface"].lower())
+        if section and never(section, p, base):
+            return {**p, "why": None, "never": True}
+        said = why(p)
+        # A finding, and not a picture or a line that is missing: it is on the screen as it is now.
+        found = said is not None and (said.startswith("newcomers did not find") or bool(filed.get((p["surface"], p["shape"]), {}).get("faults"))
+                                      and filed[p["surface"], p["shape"]]["look"] == p["look"])
+        return {**p, "why": said, "finding": found}
+    return [state(p) for p in pairs]
 
 
 def kind(shape):
@@ -175,23 +187,91 @@ def short(pairs, most=4):
             + screens.names([f"{p['surface']} on {p['shape']} ({p['why'][:90]})" for p in open_], most))
 
 
+def main_branch(root):
+    return git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").strip() or "origin/main"
+
+
+def baseline(root, app):
+    """The commit the last version was made from, or None, and then every screen counts as changed. A ship record says it.
+    Without one it is the commit that first had the version before this one, which holds no less."""
+    records = [common.read_json(f, {}) for f in (common.state_dir() / "ship").glob("*.json")]
+    version = ship_guard().app_and_version(str(root))[1]
+    for row in sorted((r for r in records if app_of(r.get("app")) == app and r.get("version") != version and r.get("commit")),
+                      key=lambda r: r.get("at", 0), reverse=True):
+        if git(root, "cat-file", "-t", row["commit"]).strip() == "commit":
+            return row["commit"]
+    bumps = git(root, "log", "--format=%H", "-G", "MARKETING_VERSION", "--", ":(glob)**/AppVersion.xcconfig").split()
+    return bumps[1] if len(bumps) > 1 else None
+
+
+def ship_guard():
+    import ship_guard           # it imports this file
+    return ship_guard
+
+
+def open_fixes(root, pairs):
+    """The entries of the app's fix list that are still open: the screen is still there for that device, and it has not both
+    changed and passed since."""
+    import compare              # it imports this file
+    main = main_branch(root)
+    subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin", main.split("/", 1)[-1]], capture_output=True, timeout=20,
+                   stdin=subprocess.DEVNULL)
+    entries = [e for ref in (main, "HEAD") for e in compare.parsed(git(root, "show", f"{ref}:{compare.FIX_LIST}"))]
+    at = {(p["surface"], p["shape"]): p for p in pairs}
+    return [e for e in {(e["screen"], e["device"], e["what"]): e for e in entries}.values()
+            if (p := at.get((e["screen"], e["device"]))) and not p.get("never") and (p["look"] == e["look"] or p["why"])]
+
+
+def unpictured(root, app, pairs):
+    """The pairs that have no picture of the screen as it is now: from a set shots.py made, the published one, or one filed."""
+    import compare
+    have = compare.sources(root, app)
+    return [p for p in pairs if not p.get("never") and not compare.find(have, (p["surface"], p["shape"], p["look"]))]
+
+
 def holds_ship(root):
-    """Why the screens hold a store submission, or None."""
-    pairs, _ = whole(root)
-    if all(p["why"] is None for p in pairs):
+    """Why the screens hold a store submission, or None (Decision 077)."""
+    pairs, app = whole(root)
+    if not pairs:
         return None
-    return f"{short(pairs)}. See them all with `python3 {HERE / 'grid.py'}`"
+    since = baseline(root, app)
+    was = {(p["surface"], p["shape"]): p["look"] for p in roster.survey(roster.source(root, since))} if since else {}
+    changed = [p for p in pairs if was.get((p["surface"], p["shape"])) != p["look"]]
+    said = []
+    if any(p["why"] for p in changed):
+        said.append(f"Changed since {'the version at ' + since[:8] if since else 'the start, as no earlier version is recorded'}: {short(changed)}")
+    missing = unpictured(root, app, pairs)
+    if missing:
+        said.append(f"{len(missing)} of {len(pairs)} pairs have no current picture. First: "
+                    + screens.names([f"{p['surface']} on {p['shape']}" for p in missing], 4))
+    findings = [f"{p['surface']} on {p['shape']} ({p['why'][:90]})" for p in pairs if p.get("finding")]
+    findings += [f"{e['screen']} on {e['device']} ({e['what'][:90]}, from #{e.get('pr')})" for e in open_fixes(root, pairs)]
+    if findings:
+        said.append(f"{len(findings)} findings are open. First: {screens.names(findings, 4)}")
+    if not said:
+        return None
+    return f"{'. '.join(said)}. See them all with `python3 {HERE / 'grid.py'}`"
 
 
-PASSED = "every pair has passed"
+def holds_audit(root):
+    """Why an audit of the whole app is not finished, or None: every pair has passed, and nothing on the fix list is open."""
+    pairs, _ = whole(root)
+    fixes = open_fixes(root, pairs)
+    if not fixes and all(p["why"] is None for p in pairs):
+        return None
+    listed = f" {len(fixes)} on the fix list are open." if fixes else ""
+    return f"{short(pairs)}.{listed} See them all with `python3 {HERE / 'grid.py'}`"
 
 
-def in_time(root, seconds):
-    """holds_ship for a hook, from a process of its own that is stopped after some seconds. Claude Code drops a hook that takes too long, and
+PASSED = "nothing on the screens holds it"
+
+
+def in_time(root, seconds, mode="--ship"):
+    """holds_ship, or holds_audit, for a hook, from a process of its own that is stopped after some seconds. Claude Code drops a hook that takes too long, and
     lets the command through; so no answer in time is an answer: it holds."""
     seconds = min(seconds, float(os.environ.get("FLEET_GRID_SECONDS") or seconds))      # a test's way to wait less, never more
     try:
-        done = subprocess.run([sys.executable, str(HERE / "grid.py"), "--ship"], cwd=root, capture_output=True, text=True, timeout=seconds)
+        done = subprocess.run([sys.executable, str(HERE / "grid.py"), mode], cwd=root, capture_output=True, text=True, timeout=seconds)
     except subprocess.TimeoutExpired:
         return f"The list of screens was not read in {seconds:g} seconds, so nothing says that they passed. Try again when this computer is less busy"
     if done.returncode == 0 and done.stdout.strip() == PASSED:
@@ -223,24 +303,6 @@ def changed(before, after, files):
             if (name, pair["shape"], mark) not in old and set(where) & set(files):
                 out.setdefault((name, pair["shape"]), []).append(pair)
     return out
-
-
-def holds(repo, base_sha, sha, files, record, base, cwd="."):
-    """Why the devices hold a pull request, or None: each piece it changed is on a passing picture for each device it runs on."""
-    root = source_of(repo, sha, cwd)
-    source_of(repo, base_sha, cwd)
-    pairs = judged(app_of(repo), survey(root, sha), record, base)
-    unseen = collections.defaultdict(list)
-    for (piece, shape), shown in changed(roster.survey(roster.source(root, base_sha)), pairs, files).items():
-        if not any(p["why"] is None for p in shown):
-            first = min(shown, key=lambda p: (p["surface"] != piece, p["why"].startswith("no picture"), p["surface"]))
-            unseen[first["surface"], first["why"]].append(shape)
-    if not unseen:
-        return None
-    said = [f"{surface} on {', '.join(dict.fromkeys(shapes))}: {why}" for (surface, why), shapes in sorted(unseen.items(), key=lambda x: x[0][1].startswith("no picture"))]
-    return (f"what it changed has not passed on every device the app is for. {screens.names(said, 12)}. For each, take a picture on that device "
-            f"after the last change, and run `python3 {HERE / 'purpose.py'} read PICTURE --screen \"SECTION, DEVICE\"`, or `layout.py read` in "
-            "the same words for a second device of a kind. A finding is fixed on the screen, and `not seen` is not an answer")
 
 
 # -- a picture ------------------------------------------------------------
@@ -319,8 +381,8 @@ def file(root, section, screen, picture, ask=purpose.ask):
 def main(argv=None):
     name = " ".join((sys.argv[1:] if argv is None else argv)).strip().lower()
     root = skill_routes.repository(".")
-    if name == "--ship":
-        why = holds_ship(root)
+    if name in ("--ship", "--audit"):
+        why = (holds_ship if name == "--ship" else holds_audit)(root)
         print(why or PASSED)
         return 1 if why else 0
     try:

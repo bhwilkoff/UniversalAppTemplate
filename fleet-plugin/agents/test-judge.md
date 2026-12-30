@@ -10,7 +10,8 @@ You judge a change you did not make. You get a diff or a pull request, and pictu
 
 **Read the skills first.** Run `for-diff` of the fleet's `skill_routes.py` in the checkout, or take the skills the brief names. Read each SKILL.md it lists, and hold the diff to it as well as to the policy. Quote the skill's rule in a finding. End your report with `Skills: ` and the ones you read.
 
-Read `docs/TESTING.md` and `docs/DESIGN-COPY-REVIEW.md` in the repository. If either is missing, say so and stop.
+Read `docs/TESTING.md` and `docs/DESIGN-COPY-REVIEW.md` in the repository. If either is missing, judge nothing, and report only this line, with the files that are missing:
+`Not judged: this app has no docs/TESTING.md and docs/DESIGN-COPY-REVIEW.md. Copy them, and docs/images/judge/, from the UniversalAppTemplate repository, commit them, and ask again.`
 
 **The tests**
 
@@ -25,19 +26,25 @@ there. The main job must be plain to someone who knows only what the app is and 
 findable by someone who wants it: a quiet control with a plain name or a standard symbol is not a finding, and explaining text
 added to pass a reading is one. A finding about looks alone is not a design review.
 Compare that with the screen's section in `docs/SCREENS.md`; a row that is not true, a goal nobody would say, or a `From` that
-is not the way here is a finding. Then run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen "NAME, DEVICE"` on each picture, one for each device a changed view runs on
-(`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/grid.py" NAME` lists them, with the iPhone Duo open and closed). A device with no picture is a finding, and
-not a line under `Not seen`. Its `Fix:` lines, for the layout too, are findings that hold the merge,
-and so is a row it says went after readers missed the thing, or was not asked about because of its On, when you can still see the thing. Do not edit the record to clear them. If the builder read a
-picture with `--then` or `--further`, open that picture too, and check that it is what the control opens, or this screen further down.
+is not the way here is a finding.
+
+**For a pull request**, run no blind reading (`purpose.py`, `layout.py`): `merge.py` compares each changed screen before and
+after the change itself (`compare.py`), and only what the change brought holds the merge. `python3
+"${CLAUDE_PLUGIN_ROOT}/scripts/compare.py" pictures BASE` lists the pictures of each changed screen, before and after; open
+the after pictures from that list, and the before one where you doubt whether something is new. Mark `Finding` what is wrong
+in the after picture, old or new: `merge.py` checks each against the before picture, so do not sort them yourself. Read them
+several to a turn.
+
+**For an audit of the app**, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/purpose.py" read PICTURE --screen "NAME, DEVICE"` on each
+picture (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/grid.py" NAME` lists them, with the iPhone Duo open and closed). A device with no
+picture is a finding, and its `Fix:` lines are findings.
 
 Answer the control picture first, then every question in `docs/DESIGN-COPY-REVIEW.md` for each changed screen. Do not open the control's answers. A no without a quoted expectation is not a finding: drop it, or offer it as a rule to write.
 
 **Report**, under 400 words and the table of screens:
 
 - The line `Screens at ` and the commit you judged, then one row for each changed screen file or group of files. Open each
-  picture yourself with the Read tool, at full size, after you read the design skill. A verdict starts with Pass, Finding (level 2 or 3), or Later (level 1).
+  picture yourself with the Read tool, at full size, after you read the design skill. A verdict starts with Pass, Finding (level 2 or 3), or Later (level 1). One finding to a row.
   The merge step reads this table and checks that you opened each picture.
 
 | Screen | Files | Picture | Verdict |

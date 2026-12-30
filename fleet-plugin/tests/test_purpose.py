@@ -555,7 +555,7 @@ class Purpose(Case):
 
     # MEASURES (function): readers who see nothing to use, or name a first step that is not there, hold the screen
     # IF RED (3): stop the release; a blank or unreadable screen would pass as a clear one
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `    if len(first) >= MOST: ` -> `    if len(first) >= MOST and first[0]: `
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `    if main and len(first) >= MOST: ` -> `    if len(first) >= MOST and first[0]: `
     def test_a_screen_with_nothing_on_it_is_held(self):
         nothing = {"seen": [{"controls": [], "screen_for": "", "first_act": "", "first_number": 0}] * 3, "goals": {g: [tap("nothing")] * 3 for g in REAL["after"]["goals"]},
                    "said": {"items": [], "main": [], "doubts": [], "giveaways": []}, "placed": {}}

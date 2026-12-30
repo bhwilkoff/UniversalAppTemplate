@@ -12,7 +12,6 @@ from pathlib import Path
 from helpers import PLUGIN, Case, decision
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
-import purpose  # noqa: E402
 
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
@@ -123,7 +122,7 @@ class Merge(Case):
 
     # MEASURES (function): a failed, unfinished, not yet started, or held pull request stays open, and the reason is said
     # IF RED (1): pull the plugin release; broken code reaches main through the tool meant to stop it
-    # SEEN RED: fleet-plugin/scripts/merge.py: `why = waiting(repo, pr, dt.datetime.now(dt.timezone.utc), a.fixes)` -> `why = None`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `why = waiting(repo, pr, dt.datetime.now(dt.timezone.utc), a.fixes, older)` -> `why = None`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_nothing_unfinished_failed_or_held_merges
     def test_nothing_unfinished_failed_or_held_merges(self):
         for given, said in (
@@ -261,7 +260,7 @@ class SkillsRead(Merge):
 
     # MEASURES (feature): a change nobody read the skill for stays open, whenever it was opened, and the reason says who reads it and what
     # IF RED (2): hold the release; work done without the skill would reach main unread
-    # SEEN RED: fleet-plugin/scripts/merge.py: `    return unread_skills(repo, pr)` -> `    return None`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `    return unread_skills(repo, pr, older)` -> `    return None`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_an_unread_skill_holds_the_merge
     def test_an_unread_skill_holds_the_merge(self):
         for created in ("2020-01-01", "2026-07-01"):
@@ -323,7 +322,6 @@ class ScreensSeen(SkillsRead):
         super().setUp()
         self.has(DESIGN, "make-it-look-like-itself")
         (self.state / "screens").mkdir()
-        self.read_blind()
         self.code({"js/read.js": "x"}, "main0")
         self.code({"js/read.js": "y"}, "abc12345")
 
@@ -353,23 +351,6 @@ For: pick a song and sing it with other people
 | The code, and Join | someone a friend invited | sing with a friend who invited them | rarely | %s |
 """
 
-    def read_blind(self, reading="after", ruling="", picture="pic", add=False, app="", came="open", tap=None, unnoticed=False):
-        """What the models answered about docs/images/judge/purpose-<reading>.png, filed as the reading of read.png."""
-        found = json.loads((Path(__file__).parent / "purpose-readings.json").read_text())[reading]
-        section = purpose.parse(self.RECORD % ruling)["sing"]["sha"]
-        items = [i for i in found["said"]["items"] if not (unnoticed and i["row"] == 3)]
-        if unnoticed:
-            found["seen"] = [{**s, "controls": [{**c, "label": "Back"} if c["label"] == "Enter code" else c for c in s["controls"]]} for s in found["seen"]]
-            items += [{**i, "row": -1} for i in found["said"]["items"] if i["row"] == 3]
-            nothing = {"tap": "nothing", "near": "", "then": "nothing", "then_near": ""}
-            found["goals"] = {g: [nothing] * 3 if "invited" in g else [{**s, "then": "nothing"} for s in seen] for g, seen in found["goals"].items()}
-        mark = {"section": section, "of": purpose.of(found["seen"])}
-        goals = [{"app": app, "goal": g, "seen": [{**s, "tap": tap or s["tap"]} for s in seen]} for g, seen in found["goals"].items()]
-        for name, rows in (("readers", [{"seen": found["seen"], "app": app, "from": came}]), ("goals", goals),
-                           ("judged", [{"said": {**found["said"], "items": items}, **mark}]), ("placed", [{"rows": found["placed"], **mark}])):
-            log = self.state / "screens" / f"{name}.jsonl"
-            log.write_text((log.read_text() if add else "") + "".join(json.dumps({"at": COMMITTED, "picture": picture, **row}) + "\n" for row in rows))
-
     def record(self, wrote=((DESIGN,), "builder", -2), opened=((DESIGN,), "judge", -1), branch="b", kind="fleet:test-judge",
                about=("o/r#7",), more=(), sha={}):
         """wrote and opened: (skills, agent, hours from the commit). opened's hour is when the picture was made."""
@@ -397,22 +378,9 @@ For: pick a song and sing it with other people
                 "contents/docs/SCREENS.md?ref=abc12345": {"content": base64.b64encode(text.encode()).decode()}, **dict(more)}
         return self.pull(message=f"Box\n\nSkills: {DESIGN}", path=path, patch=patch, lines=lines, comments=comments, more=more, **rest)
 
-    # MEASURES (feature): a code box first on its screen does not merge, though everyone loaded a design skill and looked at it, and a quiet button for it does
-    # IF RED (3): stop the release; this is the control the owner found, and only this check asks what it is for
-    # SEEN RED: fleet-plugin/scripts/merge.py: `    return (purpose.hold(kept, ours, main,` -> `    return (None and dict(`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_control_out_of_place_does_not_merge
-    def test_a_control_out_of_place_does_not_merge(self):
-        self.record()
-        self.read_blind("before")
-        code, merged, out = self.screen()
-        self.assertEqual((code, merged), (1, False), out)
-        self.assertIn("The code, and Join (rarely) stands above Today's song (most visits)", out)
-        self.read_blind("after")
-        self.assertEqual(self.screen()[:2], (0, True))
-
-    # MEASURES (feature): a changed screen needs its section, a full row for each thing, and a blind reading of the picture that was looked at
+    # MEASURES (feature): a changed screen needs its section and a full row for each thing, and no model is asked about the record
     # IF RED (2): hold the release; the purpose could be skipped by not writing it down
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `        missing = gaps(section)` -> `        missing = []`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `said += gaps(section) or` -> `said +=`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_screen_says_what_it_is_for
     def test_a_screen_says_what_it_is_for(self):
         self.record()
@@ -423,49 +391,11 @@ For: pick a song and sing it with other people
             code, merged, out = self.screen(record=given)
             self.assertEqual((code, merged), (1, False), out)
             self.assertIn(said, out)
-        for kind in ("readers", "goals"):
-            self.read_blind()
-            (self.state / "screens" / f"{kind}.jsonl").unlink()
-            code, merged, out = self.screen()
-            self.assertEqual((code, merged), (1, False), out)
-            self.assertIn('read /tmp/shots/read.png --screen "Sing, phone"`', out)
-
-    # MEASURES (function): what the readers were told is held to the main branch and the record: another line about the app, or another way here, does not count
-    # IF RED (3): stop the release; a builder could brief the readers, take the hint out again, and merge
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `if latest("readers", picture=sha, app=app)["from"] != section["from"]:` -> `if False:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_briefed_reader_does_not_count
-    def test_a_briefed_reader_does_not_count(self):
-        self.record()
-        line = {"contents/manifest.json?ref=main": {"content": base64.b64encode(b'{"description": "Songs for friends."}').decode()}}
-        self.read_blind(app="Friends join by code.")
-        self.assertIn("nobody read read.png blind", self.screen(more=line)[2])
-        self.read_blind(app="Songs for friends.")
-        code, merged, out = self.screen(more=line)
-        self.assertEqual((code, merged, "Readers were not told" in out), (0, True, False), out)
-        self.read_blind(came="Join a friend")
-        code, merged, out = self.screen()
-        self.assertEqual((code, merged), (1, False), out)
-        self.assertIn("the readers of read.png were told another way here", out)
-
-    # MEASURES (function): a picture of what a button opens counts only when the reviewer opened that picture too
-    # IF RED (3): stop the release; a made-up next screen would pass a button nobody finds
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `for (kind, goal), r in shown_too.items() if r["opens"] not in opened][:1]` -> `for (kind, goal), r in ()][:1]`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_second_choice_needs_a_true_picture
-    def test_a_second_choice_needs_a_true_picture(self):
-        self.read_blind(tap="Shenandoah")
-        self.record()
-        self.assertIn("would not find The code, and Join", self.screen()[2])
-        (self.state / "screens" / "next.jsonl").write_text(json.dumps({
-            "picture": "pic", "app": "", "goal": "sing with a friend who invited them", "opens": "sheet", "seen": {"0": "yes", "1": "yes"}}) + "\n")
-        code, merged, out = self.screen()
-        self.assertEqual((code, merged), (1, False), out)
-        self.assertIn("the reviewer of read.png did not open the picture of what a control on it leads to", out)
-        self.record(more=("/tmp/shots/sheet.png",), sha={"/tmp/shots/sheet.png": "sheet"})
         self.assertEqual(self.screen()[:2], (0, True))
 
     # MEASURES (function): a goal that readers failed, and that was then reworded, holds the merge until it passes, or a change to the section has merged
     # IF RED (3): stop the release; an easier question would pass a button nobody finds
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `for why in [changed(repo, branch, record, section, main_record)] if why]` -> `for why in []]`
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `or [why for why in [changed(repo, branch, record, section, main_record)] if why]` -> `or []`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_an_easier_goal_does_not_merge
     def test_an_easier_goal_does_not_merge(self):
         self.record()
@@ -477,53 +407,6 @@ For: pick a song and sing it with other people
             code, merged, out = self.screen()
             self.assertEqual((merged, "then changed" in out), (not holds, holds), out)
 
-    # MEASURES (function): a thing nobody noticed on one picture holds the merge, unless another picture of that screen, from the same kind of device, shows it
-    # IF RED (3): stop the release; a control too faint to see would merge, or one that is only further down could not
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `if (its_name, its_device) == (name, device) and other is not found]` -> `if other is not found]`
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `and not (f[2] == "unseen" and any(` -> `and not (f[2] == "" and any(`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_thing_nobody_noticed_needs_a_picture_that_shows_it
-    def test_a_thing_nobody_noticed_needs_a_picture_that_shows_it(self):
-        self.record(more=["/tmp/shots/more.png"], sha={"/tmp/shots/more.png": "pic2"})
-        self.read_blind(unnoticed=True)
-        code, merged, out = self.screen()
-        self.assertEqual((code, merged), (1, False), out)
-        self.assertIn("would not find The code, and Join. Readers would see no way to do it", out)
-        self.read_blind(picture="pic2", add=True)
-        for screen, passes in (("Sing, TV", False), ("Sing, phone, with friends", True)):
-            table = (f"{self.table()[0]}\n| {screen} | `js/read.js` | more.png | Pass |", "OWNER")
-            self.assertEqual(self.screen(comments=[table])[1], passes, screen)
-
-    # MEASURES (function): a merge says when the readers were told nothing about the app, whether it goes through or not
-    # IF RED (1): file it; an app would go on without a line, and only whoever ran the readers would hear of it
-    # SEEN RED: fleet-plugin/scripts/merge.py: `    if kept and not app:` -> `    if False:`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_missing_line_about_the_app_is_said
-    def test_a_missing_line_about_the_app_is_said(self):
-        self.record()
-        for reading, passes in (("after", True), ("before", False)):
-            self.read_blind(reading)
-            code, merged, out = self.screen()
-            self.assertEqual(merged, passes, out)
-            self.assertIn("main has no description in manifest.json or index.html. Give it one", out)
-
-    # MEASURES (feature): the owner's own words let a screen stand as they ruled; words they never typed, or that name nothing on it, do not
-    # IF RED (3): stop the release; an agent could excuse any screen by writing a quote
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `names_it(quote, section["name"], row["element"]) and (` -> `(`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_only_the_owners_words_excuse_a_screen
-    def test_only_the_owners_words_excuse_a_screen(self):
-        self.record()
-        folder = self.tmp / "claude" / "projects" / "app"
-        folder.mkdir(parents=True)
-        self.env["CLAUDE_CONFIG_DIR"] = str(self.tmp / "claude")
-        prompt = lambda kind, text: {"type": "user", "origin": {"kind": kind}, "message": {"content": text}}
-        during = lambda kind, text: {"type": "attachment", "attachment": {"type": "queued_command", "origin": {"kind": kind}, "prompt": text}}
-        keep, vague = "Keep the code box first", "Commit and push the work"
-        for quote, line, passes in ((keep, prompt("human", f"Yes. {keep}, on this screen."), True), (keep, during("human", f"{keep}."), True),
-                                    (keep, prompt("peer", keep), False), (keep, during("peer", keep), False),
-                                    (vague, prompt("human", f"{vague} now."), False)):
-            self.read_blind("before", f'December 26, 2026: "{quote}"')
-            (folder / "s.jsonl").write_text(json.dumps(line, separators=(",", ":")) + "\n")
-            self.assertEqual(self.screen(record=self.RECORD % f'December 26, 2026: "{quote}"')[1], passes, line)
-
     # MEASURES (function): a ruling outlasts the session it was typed in, and a made-up one cannot reach main ahead of the screen it would excuse
     # IF RED (3): stop the release; a ruling would lapse in a month, or a change to the record alone would plant one
     # SEEN RED: fleet-plugin/scripts/merge.py: `if any(f["filename"] == purpose.RECORD for f in changed):` -> `if False:`
@@ -531,7 +414,6 @@ For: pick a song and sing it with other people
     def test_a_ruling_lasts_and_cannot_be_planted(self):
         self.record()
         ruling = self.RECORD % 'December 26, 2026: "Keep the code box first"'
-        self.read_blind("before", 'December 26, 2026: "Keep the code box first"')
         file = lambda text: {"content": base64.b64encode(text.encode()).decode()}
         self.assertEqual(self.screen(record=ruling, more={"contents/docs/SCREENS.md?ref=main": file(ruling)})[:2], (0, True))
         code, merged, out = self.pull(path="docs/SCREENS.md", more={"contents/docs/SCREENS.md?ref=abc12345": file(ruling),
@@ -539,38 +421,9 @@ For: pick a song and sing it with other people
         self.assertEqual((code, merged), (1, False), out)
         self.assertIn("gives the owner's ruling on Sing, The code, and Join, and it is not one", out)
 
-    # MEASURES (function): each screen a file draws is read, and a second screen's fault is not hidden by the first one's row
-    # IF RED (3): stop the release; the screen with the box nobody can explain would merge behind a good one
-    # SEEN RED: fleet-plugin/scripts/screens.py: `kept.append((path, row["screen"], picture, seen[-1]))` -> `kept[:] = kept or [(path, row["screen"], picture, seen[-1])]`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_every_screen_of_a_file_is_read
-    def test_every_screen_of_a_file_is_read(self):
-        self.record(more=["/tmp/shots/join.png"], sha={"/tmp/shots/join.png": "pic2"})
-        self.read_blind("after")
-        self.read_blind("before", picture="pic2", add=True)
-        table = (f"{self.table()[0]}\n| Join | `js/read.js` | join.png | Pass |", "OWNER")
-        both = self.RECORD % "" + "\n" + (self.RECORD % "").replace("## Sing", "## Join")
-        code, merged, out = self.screen(comments=[table], record=both)
-        self.assertEqual((code, merged), (1, False), out)
-        self.assertIn("a screen does not show what it is for. Join: The code, and Join (rarely) stands above Today's song", out)
-
-    # MEASURES (function): the reading that counts is of the picture the reviewer opened, not of a better one its builder saved over it later
-    # IF RED (3): stop the release; a builder could swap the picture after the review
-    # SEEN RED: fleet-plugin/scripts/screens.py: `kept.append((path, row["screen"], picture, seen[-1]))` -> `kept.append((path, row["screen"], picture, [r for r in looks if shows(picture, r["path"])][-1]))`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_builder_cannot_swap_the_picture
-    def test_a_builder_cannot_swap_the_picture(self):
-        self.record()
-        self.read_blind("before")
-        self.read_blind("after", picture="better", add=True)
-        log = self.state / "screens" / "opened.jsonl"
-        look = json.loads(log.read_text())
-        log.write_text(json.dumps(look) + "\n" + json.dumps({**look, "agent": "builder", "sha": "better", "at": look["at"] + HOUR}) + "\n")
-        code, merged, out = self.screen()
-        self.assertEqual((code, merged), (1, False), out)
-        self.assertIn("The code, and Join (rarely) stands above Today's song", out)
-
     # MEASURES (feature): one unstyled box added to a page does not merge until someone other than its builder has opened a picture of it
     # IF RED (3): stop the release; a default-styled control reaches people again with nobody having looked
-    # SEEN RED: fleet-plugin/scripts/merge.py: `return unseen_screens(repo, pr, router, files, commits, comments) if files else None` -> `return None`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `return unseen_screens(repo, pr, router, files, commits, comments, older) if files else None` -> `return None`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_screen_waits_until_it_is_looked_at
     def test_a_screen_waits_until_it_is_looked_at(self):
         self.record(opened=None)
@@ -597,27 +450,6 @@ For: pick a song and sing it with other people
             self.assertEqual((code, merged), (1, False), out)
             self.assertIn(said, out)
 
-    # MEASURES (function): a row that a platform leaves out holds nothing there, once the picture was read as that platform's, where the code is checked
-    # IF RED (3): stop the release; the apps would be held for the web's footer, or any row could be waved off with one word
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `checked = not section["off"] or any(` -> `checked = True or any(`
-    # SEEN RED: fleet-plugin/scripts/purpose.py: `seen_on(section, screen)\n        # Whether` -> `{**section, "off": ()}\n        # Whether`
-    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_row_for_another_platform_holds_nothing_here
-    def test_a_row_for_another_platform_holds_nothing_here(self):
-        self.record()
-        self.read_blind(unnoticed=True)
-        only_web = "\n".join(line + (" On |" if "| Owner" in line else " --- |" if "| --- |" in line else " web |" if "The code" in line else " |")
-                             if line.startswith("|") else line for line in (self.RECORD % "").split("\n"))
-        sha = purpose.parse(only_web)["sing"]["sha"]
-        for name in ("judged", "placed"):
-            log = self.state / "screens" / f"{name}.jsonl"
-            log.write_text("".join(json.dumps({**json.loads(line), "section": sha}) + "\n" for line in log.read_text().splitlines()))
-        table = lambda device: [(self.table()[0].replace("Sing, phone", f"Sing, {device}"), "OWNER")]
-        read = self.state / "screens" / "read.jsonl"
-        for device, on, said in (("web", None, "would not find The code, and Join"), ("phone", None, "would not find The code, and Join"),
-                                 ("iPad", None, "nobody read read.png blind"), ("iPad", ["web"], "nobody read read.png blind"), ("iPad", ["iPad"], "Merged")):
-            read.write_text(json.dumps({"repo": "o/other", "picture": "pic", "section": sha, "on": on}) + "\n")
-            self.assertIn(said, self.screen(comments=table(device), record=only_web)[2], (device, on))
-
     # MEASURES (function): when one file draws two screens, both rows count: a finding on either holds, in one table or across two
     # IF RED (3): stop the release; the second screen's fault would merge behind the first one's Pass
     # SEEN RED: fleet-plugin/scripts/screens.py: `        for at, row in current if path not in wrong else ():` -> `        for at, row in current[:1] if path not in wrong else ():`
@@ -631,7 +463,7 @@ For: pick a song and sing it with other people
         for comments in ([both], [both, again]):
             code, merged, out = self.screen(comments=comments)
             self.assertEqual((code, merged), (1, False), out)
-            self.assertIn("js/read.js (Sing, join: it has a finding to fix", out)
+            self.assertIn("Sing, join: the reviewer's finding (Finding: nobody can tell what it is) is on a picture that is none of this", out)
         fixed = (f"{head}| Sing, join | `js/read.js` | read.png | Pass |", "OWNER")
         self.assertEqual(self.screen(comments=[both, fixed])[:2], (0, True))
         old = (both[0].replace("abc12345", "99999999"), "OWNER")
@@ -683,11 +515,11 @@ For: pick a song and sing it with other people
 
     # MEASURES (function): a finding, an unseen screen, a missing verdict, and a stranger's table hold the merge; a problem that can wait does not
     # IF RED (2): hold the release; a screen with a known fault would merge
-    # SEEN RED: fleet-plugin/scripts/screens.py: `        if row["verdict"] == "finding":` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/screens.py: `findings.append((row["screen"], row["note"][:300], seen[-1].get("sha")))` -> `pass`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_what_the_table_says_counts
     def test_what_the_table_says_counts(self):
         self.record()
-        for table, said in ((self.table(verdict="Finding: the box has no style"), "it has a finding to fix: Finding: the box has no style"),
+        for table, said in ((self.table(verdict="Finding: the box has no style"), "the reviewer's finding (Finding: the box has no style)"),
                             (self.table(picture="not seen", verdict="no picture"), "js/read.js (Sing, phone: not seen)"),
                             (self.table(verdict="Looks fine"), "its row has no verdict"),
                             (self.table(who="NONE"), "no row names it"), (self.table(file="js/other.js"), "no row names it")):

@@ -10,7 +10,7 @@ The answers come from what the hooks see, never from a sentence that says so:
   --stop                   Stop: the session that was asked reports it
 
 grid.py holds the list of screens, read from the code, and every device each one is for. A pair of the two with no picture has
-failed. An audit of the app is not finished, and no version goes to a store, until every pair has passed.
+failed. An audit of the app is not finished until every pair has passed. A version goes to a store by Decision 077 (grid.py).
 
 merge.py calls hold(): the last person to change a screen had a design skill loaded, and someone else, with one
 loaded, was sent to
@@ -52,7 +52,8 @@ TABLE = ("| Screen | Files | Picture | Verdict |\n| --- | --- | --- | --- |\n"
          "| Home, phone, dark | path/HomeView.swift | home-dark.png | Pass |\n"
          "| Settings, phone | path/Settings.swift | not seen | why there is no picture |")
 RULES = ("One row for each screen, and every row of a file counts. Picture is the name of the file that was opened with the Read tool, at full size, by an "
-         "agent with a design skill loaded; give more of its path when two have the same name. Verdict starts with Pass, Finding (it must be fixed), or Later (it can wait). "
+         "agent with a design skill loaded; give more of its path when two have the same name. Verdict starts with Pass, Finding (it holds the merge when the change brought it, "
+         "and goes on the fix list when it did not), or Later (it can wait). "
          "A screen nobody saw keeps its row, with `not seen` and why.")
 
 
@@ -226,14 +227,16 @@ def seconds(when):
     return dt.datetime.fromisoformat(str(when).replace("Z", "+00:00")).timestamp()
 
 
-def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=None, changes=lambda path, at: None):
+def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=None, changes=lambda path, at: None, findings=None):
     """Why the screens in a pull request hold it, or None.
 
     files: {path: skill}. commits: [(author date, committer date)]. named: skills on its commits' and description's
     `Skills:` lines. comments: insiders' texts, oldest first. blob(path, sha) and date(sha) read GitHub.
     kept: a list that gets (file, screen, picture, look) for every picture that counted.
     changes(path, sha): {commit: (author date, committer date)} of the pull request's own changes to a file up to a commit,
-    without what a merge only brought in from the base branch, or None when that is not known."""
+    without what a merge only brought in from the base branch, or None when that is not known.
+    findings: a list that gets (screen, what is wrong, the picture's digest) of each Finding row, for the caller to say whether
+    the change brought it (compare.py). Without one, a Finding row holds."""
     sha, now = pr["head"]["sha"], max(seconds(c) for _, c in commits) + 120
     start = min(seconds(a) for a, _ in commits) - BEFORE
     head, writes = pr["head"].get("ref"), {}
@@ -268,7 +271,7 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=Non
         """Why one row does not show that its screen was looked at, or None."""
         if not row["pictures"]:
             return "not seen"
-        if row["verdict"] == "finding":
+        if row["verdict"] == "finding" and findings is None:
             return f"it has a finding to fix: {row['note'][:120]}"
         if not row["verdict"]:
             return "its row has no verdict"
@@ -292,6 +295,8 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=Non
                 return f"more than one opened picture is called {picture}, so the row needs more of its path"
             if kept is not None:
                 kept.append((path, row["screen"], picture, seen[-1]))
+            if findings is not None and row["verdict"] == "finding":
+                findings.append((row["screen"], row["note"][:300], seen[-1].get("sha")))
         return None
 
     for text in comments:
@@ -421,7 +426,7 @@ def unfinished(cwd):
     root = skill_routes.repository(cwd or ".")
     if not root:
         return None
-    return grid.in_time(root, 30)           # the hook itself has 60 seconds
+    return grid.in_time(root, 30, "--audit")    # the hook itself has 60 seconds; an audit asks for every pair
 
 
 def asked(data):
