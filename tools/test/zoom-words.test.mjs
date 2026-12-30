@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 const root = new URL('../../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const ZW = createRequire(import.meta.url)('../../assets/zoom-words.js');
-const MEET = /\bMeet\b|Meet’s|Google Meet|Join activity|activity icon|End activity|\badd-ons?\b|\bAdd-ons?\b/;
+const MEET = /\bMeet\b|Meet’s|Google Meet|Join activity|activity icon|End activity|\badd-ons?\b|\bAdd-ons?\b|\bmain stage\b|\bMain stage\b/;
 const PAGES = ['room/index.html', 'addon/index.html', 'addon/stage/index.html'];
 
 function scripts() {
@@ -58,6 +58,8 @@ test('the check can fail: a Meet sentence not in the table stays dirty (negative
 });
 test('a leader\'s own words are never rewritten', () => {
   assert.equal(ZW.say('Meet the team, then call your mom'), 'Meet the team, then call your mom');
+  assert.equal(ZW.say('Who played the Main stage in 1969?'), 'Who played the Main stage in 1969?');
+  assert.equal(ZW.say('Main stage'), 'Stage');
 });
 test('the three Zoom pages load the layer, and it does nothing outside Zoom', () => {
   for (const p of PAGES) assert.match(read(p), /\/assets\/zoom-words\.js/);

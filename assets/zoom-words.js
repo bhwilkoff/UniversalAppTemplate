@@ -10,9 +10,9 @@
     ['The stage is already open in this call. To see it, press Join activity at the top right of Meet.', 'The stage is already open in this meeting. To see it, open Human Shaped Sessions from Apps in the meeting toolbar.'],
     ['Meet did not say which call this is. Close the panel and open it again.', 'Zoom did not say which meeting this is. Close the panel and open it again.'],
     ['Anyone in the call without it open presses the activity icon at the top right of Meet, then Join activity.', 'Anyone without it open can open Human Shaped Sessions from Apps in the meeting toolbar.'],
-    ['Everyone’s panel is open, with no main stage. Ask everyone to press Join activity.', 'Everyone’s panel is open, with no main stage. Ask everyone to open Human Shaped Sessions from Apps.'],
+    ['Everyone’s panel is open, with no main stage. Ask everyone to press Join activity.', 'Everyone’s panel is open, with no shared stage. Ask everyone to open Human Shaped Sessions from Apps.'],
     ['Meet would not open the panels: ', 'Zoom would not open the panels: '],
-    ['The main stage is open. Ask everyone to press the activity icon at the top right of Meet, then Join activity.', 'The main stage is open. Ask everyone to open Human Shaped Sessions from Apps in the meeting toolbar.'],
+    ['The main stage is open. Ask everyone to press the activity icon at the top right of Meet, then Join activity.', 'The stage is open. Ask everyone to open Human Shaped Sessions from Apps in the meeting toolbar.'],
     ['Human Shaped closes for everyone, and a screen share gets the whole window. Afterward everyone presses Join activity.', 'Human Shaped closes for everyone, and a screen share gets the whole window. Afterward everyone opens Human Shaped Sessions again from Apps.'],
     ['Meet would not close it: ', 'Zoom would not close it: '],
     ['. Meet’s own End activity, at the top right, does the same.', '. Stop, at the top of the stage, does the same.'],
@@ -31,7 +31,7 @@
     ['Not a Meet record', 'Not a Zoom record'],
     ['Not a Meet call', 'Not a Zoom meeting'],
     ['Meet did not name the call', 'Zoom did not name the meeting'],
-    ['Open this in Google Meet to use the main stage.', 'Open this from Apps in the meeting toolbar to use the main stage.'],
+    ['Open this in Google Meet to use the main stage.', 'Open this from Apps in the meeting toolbar to use the stage.'],
     ['Connect Google Drive and Meet', 'Connect Google Drive'],
     ['Use Share screen at the foot of the Meet window.', 'Use Share at the foot of the Zoom window.'],
     ['A Meet link for each room, one per line', 'A link for each room, one per line'],
@@ -45,7 +45,7 @@
     ['That link is too long to be a Meet link.', 'That link is too long.'],
     ['Paste the room’s Meet link, which starts with https://, and its spaces/ name if setup printed one.', 'Paste the room’s link, which starts with https://.'],
     ['A room needs its Meet link, which starts with https://.', 'A room needs its link, which starts with https://.'],
-    ['To put the card on the main stage of everyone’s Meet, open ', 'To put the card on the main stage of everyone’s Zoom, open '],
+    ['To put the card on the main stage of everyone’s Meet, open ', 'To put the card on the stage of everyone’s Zoom, open '],
     ['Three people is the most the stage holds, as many as Meet can pin for everyone.', 'Three people is the most the stage holds.'],
     ['Then pin them for everyone in Meet.', 'Then pin them for everyone in Zoom.'],
     ['because Meet does not let this panel record. It shows the notice to read aloud, records the Meet tab you choose,', 'because Zoom does not let this panel record. It shows the notice to read aloud, records the Zoom window you choose,'],
@@ -71,13 +71,72 @@
     ['That is not a Meet code. It has three letters, four, and three, like abc-defg-hij.', 'That is not a room code. It has three letters, four, and three, like abc-defg-hij.'],
     ['Keep Meet open for the call’s sound and video.', 'Keep Zoom open for the meeting’s sound and video.'],
     ['The Human Shaped side panel inside Google Meet: the session\'s run of show, with the current scene and everything it needs.', 'The Human Shaped side panel inside Zoom: the session\'s run of show, with the current scene and everything it needs.'],
-    ['The Human Shaped main stage inside Google Meet, meant to be presented to the whole cohort.', 'The Human Shaped main stage inside Zoom, meant to be presented to the whole cohort.'],
-    ['An open room\'s main stage and panel, for anyone in the call on a phone or without the add-on.', 'An open room\'s main stage and panel, for anyone in the meeting on a phone or without the app.']
+    ['The Human Shaped main stage inside Google Meet, meant to be presented to the whole cohort.', 'The Human Shaped stage inside Zoom, meant to be presented to the whole cohort.'],
+    ['An open room\'s main stage and panel, for anyone in the call on a phone or without the add-on.', 'An open room\'s stage and panel, for anyone in the meeting on a phone or without the app.'],
+    // Zoom has no "main stage": it has a shared stage.
+    ['You and the people you share this file with to edit. It never reaches the main stage.', 'You and the people you share this file with to edit. It never reaches the stage.'],
+    ['Open everyone’s panel, without a main stage', 'Open everyone’s panel, without a stage'],
+    ['Put it on the main stage', 'Put it on the stage'],
+    ['Show this part on the main stage again', 'Show this part on the stage again'],
+    ['Put the board on the main stage', 'Put the board on the stage'],
+    ['The main stage is closed.', 'The stage is closed.'],
+    ['The main stage did not open.', 'The stage did not open.'],
+    ['The main stage did not open: ', 'The stage did not open: '],
+    [', on the main stage.', ', in this meeting.'],
+    ['Follow along on the main stage.', 'Follow along in this meeting.'],
+    ['No main stage is open', 'No shared stage is open'],
+    ['Open this in Google Meet to use the main stage.', 'Open this from Apps in the meeting toolbar to use the stage.'],
+    ['A shared whiteboard on the main stage that anyone can draw on.', 'A shared whiteboard on the stage that anyone can draw on.'],
+    ['A website fills the main stage for everyone.', 'A website fills the stage for everyone.'],
+    ['A countdown on the main stage while people work.', 'A countdown on the stage while people work.'],
+    ['A pause, with the clock on the main stage.', 'A pause, with the clock on the stage.'],
+    [', live on the main stage.', ', live on the stage.'],
+    [' template, live on the main stage.', ' template, live on the stage.'],
+    ['The board, blank, live on the main stage.', 'The board, blank, live on the stage.'],
+    [' minutes on the main stage.', ' minutes on the stage.'],
+    ['On the main stage for everyone.', 'On the stage for everyone.'],
+    ['The part where everyone draws and writes together in one shared space, shown on the main stage.', 'The part where everyone draws and writes together in one shared space, shown on the stage.'],
+    ['One person shows their work on the main stage, and the audience responds.', 'One person shows their work on the stage, and the audience responds.'],
+    ['Who is ready to present, in the order they asked. Put one on the main stage when it is their turn.', 'Who is ready to present, in the order they asked. Put one on the stage when it is their turn.'],
+    ['You are presenting. Everyone sees your work on the main stage.', 'You are presenting. Everyone sees your work on the stage.'],
+    ['The main stage shows the slides, once there are any.', 'The stage shows the slides, once there are any.'],
+    ['What the main stage says', 'What the stage says'],
+    ['Your own main stage shows this as you type. Everyone else sees it when you choose Show it to everyone.', 'Your own stage shows this as you type. Everyone else sees it when you choose Show it to everyone.'],
+    ['To put the card on the main stage of everyone’s Meet, open ', 'To put the card on the stage of everyone’s Zoom, open '],
+    [' Also show it on the main stage', ' Also show it on the stage'],
+    ['Until the main stage is open, this button opens it. Then it moves everyone: the next slide, then the next part.', 'Until the stage is open, this button opens it. Then it moves everyone: the next slide, then the next part.'],
+    ['Open the main stage, and everyone who joins sees the class.', 'Open the stage, and everyone who joins sees the class.'],
+    ['Put the path on the main stage', 'Put the path on the stage'],
+    ['Take it off the main stage', 'Take it off the stage'],
+    ['Take the welcome off the main stage', 'Take the welcome off the stage'],
+    ['Put the welcome on the main stage', 'Put the welcome on the stage'],
+    ['Put the rooms on the main stage', 'Put the rooms on the stage'],
+    ['Take the rooms off the main stage', 'Take the rooms off the stage'],
+    ['Asked, and on the main stage.', 'Asked, and on the stage.'],
+    ['Everyone’s panel is open, with no main stage. Ask everyone to press Join activity.', 'Everyone’s panel is open, with no shared stage. Ask everyone to open Human Shaped Sessions from Apps.'],
+    ['The main stage is open. Ask everyone to press the activity icon at the top right of Meet, then Join activity.', 'The stage is open. Ask everyone to open Human Shaped Sessions from Apps in the meeting toolbar.'],
+    ['The main stage is closed. To bring it back, open Human Shaped from Meeting tools.', 'The stage is closed. To bring it back, open Human Shaped from Meeting tools.'],
+    ['An open room\'s main stage and panel, for anyone in the call on a phone or without the add-on.', 'An open room\'s stage and panel, for anyone in the meeting on a phone or without the app.'],
+    ['Human Shaped on the main stage', 'Human Shaped on the stage'],
+    ['The Human Shaped main stage inside Google Meet, meant to be presented to the whole cohort.', 'The Human Shaped stage inside Zoom, meant to be presented to the whole cohort.'],
+    ['The main stage shows ', 'The stage shows ']
   ];
+  // Short labels: swapped only when they are the whole text, never inside a sentence a leader wrote.
+  var WHOLE = {
+    'Open the main stage': 'Open the stage',
+    'Close the main stage': 'Close the stage',
+    'Main stage': 'Stage',
+    'The main stage': 'The stage',
+    'On the main stage': 'On the stage',
+    'Opening the main stage…': 'Opening the stage…',
+    'Closing the main stage…': 'Closing the stage…'
+  };
   MAP.sort(function (a, b) { return b[0].length - a[0].length; });
 
   function say(s) {
     if (typeof s !== 'string' || !s) return s;
+    var bare = s.trim();
+    if (Object.prototype.hasOwnProperty.call(WHOLE, bare)) return s.replace(bare, WHOLE[bare]);
     for (var i = 0; i < MAP.length; i++) if (s.indexOf(MAP[i][0]) !== -1) s = s.split(MAP[i][0]).join(MAP[i][1]);
     return s;
   }
