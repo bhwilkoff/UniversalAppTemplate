@@ -69,6 +69,13 @@ class Screens(Case):
         out = self.hook("Stop", last_assistant_message=text, background_tasks=list(tasks))
         return json.loads(out) if out.strip() else {}
 
+    # MEASURES (function): running the guard by hand does not report a broken guard in the next brief
+    # IF RED (1): fix; the brief would report an error that happened to no session
+    # SEEN RED: fleet-plugin/scripts/screens.py: `    mode = MODES.get(sys.argv[1] if len(sys.argv) > 1 else "")` -> `    mode = MODES[sys.argv[1]]`
+    def test_a_run_by_hand_with_no_moment_is_not_a_crash(self):
+        self.assertEqual(self.script("screens.py", {"hook_event_name": "Stop", "session_id": "s1"}), "")
+        self.assertEqual(self.errors(), "")
+
     # MEASURES (function): opening a picture is recorded with who opened it, their skills, and when it was made; a text file is not
     # IF RED (3): stop the release; no look would ever count, and no screen could merge
     # SEEN RED: fleet-plugin/scripts/screens.py: `    if not os.path.isfile(path):` -> `    if True:`

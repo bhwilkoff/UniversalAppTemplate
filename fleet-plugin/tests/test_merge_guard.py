@@ -27,13 +27,17 @@ sys.exit(1)
 """
 
 
+# A quote inside $( ) inside quotes: bash reads it, and `shlex` cannot pair it.
+NESTED = """echo "$(printf '%s' "it's")\""""
+
+
 class Guard(Case):
     def reason(self, command):
         return decision(self.script("merge_guard.py", {"tool_input": {"command": command}}))[0]
 
     # MEASURES (function): a session cannot merge without the checks being read, however it words the command
     # IF RED (2): hold the plugin release; a failing pull request can reach main again
-    # SEEN RED: fleet-plugin/scripts/merge_guard.py: `    if any(merges(words) for words in commands(command)):` -> `    if False:`
+    # SEEN RED: fleet-plugin/scripts/merge_guard.py: `    if any(merges(words) for reading in readings for words in reading if words):` -> `    if False:`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_every_way_of_merging_is_denied
     def test_every_way_of_merging_is_denied(self):
         for command in ("gh pr merge 19 --squash --delete-branch 2>&1 | tail -3",
@@ -41,6 +45,16 @@ class Guard(Case):
                         "timeout 60 gh pr merge 1", "x=$(gh pr merge 1)",
                         "gh api repos/o/r/pulls/4/merge -X PUT", "gh api -f merge_method=squash repos/o/r/pulls/4/merge"):
             self.assertIn("merge.py", self.reason(command) or "", command)
+
+    # MEASURES (function): a merge named through a variable, or beside quoting the guard cannot follow, is refused
+    # IF RED (2): hold the plugin release; a failing pull request can reach main
+    # SEEN RED: fleet-plugin/scripts/merge_guard.py: `commands(command, session_env(command)))` -> `[])`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_variable_or_hard_quoting_does_not_hide_a_merge
+    def test_a_variable_or_hard_quoting_does_not_hide_a_merge(self):
+        for command in ("G=gh; $G pr merge 19", "m=merge; gh pr $m 19", f"{NESTED}; gh pr merge 19 --squash",
+                        'gh pr merge 19\necho "never closed'):
+            self.assertIn("merge.py", self.reason(command) or "", command)
+        self.assertEqual(self.errors(), "", "the guard crashed")
 
     # MEASURES (function): reading about a merge, or writing the words, is not stopped
     # IF RED (3): pull the plugin release; ordinary work would be refused

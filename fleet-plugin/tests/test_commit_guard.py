@@ -10,6 +10,8 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parent.parent
 GUARD = PLUGIN / "scripts" / "commit_guard.py"
 EMPTY_TEST = "const test = require('node:test');\ntest('opens', () => { console.log('ok'); });\n"
+# A quote inside $( ) inside quotes: bash reads it, and `shlex` cannot pair it.
+NESTED = """echo "$(printf '%s' "it's")\""""
 
 
 class CommitGuard(unittest.TestCase):
@@ -71,7 +73,8 @@ class CommitGuard(unittest.TestCase):
         for command in (f"cd {self.root.parent}/locked && git commit -m x", "cd $NOT_SET/app && git commit -m x", 'git -C "$NOT_SET" add . && git -C "$NOT_SET" commit -m x',
                         "W=$(mktemp -d); cd $W && git commit -m x", "cd `mktemp -d` && git commit -m x",
                         "mkdir new && cd new && git commit -m x", "cd $NOT_SET && cd sub && git commit -m x",
-                        "git commit -m x $NOT_SET"):
+                        "git commit -m x $NOT_SET", "for r in a b; do cd ../$r; git commit -m x; done",
+                        "cd $NOT_SET/settings && git commit -m x", f'{NESTED}; cd "$(mktemp -d)" && git commit -m x'):
             out = self.guard(command)
             self.assertNotIn("deny", out, command)
             self.assertIn("did not check", out, command)
@@ -108,6 +111,15 @@ class CommitGuard(unittest.TestCase):
         self.assertIn("deny", self.guard("git commit -am x"))
         staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=self.root, capture_output=True, text=True)
         self.assertEqual(staged.stdout, "", "the guard changed the real index")
+
+    # MEASURES (function): quoting the guard cannot follow does not let a commit by unchecked
+    # IF RED (2): hold the plugin release; the guard stops at the line, and every check in it is skipped
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `    found = lex(text)` -> `    found = split(text)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
+    def test_quoting_it_cannot_follow_is_still_checked(self):
+        for command in (f"{NESTED}; git add -A && git commit -m x", 'git add -A && git commit -m x\necho "never closed'):
+            self.assertIn("checks nothing", self.guard(command), command)
+        self.assertFalse((self.state / "guard-errors.log").exists(), "the guard crashed")
 
     # MEASURES (function): writing about a commit, or running another git command, is not a commit
     # IF RED (3): pull the plugin release; pull requests and notes would be refused for no reason
