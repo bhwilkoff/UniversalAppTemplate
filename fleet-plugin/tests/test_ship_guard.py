@@ -196,7 +196,7 @@ class Submissions(Ship):
 
     # MEASURES (function): one app's record does not ship another app
     # IF RED (2): hold; the wrong app could be released
-    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `cwd = str(to) if to.is_dir() else cwd` -> `cwd = cwd`
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `cwd = full` -> `pass`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_the_app_is_the_one_the_command_runs_in
     def test_the_app_is_the_one_the_command_runs_in(self):
         self.reply()
@@ -208,7 +208,7 @@ class Submissions(Ship):
 
     # MEASURES (function): another app reached through a variable is not shipped on this app's record
     # IF RED (2): hold; the wrong app could be released
-    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `argv = [shell.expand(w, env) for w in argv]` -> `pass`
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `argv = [shell.expand(w, held) for w in argv]` -> `pass`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_folder_named_by_a_variable_is_the_one_judged
     def test_a_folder_named_by_a_variable_is_the_one_judged(self):
         self.reply()
@@ -232,6 +232,43 @@ class Submissions(Ship):
                         'read -p "version; then enter: " VERSION; python3 tools/asc_release.py ship --version $VERSION --submit'):
             self.assertIsNotNone(self.denied(command), command)
         self.assertIsNotNone(self.denied(f"for D in {other}; do cd $D && {SUBMIT}; done", cwd=other))
+
+    # MEASURES (function): an app the guard cannot read is not shipped on the record of the app the session is in
+    # IF RED (2): hold; the wrong app could be released
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if to == "-" or shell.unread(to):` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_an_app_that_cannot_be_read_is_not_judged_as_this_one
+    def test_an_app_that_cannot_be_read_is_not_judged_as_this_one(self):
+        self.reply()
+        self.assertIsNone(self.denied(SUBMIT))
+        for command in (f"cd $NOT_SET && {SUBMIT}", f'cd "$(cat where)" && {SUBMIT}', f"cd - && {SUBMIT}",
+                        f"cd $NOT_SET && cd sub && {SUBMIT}", "python3 $NOT_SET/tools/asc_release.py ship --submit",
+                        'python3 "$(git rev-parse --show-toplevel)/tools/asc_release.py" ship --submit',
+                        "cd $NOT_SET && tools/submit-play.sh", "cd $NOT_SET && msstore publish -i out",
+                        "cd $NOT_SET && gh workflow run play-release.yml -f promote=57"):
+            self.assertIn("cannot read which app", self.denied(command) or "", command)
+        for command in (f"cd $NOT_SET; cd {self.app} && {SUBMIT}", 'python3 "$PWD/tools/asc_release.py" ship --submit',
+                        "cd $NOT_SET && gh workflow run play-release.yml -f promote=57 -R someone/Some-App"):
+            self.assertIsNone(self.denied(command), command)
+
+    # MEASURES (function): a submission whose input, workflow, or program is a variable still waits for the owner
+    # IF RED (2): hold; a version could go to a store unasked
+    # SEEN RED: fleet-plugin/scripts/ship_guard.py: `if shell.unread(v) else v for k, v in inputs.items()}` -> `if False else v for k, v in inputs.items()}`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_a_submission_written_with_a_variable_is_denied
+    def test_a_submission_written_with_a_variable_is_denied(self):
+        self.workflows(self.app)
+        for command in ("for S in true; do gh workflow run appstore-submit.yml -f mode=submit -f submit=$S; done",
+                        'gh workflow run appstore-submit.yml -f mode="$(cat mode)" -f submit="$(cat flag)"',
+                        "gh workflow run appstore-submit.yml -f $PAIR",
+                        "gh workflow run play-release.yml -f promote_to=$TO -f promote=57",
+                        "gh workflow run play-release.yml -f track=$TRACK",
+                        "gh workflow run windows-store.yml -f submit=$A -f commit=$B",
+                        "for w in appstore-submit.yml; do gh workflow run $w -f submit=true; done",
+                        "$NOT_SET tools/asc_submit.py --submit"):
+            self.assertIn("Some-App 1.2.3", self.denied(command) or "", command)
+        for command in ("gh workflow run tests.yml -f submit=$S", "gh workflow run $WF", "gh workflow run $WF -f ref=main",
+                        "gh workflow run appstore-submit.yml -f version=$V",
+                        "gh workflow run play-release.yml -f track=internal -f notes=$N"):
+            self.assertIsNone(self.denied(command), command)
 
     # MEASURES (function): the owner's guards-off file turns this guard off
     # IF RED (3): hold; the owner could not get past a wrong refusal

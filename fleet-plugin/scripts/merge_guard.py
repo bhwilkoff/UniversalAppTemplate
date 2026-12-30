@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from commit_guard import commands  # noqa: E402
+from commit_guard import commands, session_env  # noqa: E402
 import common  # noqa: E402
 
 PREFIX = re.compile(r"timeout|gtimeout|nohup|sudo|nice|-.*|\d+[smhd]?")
@@ -37,7 +37,10 @@ def main(data):
     command = (data.get("tool_input") or {}).get("command") or ""
     if "merge" not in command or common.guards_off():
         return
-    if any(merges(words) for words in commands(command)):
+    # Read as written, and with the variables filled in: `G=gh; $G pr merge` is a merge too, and `${U##*/}`,
+    # which cannot be filled in, is still a number's place in the address.
+    readings = (commands(command), commands(command, session_env(command)))
+    if any(merges(words) for reading in readings for words in reading if words):
         script = Path(__file__).resolve().parent / "merge.py"
         common.deny("A pull request is merged only after its checks have finished and passed, and `gh pr merge` "
                     f"does not wait for that. Use `python3 {script} <number> [-R owner/name] [--delete-branch]`: it "

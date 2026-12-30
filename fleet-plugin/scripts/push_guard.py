@@ -23,14 +23,10 @@ NOT_A_RUN = {"--list", "--verify", "--hook", "--help", "-h"}
 
 def chains(text):
     """The command line cut wherever `&&` is not what joins two commands."""
-    from commit_guard import HEREDOC, split
+    from commit_guard import HEREDOC, words_of
     text = REDIRECT.sub(" ", re.sub(r"\\\n", " ", HEREDOC.sub(r"\3", text)))
     text = re.sub(r"^[ \t]*#.*$", "", text, flags=re.M)
-    try:
-        words = split(text)
-    except ValueError:
-        from commit_guard import COMMENT
-        words = split(COMMENT.sub(lambda m: m[1] or "", text))
+    words = words_of(text)
     out, part, joint = [], [], ""
 
     def close():

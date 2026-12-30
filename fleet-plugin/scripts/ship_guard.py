@@ -71,6 +71,9 @@ SUBMITS = {
     "submit-play.sh": lambda a: to_production(a, "--track", "production"),
     "submit-amazon.py": lambda a: has(a, "--commit") and has(a, "--apk") and not has(a, "--status", "--check"),
 }
+# What an input the guard cannot read might hold: the value that would submit.
+AT_WORST = {"submit": "true", "commit": "true", "dry_run": "", "mode": "", "flight": "", "promote_to": "production",
+            "track": "production"}
 # The only commands worth parsing; every other one returns at once.
 WORTH_READING = re.compile("|".join(map(re.escape, SUBMITS)) + r"|msstore|workflow\s+run|fleet/ship|ship_guard")
 
@@ -113,8 +116,19 @@ def input_defaults(text: str) -> dict:
     return out
 
 
-def workflow_submission(args: list, cwd: str):
-    """(folder, version, repository) when `gh workflow run` starts a store submission or release."""
+def could_submit(submits, inputs: dict) -> bool:
+    """Whether these inputs submit, reading a variable or a command's output as whatever would."""
+    import device_guard as shell
+    worst = {k: AT_WORST.get(k, v) if shell.unread(v) else v for k, v in inputs.items()}
+    either = ("true", "") if shell.unread(inputs.get("promote", "")) else (worst.get("promote"),)
+    return any(submits({**worst, "promote": p}) for p in either)
+
+
+def workflow_submission(args: list, cwd: str, start: str):
+    """(folder, version, repository) when `gh workflow run` starts a store submission or release.
+    `cwd` is "" when it cannot be read; `start` is the session's folder, beside which a named
+    repository is still looked for."""
+    import device_guard as shell
     given, plain, repo, i = {}, [], "", 0
     while i < len(args):
         flag, eq, value = args[i].partition("=")
@@ -133,17 +147,20 @@ def workflow_submission(args: list, cwd: str):
         i += 1
     if plain[:2] != ["workflow", "run"] or len(plain) < 3:
         return None
-    root = git(cwd, "rev-parse", "--show-toplevel") or cwd
+    root = git(cwd or (repo and start), "rev-parse", "--show-toplevel") or cwd
     if repo and app_and_version(root)[0] != repo:        # a checkout beside this one, when there is one
-        root = str(Path(root).parent / repo)
+        root = str(Path(root or start).parent / repo)
         root = root if Path(root).is_dir() and app_and_version(root)[0] == repo else ""
     files = {f.name: f.read_text(errors="replace") for f in Path(root, ".github/workflows").glob("*.y*ml")} if root else {}
     wanted = os.path.basename(plain[2])                  # gh takes the workflow's name too
     wanted = next((n for n, text in files.items() if re.search(rf"^name:\s*['\"]?{re.escape(plain[2])}['\"]?\s*$", text, re.M)), wanted)
     for name, submits, unknown in WORKFLOWS:
-        if re.fullmatch(name + r"\.ya?ml", wanted):
-            inputs = {**(input_defaults(files[wanted]) if wanted in files else unknown), **given}
-            if submits(inputs):
+        named = re.fullmatch(name + r"\.ya?ml", wanted)
+        # A workflow named by a variable could be a store's, so the inputs given are judged as each one's.
+        if named or shell.unread(wanted):
+            inputs = {**(input_defaults(files[wanted]) if wanted in files else unknown if named else {}), **given}
+            # `-f "$PAIR"` could be any input at all.
+            if could_submit(submits, inputs) or named and any(shell.unread(k) for k in given):
                 return root, inputs.get("version") or inputs.get("create_version") or "", repo
     return None
 
@@ -164,42 +181,55 @@ def runs(command: str):
 
 
 def submission(command: str, cwd: str):
-    """(folder of the app, version named on the command line, repository named) of the first submission."""
+    """(folder of the app, version named on the command line, repository named) of the first submission.
+    The folder is "" when it cannot be read: no other app is judged in its place."""
     import device_guard as shell
     from commit_guard import session_env
-    env = session_env(command)
+    env, start = session_env(command), cwd
     for argv, ran in runs(command):
         # What the line itself sets is filled in already; this is what the session's environment holds.
-        argv = [shell.expand(w, env) for w in argv]
-        ran = ran and (shell.expand(ran[0], env), [shell.expand(w, env) for w in ran[1]])
+        held = {**env, "PWD": cwd} if cwd else env
+        argv = [shell.expand(w, held) for w in argv]
+        ran = ran and (shell.expand(ran[0], held), [shell.expand(w, held) for w in ran[1]])
         prog = os.path.basename(argv[0])
         if prog == "cd":
-            to = Path(cwd) / os.path.expanduser(next((a for a in argv[1:] if a != "--"), "~"))
-            cwd = str(to) if to.is_dir() else cwd
+            to = os.path.expanduser(next((a for a in argv[1:] if a == "-" or not a.startswith("-")), "~"))
+            full = to if os.path.isabs(to) else os.path.join(cwd, to) if cwd else ""
+            if to == "-" or shell.unread(to):
+                cwd = ""
+            elif os.path.isdir(full):                    # else it is not there, and the shell stays put
+                cwd = full
             continue
+        if not ran and shell.unread(argv[0]):            # `$PY tools/asc_submit.py`
+            ran = next(((w, argv[i + 1:]) for i, w in enumerate(argv) if i and os.path.basename(w) in SUBMITS), None)
         script, args = ran or (prog, argv[1:])
         if {"-h", "--help"} & set(args):
             continue
         if ran and prog in ("sh", "bash", "zsh", "dash") and "-n" in argv[1:argv.index(script)]:
             continue                                     # a syntax check runs nothing
         if prog == "gh":
-            found = workflow_submission(args, cwd)
+            found = workflow_submission(args, cwd, start)
             if found:
                 return found
             continue
         rule = SUBMITS.get(os.path.basename(script)) if ran else msstore_submits if prog == "msstore" else None
-        path = Path(cwd) / os.path.expanduser(script)
-        if rule and os.path.basename(script) == "submit-play.sh" and path.is_file():
+        full = os.path.expanduser(script)
+        path = Path(full if os.path.isabs(full) else os.path.join(cwd, full)) if cwd or os.path.isabs(full) else None
+        if rule and os.path.basename(script) == "submit-play.sh" and path and path.is_file():
             m = re.search(r'^TRACK="(\w+)"', path.read_text(errors="replace"), re.M)   # some apps' copies say internal
             args = args if not m or has(args, "--track") else [*args, "--track", m[1]]
         if rule and rule(args):
-            return (str(path.resolve().parent) if ran and path.is_file() else cwd), last(args, "--version", ""), ""
+            # A script in a folder that cannot be read may be any app's copy.
+            folder = "" if shell.unread(script) else str(path.resolve().parent) if ran and path and path.is_file() else cwd
+            return folder, last(args, "--version", ""), ""
     return None
 
 
 # The app, its version, and its record.
 
 def git(cwd: str, *args: str) -> str:
+    if not cwd:                 # `git -C ""` would answer for whatever folder the guard is in
+        return ""
     r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=3, stdin=subprocess.DEVNULL)
     return r.stdout.strip() if r.returncode == 0 else ""
 
@@ -272,6 +302,10 @@ def guard(data: dict) -> None:
     if not found:
         return
     folder, named, repo = found
+    if not folder and not repo:     # refused and not let by: a store submission cannot be taken back
+        return deny("this command submits or releases on a store, and the guard cannot read which app: the folder, "
+                    "script, or workflow is a variable set elsewhere or a command's output. Write the path out, and "
+                    "send it again.")
     app, version = app_and_version(folder) if folder else (repo, "")
     version = named or version
     if version and recorded(app, version):

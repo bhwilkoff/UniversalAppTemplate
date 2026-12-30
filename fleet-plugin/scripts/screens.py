@@ -535,8 +535,11 @@ MODES = {"--opened": opened, "--asked": asked, "--report": report, "--stop": sto
 
 
 def main(data):
-    if not common.guards_off():
-        MODES[sys.argv[1]](data)
+    mode = MODES.get(sys.argv[1] if len(sys.argv) > 1 else "")
+    if not mode:        # run by hand: every entry in hooks.json names its mode, so no real call is let by
+        print(f"screens: name the moment to check: {' '.join(MODES)}", file=sys.stderr)
+    elif not common.guards_off():
+        mode(data)
 
 
 if __name__ == "__main__":

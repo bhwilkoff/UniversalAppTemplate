@@ -10,6 +10,9 @@ MANIFEST = {"checks": [{"name": "unit tests", "workflow": "t.yml", "run": "true"
 PREFLIGHT = "python3 tools/preflight.py"
 
 
+# A quote inside $( ) inside quotes: bash reads it, and `shlex` cannot pair it.
+NESTED = """echo "$(printf '%s' "it's")\""""
+
 class PushGuard(Case):
     def setUp(self):
         super().setUp()
@@ -63,6 +66,14 @@ class PushGuard(Case):
             self.assertIsNotNone(reason, command)
             for said in ("unit tests", "`python3 tools/preflight.py`", "10 minute timeout", "--park", "guards-off"):
                 self.assertIn(said, reason, command)
+
+    # MEASURES (function): quoting the guard cannot follow does not let unchecked work be pushed
+    # IF RED (2): hold the plugin release; unchecked commits reach GitHub, with an email for each failure
+    # SEEN RED: fleet-plugin/scripts/push_guard.py: `words = words_of(text)` -> `words = __import__("commit_guard").split(text)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_quoting_it_cannot_follow_does_not_push_unchecked
+    def test_quoting_it_cannot_follow_does_not_push_unchecked(self):
+        self.assertIn("unit tests", self.guard(f"{NESTED}; git push") or "")
+        self.assertEqual(self.errors(), "", "the guard crashed")
 
     # MEASURES (feature): a session whose push leaves an app build to GitHub is told which, in a clone with no Git hook
     # IF RED (2): hold the plugin release; an unbuilt app would go out in silence

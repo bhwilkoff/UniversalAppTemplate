@@ -47,7 +47,18 @@ Session leases follow `scripts/mac/devlease.py`, the same file as the template's
 
 Guards can only deny or add context. A guard that crashes allows the call, logs one line to `~/.humanshaped/fleet/guard-errors.log`, and the next brief reports it.
 
-A folder or script named through a variable is read when the command line or the session's environment sets it. The commit guard says so when it could not read one (a command's output, a folder the command makes), and judges nothing in its place.
+A folder or script named through a variable is read when the command line or the session's environment sets it. When it cannot be read (a command's output, a variable only the shell knows), no guard judges another folder in its place, and each does what a mistake would cost:
+
+| Guard | With what it cannot read |
+|---|---|
+| Ship | Refuses a submission whose app, workflow, or deciding input cannot be read: a store release cannot be taken back |
+| Device | Refuses a device it cannot name, which may be the owner's phone |
+| Merge | Reads the command both as written and with variables filled in; a number it cannot read changes nothing |
+| Commit | Allows, and says what it did not check; CI is still the gate |
+| Push | Allows; the repository's pre-push hook still runs the checks |
+| Wait, skill | Allow what they cannot measure; a refusal would stop ordinary work |
+
+Quoting that `shlex` cannot follow, such as a quote inside `$( )` inside quotes, is read anyway: each substitution on its own, and failing that the line split plainly.
 
 ## The Mac as a runner
 

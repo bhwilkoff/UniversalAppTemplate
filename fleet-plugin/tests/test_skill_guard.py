@@ -13,6 +13,8 @@ sys.path.insert(0, str(PLUGIN / "scripts"))
 from skill_guard import writes  # noqa: E402
 
 ROKU = "app-tv:roku-brightscript-app"
+# A quote inside $( ) inside quotes: bash reads it, and `shlex` cannot pair it.
+NESTED = """echo "$(printf '%s' "it's")\""""
 
 
 class Guard(Case):
@@ -308,6 +310,22 @@ class Guard(Case):
             self.load(f"skill-{n}")
         self.run_guard("--compact", hook_event_name="SessionStart", source="compact")
         self.assertEqual(sorted(json.loads(self.main_state().read_text())["loaded"]), [f"skill-{n}" for n in range(2, 7)])
+
+    # MEASURES (function): quoting the guard cannot follow does not let a first write go without its skill
+    # IF RED (2): hold the plugin release; agents would work without the skill
+    # SEEN RED: fleet-plugin/scripts/commit_guard.py: `    found = lex(text)` -> `    found = split(text)`
+    def test_quoting_it_cannot_follow_still_asks_for_the_skill(self):
+        reason, _ = self.bash(f"{NESTED}; git status; echo x > roku/components/A.brs")
+        self.assertIn(f"needs `{ROKU}`", reason or "")
+        self.assertEqual(self.errors(), "", "the guard crashed")
+
+    # MEASURES (function): running the guard by hand does not report a broken guard in the next brief
+    # IF RED (1): fix; the brief would report an error that happened to no session
+    # SEEN RED: fleet-plugin/scripts/skill_guard.py: `    mode = MODES.get(sys.argv[1] if len(sys.argv) > 1 else "")` -> `    mode = MODES[sys.argv[1]]`
+    def test_a_run_by_hand_with_no_moment_is_not_a_crash(self):
+        self.assertEqual(self.script("skill_guard.py", {"hook_event_name": "UserPromptSubmit", "session_id": "s1",
+                                                        "prompt": "make the buttons on this screen look better"}), "")
+        self.assertEqual(self.errors(), "")
 
     # MEASURES (function): the guard adds little to each write
     # IF RED (2): make it faster; every write on the machine would drag

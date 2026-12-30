@@ -73,18 +73,43 @@ def unwrap(words):
     return rest[1:] if wrapper.endswith("timeout") else rest       # its first word is the time limit
 
 
+def lex(text):
+    """`split`, taking out a comment's apostrophe if need be; None when the quotes still do not pair.
+    Only then: COMMENT can misread nested quotes."""
+    for comments in (False, True):
+        try:
+            return split(COMMENT.sub(lambda m: m[1] or "", text) if comments else text)
+        except ValueError:
+            pass
+    return None
+
+
+def words_of(text):
+    """The words of a shell line, and never an error: a guard that stops here lets the whole line by.
+    A quote inside `$( )` inside quotes is more than `shlex` follows, so then each substitution is
+    read on its own, after the rest. Quotes that still do not pair are split plainly: a shell runs
+    the lines before a syntax error, so they are still read."""
+    found = lex(text)
+    if found is not None:
+        return found
+    from device_guard import scan
+    outer, inner = scan(text)
+    found = lex(outer)
+    if found is None:
+        found = [w for w in re.split(r"([;&|\n()])|[ \t]+", outer) if w]
+    for body in inner:
+        found += ["\n", *words_of(body)]
+    return found
+
+
 def commands(text, env=None):
     """The simple commands in a shell line, as words. Quoted text stays one word, so it is never a command.
     With `env`, variables it holds or the line sets are filled in, and `env` follows the line."""
     filling, env = env is not None, {} if env is None else env
     text = re.sub(r"\\\n", " ", HEREDOC.sub(r"\3", text))
     text = re.sub(r"^[ \t]*#.*$", "", text, flags=re.M)
-    try:
-        words_in = split(text)
-    except ValueError:      # a trailing comment with an apostrophe. Only then: COMMENT can misread nested quotes
-        words_in = split(COMMENT.sub(lambda m: m[1] or "", text))
     out = [[]]
-    for word in words_in:
+    for word in words_of(text):
         if word and not word.strip(";&|()\n"):
             out.append([])
         else:
@@ -123,7 +148,8 @@ def enter(cwd, to):
 
 def readable(words, folder):
     """The words that are not an unread variable or command output (a file may have a `$` in its name)."""
-    return [w for w in words if not ("$" in w or "`" in w) or folder and os.path.exists(os.path.join(folder, w))]
+    return [w for w in words if not ("$" in w or "`" in w or "__SUB__" in w)
+            or folder and os.path.exists(os.path.join(folder, w))]
 
 
 def git_call(words, cwd):
