@@ -13,10 +13,21 @@ guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFUR
     exit(1)
 }
 
+/// The fast way misreads small text, and a virtual Mac's screen is 1x, so a small picture is read at three times its size.
+func enlarged(_ image: CGImage) -> CGImage {
+    let by = image.width < 2000 ? 3 : 1
+    guard by > 1, let context = CGContext(data: nil, width: image.width * by, height: image.height * by, bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
+    context.interpolationQuality = .high
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width * by, height: image.height * by))
+    return context.makeImage() ?? image
+}
+
 func words(_ level: VNRequestTextRecognitionLevel, cpu: Bool) throws -> [VNRecognizedTextObservation] {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = level
-    request.usesLanguageCorrection = false
+    request.usesLanguageCorrection = level == .fast      // without it the fast way reads "memo" as "rnemo"
     if cpu {
         for (stage, devices) in try request.supportedComputeStageDevices {
             if let device = devices.first(where: { if case .cpu = $0 { return true } else { return false } }) {
@@ -24,7 +35,7 @@ func words(_ level: VNRequestTextRecognitionLevel, cpu: Bool) throws -> [VNRecog
             }
         }
     }
-    try VNImageRequestHandler(cgImage: image).perform([request])
+    try VNImageRequestHandler(cgImage: level == .fast ? enlarged(image) : image).perform([request])
     return request.results ?? []
 }
 
