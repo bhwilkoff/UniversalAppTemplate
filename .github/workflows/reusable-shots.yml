@@ -15,7 +15,7 @@ name: Reusable screen pictures
 #   concurrency: { group: "shots-${{ github.ref }}", cancel-in-progress: true }
 #   jobs:
 #     shots:
-#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-shots.yml@main
+#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-shots.yml@v1
 
 on:
   workflow_call:
