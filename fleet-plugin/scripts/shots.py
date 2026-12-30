@@ -22,6 +22,8 @@ import collections
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import time
@@ -214,8 +216,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
                     picture, words, errors, moving = taker.take(surface, found["how"], shape, found["expect"])
                     reason = verify.judge(picture, words, shape=shape, expect=found["expect"], never_says=never, private=private,
                                           public=public, others=others, errors=errors)
-                except (RuntimeError, TimeoutError, ValueError) as err:
-                    reason = f"it did not open: {verify.flat(str(err))[:120]}"
+                except (RuntimeError, TimeoutError, ValueError, subprocess.SubprocessError) as err:
+                    picture, reason = None, f"it did not open: {verify.flat(str(err))[:120]}"
                 if not reason or reason == "private":
                     break
             key = app.key(pair)
@@ -223,6 +225,10 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
                 if reason == "private":
                     Path(picture).unlink(missing_ok=True)
                 set_.failed(surface, shape, key, reason)
+                kept_aside = os.environ.get("SHOTS_REFUSED")        # to look at why; never published
+                if kept_aside and reason != "private" and picture and Path(picture).is_file():
+                    Path(kept_aside).mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(picture, Path(kept_aside) / re.sub(r"[^\w.-]+", "_", f"{surface}--{shape}.png"))
                 refused += 1
                 print(f"refused  {surface} | {shape}: {reason}")
             else:
@@ -313,9 +319,10 @@ def publish(app):
     set_ = store.Set(app.folder)
     if not any(r.get("file") for r in set_.manifest["pairs"].values()):
         raise RuntimeError("there is no picture to publish")
-    set_.prune([(p["surface"], p["shape"]) for p in app.pairs])
+    has = [(p["surface"], p["shape"]) for p in app.pairs]
+    set_.prune(has)
     set_.save()
-    made = store.publish(app.folder, app.url, private=verify.private_words(), public=app.public(),
+    made = store.publish(app.folder, app.url, private=verify.private_words(), public=app.public(), pairs=has,
                          message=f"Current screens of {app.name}", index=lambda: index(app, store.Set(app.folder)))
     print(f"Published {made[:10]} to the screens branch of {app.name}.")
 
