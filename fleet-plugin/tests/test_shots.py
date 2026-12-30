@@ -191,6 +191,20 @@ class Set(Case):
         self.assertEqual(copy.state("view home", "web, 375 wide", "k2"), "current")
         self.assertEqual(copy.get("view about", "web, 375 wide")["try"]["reason"], "blank")
 
+    # MEASURES (function): a screen the app no longer has leaves the branch, though the branch still held it
+    # IF RED (2): hold the merge; removed screens and devices would stay on the public branch for ever
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `        if pairs is not None:` -> `        if False:`
+    def test_a_removed_screen_is_not_brought_back_by_the_branch(self):
+        url = self.remote()
+        self.keep(self.tmp / "a", "view home", 100, b"home")
+        self.keep(self.tmp / "a", "view gone", 100, b"gone")
+        store.publish(self.tmp / "a", url, private=[])
+        set_ = store.Set(self.tmp / "a")
+        set_.prune([("view home", "web, 375 wide")])
+        set_.save()
+        store.publish(self.tmp / "a", url, private=[], pairs=[("view home", "web, 375 wide")])
+        self.assertEqual(list(json.loads(self.published(url, "manifest.json"))["pairs"]), ["view home|web, 375 wide"])
+
     # MEASURES (function): only a capture build's or the local server's pictures reach the public branch
     # IF RED (3): stop; the owner's money could be published
     # SEEN RED: fleet-plugin/scripts/shots/store.py: `or build.endswith(".shots")` -> `or build`
