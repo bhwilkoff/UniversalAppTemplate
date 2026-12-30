@@ -56,11 +56,14 @@ def web_page(surface):
 
 
 def route(config, surface, shape):
-    """(the route of a screen on a shape, with its `expect`) or None."""
+    """(the route of a screen on a shape, with its `expect`) or None. A `cannot` for the screen, or for it on a shape, wins
+    over a route written for a wider name: a TV that does not offer a page opts out while the `web` route stands."""
     entry = config.get("routes", {}).get(surface)
-    if not entry:
+    if not entry or surface in config.get("cannot", {}):
         return None
     for key in keys(shape):
+        if f"{key}:{surface}" in config.get("cannot", {}):
+            return None
         if key in entry:
             return {"how": entry[key], "expect": entry[key].get("expect") or entry.get("expect"),
                     "same_as": entry.get("same_as"), "key": key}

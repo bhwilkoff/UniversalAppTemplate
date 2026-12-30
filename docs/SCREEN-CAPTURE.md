@@ -34,7 +34,8 @@ around. A copy is in `~/.humanshaped/shots/<app>/`.
 
 `shots/routes.py` has the format. A `page X` opens its own path and a `view X` opens `app.web.views`, so
 many routes are only the words to expect. Every route has an `expect` that only its own screen says.
-`owed` may only shrink, and a new screen arrives with a route or a reason in `cannot`.
+`owed` may only shrink, and a new screen arrives with a route or a reason in `cannot`. A `cannot` for one shape
+(`tvweb:view notes`) wins over that screen's wider `web` route.
 
 - `app.web.stub`: a script that runs before the page's own, standing in for its server with invented data.
 - `app.web.network`: `true` when the page needs public data or pictures. Otherwise the browser reaches only

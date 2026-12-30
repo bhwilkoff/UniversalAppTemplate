@@ -266,6 +266,16 @@ class CaptureBuild(Case):
         self.assertIn("busy", str(benchjob.closed(noon, **{**free, "load": lambda: (500, 0, 0)})))
 
 
+class OptOut(Case):
+    # MEASURES (function): a screen a TV does not offer is left out there, though the web route would reach it
+    # IF RED (2): hold the merge; screens that cannot be shown would be asked for and refused every run
+    # SEEN RED: fleet-plugin/scripts/shots/routes.py: `        if f"{key}:{surface}" in config.get("cannot", {}):` -> `        if False:`
+    def test_cannot_on_a_shape_wins_over_a_wider_route(self):
+        config = {"routes": {"view notes": {"web": {"open": "/#/notes"}, "expect": "Notes"}}, "cannot": {"tvweb:view notes": "A TV has no notes."}}
+        self.assertIsNone(routes.route(config, "view notes", "TV web"))
+        self.assertIsNotNone(routes.route(config, "view notes", "web, 375 wide"))
+
+
 class Fake:
     """A lane that always shows Home, as a door that does nothing does."""
 
