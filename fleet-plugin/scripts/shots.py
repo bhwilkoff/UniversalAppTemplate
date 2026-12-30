@@ -143,10 +143,25 @@ def standing(app, set_):
     return out
 
 
-def owed(app, set_, lane, only=None, again=False):
+def shard(app, shape, part):
+    """The screens of one device that one of several jobs takes: `2/3` is every third, from the second."""
+    mine, of = (int(n) for n in part.split("/"))
+    return {p["surface"] for i, p in enumerate(p for p in app.pairs if p["shape"] == shape) if i % of == mine - 1}
+
+
+def shards(app, set_, lane, size=20):
+    """One job for each device that is owed pictures, and more when it is owed many."""
+    counts = collections.Counter(p["shape"] for p in owed(app, set_, lane))
+    return [{"shape": shape, "part": f"{k}/{n}"} for shape, c in counts.items() for n in [-(-c // size)] for k in range(1, n + 1)]
+
+
+def owed(app, set_, lane, only=None, again=False, shape_only=None, part=None):
     out = []
+    part_of = shard(app, shape_only, part) if part and shape_only else None
     for pair in app.pairs:
         surface, shape = pair["surface"], pair["shape"]
+        if (shape_only and shape != shape_only) or (part_of is not None and surface not in part_of):
+            continue
         if shape not in LANES[lane] or (only and only.lower() != surface.lower()) or not routes.route(app.config, surface, shape):
             continue
         key = app.key(pair)
@@ -157,7 +172,7 @@ def owed(app, set_, lane, only=None, again=False):
     return out
 
 
-def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
+def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape_only=None, part=None):
     """Take what is owed. Returns (kept, refused)."""
     with_pillow()
     from PIL import Image
@@ -165,7 +180,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
         raise RuntimeError(f"the {lane} lane is not built yet. Built: {', '.join(LANES)}")
     set_ = store.Set(app.folder)
     set_.prune([(p["surface"], p["shape"]) for p in app.pairs])
-    todo = owed(app, set_, lane, only, again)
+    todo = owed(app, set_, lane, only, again, shape_only, part)
     if not todo:
         set_.save()
         print(f"{app.name}: nothing is owed on the {lane} lane.")
@@ -187,6 +202,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
     never = app.config.get("never_says", [])
     kept = refused = 0
     end = time.time() + max_minutes * 60
+    began = time.time()
     try:
         opened = make_lane(app.root, app.config)
         taker = opened.__enter__()
@@ -200,6 +216,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
         raise
     try:
         set_.manifest.get("lanes", {}).pop(lane, None)
+        print(f"the {lane} lane opened in {time.time() - began:.0f}s")
         control(app, taker, todo, lane)
         for pair in todo:
             if time.time() > end:
@@ -211,6 +228,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
             others = [(r["surface"], r.get("hash"), r.get("words")) for r in set_.manifest["pairs"].values()
                       if r["shape"] == shape and r["surface"] != surface and r.get("file") and alike(r["surface"]) != alike(surface)]
             reason = None
+            started = time.time()
             for attempt in (1, 2):
                 try:
                     picture, words, errors, moving = taker.take(surface, found["how"], shape, found["expect"])
@@ -230,7 +248,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
                     Path(kept_aside).mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(picture, Path(kept_aside) / re.sub(r"[^\w.-]+", "_", f"{surface}--{shape}.png"))
                 refused += 1
-                print(f"refused  {surface} | {shape}: {reason}")
+                print(f"refused  {surface} | {shape}: {reason} [{time.time() - started:.0f}s]")
             else:
                 with Image.open(picture) as im:
                     size = im.size
@@ -244,7 +262,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
                     set_.keep(surface, shape, webp, key=key, commit=commit, source=taker.source + (", still moving" if moving else ""),
                               build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture))
                 kept += 1
-                print(f"kept     {surface} | {shape}")
+                print(f"kept     {surface} | {shape} [{time.time() - started:.0f}s]", flush=True)
             set_.save()
     finally:
         opened.__exit__(None, None, None)
@@ -329,11 +347,13 @@ def publish(app):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "status", "sheet", "pull", "publish", "bench"])
+    parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "shards", "status", "sheet", "pull", "publish", "bench"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
     parser.add_argument("--only")
+    parser.add_argument("--shape", help="run: one device's pictures")
+    parser.add_argument("--part", help="run: `2/3` is every third screen of --shape, from the second")
     parser.add_argument("--base")
     parser.add_argument("--max-minutes", type=float, default=20)
     parser.add_argument("--again", action="store_true", help="take what is owed whether or not it is waiting")
@@ -383,9 +403,11 @@ def main(argv=None):
             print(made)
             return 0
         if a.command == "run":
-            kept, refused = run(app, a.lane or "web", a.only, a.again, a.max_minutes)
+            kept, refused = run(app, a.lane or "web", a.only, a.again, a.max_minutes, shape_only=a.shape, part=a.part)
             if not kept and refused >= 3:       # the browser started and made no picture at all: the engine or the app is broken
                 return 1
+        elif a.command == "shards":
+            print(json.dumps(shards(app, store.Set(app.folder), a.lane or "sim"), separators=(",", ":")))
         elif a.command == "status":
             status(app, a.why)
         elif a.command == "sheet":

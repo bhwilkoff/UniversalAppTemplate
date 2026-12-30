@@ -310,6 +310,16 @@ class Fake:
         return picture(self.folder / f"{self.n}.png", "Your week", size), "Your week", [], False
 
 
+class Shards(unittest.TestCase):
+    # MEASURES (function): the jobs side by side take every owed screen of a device exactly once
+    # IF RED (2): hold the merge; screens would be skipped for ever, or two jobs would spend their time on the same ones
+    # SEEN RED: fleet-plugin/scripts/shots.py: `if i % of == mine - 1}` -> `if i % of == 0}`
+    def test_the_parts_of_a_device_share_its_screens_without_overlap(self):
+        app = mock.Mock(pairs=[{"surface": f"s{i}", "shape": shape} for i in range(45) for shape in ("iPad", "iPhone")])
+        parts = [cli.shard(app, "iPad", f"{k}/3") for k in (1, 2, 3)]
+        self.assertEqual(sorted(s for part in parts for s in part), sorted(f"s{i}" for i in range(45)))
+
+
 @unittest.skipUnless(Image, "Pillow is not installed")
 class Run(Case):
     def app(self, config):

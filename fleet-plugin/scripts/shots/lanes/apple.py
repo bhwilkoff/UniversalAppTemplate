@@ -153,7 +153,8 @@ class Native:
         return binary
 
     def read(self, picture):
-        read = run(self.ocr, picture, timeout=60)
+        quick = ["fast"] if getattr(self, "said", "").startswith("ocr read with fast") else []
+        read = run(self.ocr, picture, *quick, timeout=180)
         said = getattr(self, "said", "")
         if read.stderr.strip() and read.stderr.strip() != said:          # once for each way it fell back
             self.said = read.stderr.strip()
@@ -206,8 +207,9 @@ class SimLane(Native):
             udid = run("xcrun", "simctl", "create", f"shots {name}", kind, runtime["identifier"]).stdout.strip()
             try:
                 run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=480)
-                run("xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState", "charged",
-                    "--batteryLevel", "100", check=False)
+                with contextlib.suppress(subprocess.TimeoutExpired):     # it hangs on the Duo, and is only the clock
+                    run("xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState", "charged",
+                        "--batteryLevel", "100", check=False, timeout=60)
                 run("xcrun", "simctl", "install", udid, self.app, timeout=300)
                 break
             except (RuntimeError, subprocess.TimeoutExpired):
