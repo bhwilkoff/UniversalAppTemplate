@@ -62,6 +62,14 @@ capture path.
   Stop above".
 - Zoom has **native breakout rooms** an app can create, assign, open, close,
   and broadcast to. Meet has none (`live-learning-sessions`).
+- The host's controls in Collaborate are a **second copy** of the app (the
+  sidecar) with its own storage and no identity: hand it the host's identity,
+  and ask Zoom for the sidecar again each time the stage is reopened.
+- Zoom asks "wants to start collaborate mode" (Don't allow / Allow) at session
+  start and on every Open. An unanswered prompt made `startCollaborate` fail
+  while `getCollaborateContext` still returned an object, so the app claimed an
+  open stage. Believe the stage is up only when `isActiveCollaboration` or
+  `collaborateId` says so.
 - A room code comes from the meeting **UUID** (not the number), identical for
   every role; a breakout room has its own id. A browser tab keyed by the number
   landed in a different room.
@@ -113,6 +121,21 @@ cannot wait for a document:
   live privacy page, never overclaiming.
 - **An agent never enters bank, identity, or EU trader details.** The owner
   chooses the EU toggle, the email Zoom's document names, or entering them.
+
+Answering review notes (returned December 29, resubmitted December 30, 2026):
+
+- The reviewer's **release notes field holds 2,000 characters**. It takes the
+  whole test plan: numbered steps, each with the SDK features it exercises.
+  Remove every feature the app does not call.
+- After a configuration change, **Send Updates stays disabled** (only its
+  tooltip says why) until the authorization URL is regenerated (Regenerate on
+  the Beta Test share page), and the Publish tab needs a reload.
+- Replies are not seen until Send Updates, so they can be corrected first. Each
+  note also needs Acknowledge.
+- A domain containing "zoom" is refused (Developer Agreement 4.2), including a
+  subdomain.
+- The free-account note asks for a card on file or the screening form: the
+  owner's to do.
 
 ## Additive, always
 
