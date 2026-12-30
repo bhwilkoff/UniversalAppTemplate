@@ -7,14 +7,24 @@
 // November 7, 2026: 41 of the first 100).
 (function () {
   var KEY = 'hs-room-secret', NAME = 'hs-room-name', QUIET = 70000;
+  // Read once per page, so this copy stays the same person for its whole life.
+  var held = null;
   function secret() {
+    if (held) return held;
     var s = null;
     try { s = localStorage.getItem(KEY); } catch (e) {}
-    if (s) return s;
+    if (s) return (held = s);
     var b = new Uint8Array(16); crypto.getRandomValues(b);
     s = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
     try { localStorage.setItem(KEY, s); } catch (e) {}
-    return s;
+    return (held = s);
+  }
+  // Another copy of this app on the same computer hands over who it is (Zoom's
+  // side panel, beside the leader's shared copy): this one becomes that person.
+  function adopt(s) {
+    if (typeof s !== 'string' || s.length < 16 || s.length > 128) return;
+    held = s;
+    try { localStorage.setItem(KEY, s); } catch (e) {}
   }
   function savedName() { try { return localStorage.getItem(NAME) || ''; } catch (e) { return ''; } }
   function saveName(n) { try { localStorage.setItem(NAME, n); } catch (e) {} }
@@ -176,5 +186,5 @@
       close: function () { closed = true; clearInterval(ping); if (ws) ws.close(); }
     };
   }
-  window.RoomClient = { connect: connect, savedName: savedName, saveName: saveName };
+  window.RoomClient = { connect: connect, savedName: savedName, saveName: saveName, secret: secret, adopt: adopt };
 })();

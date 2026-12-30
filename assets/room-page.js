@@ -40,12 +40,23 @@
   // runs; another copy on this computer that starts in a different main
   // meeting room within a minute (by the meeting's UUID or, where Zoom
   // refuses that, its number) is that sidecar, and moves to the leader's.
+  // Zoom's copies on one computer can also each read a different saved
+  // identity (measured December 30, 2026: the side panel joined as a
+  // participant, with no host controls), so the leader's copy hands over who
+  // it is with the room, and these copies become that person.
+  var me = null;
   if (/[?&]in=zoom(&|$)/.test(location.search) && code.charAt(0) === 'z' && code.slice(0, 2) !== 'zz') {
     try {
       var lead = JSON.parse(localStorage.getItem('hs-zoom-sidecar') || 'null');
-      if (lead && lead.code && lead.code !== code && Date.now() - lead.at < 60000) { location.replace('/room/?' + lead.code + '&in=zoom'); return; }
+      if (lead && lead.code && Date.now() - lead.at < 60000) {
+        window.RoomClient.adopt(lead.me);
+        if (lead.code !== code) { location.replace('/room/?' + lead.code + '&in=zoom'); return; }
+      }
     } catch (e) {}
+    try { me = window.RoomClient.secret(); } catch (e) {}
   }
+  // What the leader's shared copy writes for Zoom's other copies.
+  var named = function () { return JSON.stringify({ code: code, me: me, at: Date.now() }); };
 
   page.hidden = false;
   // The room's host key, from the controller's link (#lead=<key>), kept in
@@ -136,11 +147,11 @@
           if (!zoomHost || window.HSZoomMobile || window.innerWidth < 640 || asked) return;
           asked = true;
           console.log('[room-page] asking for the sidecar');
-          try { localStorage.setItem('hs-zoom-sidecar', JSON.stringify({ code: code, at: Date.now() })); } catch (e) {}
+          try { localStorage.setItem('hs-zoom-sidecar', named()); } catch (e) {}
           Promise.resolve().then(function () { return Z.startCollaborateSidecar(); }).then(function (r) {
             console.log('[room-page] sidecar: ' + JSON.stringify(r));
             document.body.classList.add('zoom-shared');
-            var beat = function () { try { if (collaborating) localStorage.setItem('hs-zoom-sidecar', JSON.stringify({ code: code, at: Date.now() })); else localStorage.removeItem('hs-zoom-sidecar'); } catch (e) {} };
+            var beat = function () { try { if (collaborating) localStorage.setItem('hs-zoom-sidecar', named()); else localStorage.removeItem('hs-zoom-sidecar'); } catch (e) {} };
             beat(); setInterval(beat, 20000);
           }, function (e) { asked = false; console.log('[room-page] sidecar refused: ' + (e && e.message)); });
         };
@@ -195,7 +206,7 @@
         if (collaborating) shared();
         // The leader's wide copy names its room while Collaborate runs, so
         // Zoom's sidecar (a new, narrow copy) finds it (see the top).
-        setInterval(function () { try { if (collaborating && window.innerWidth >= 640) localStorage.setItem('hs-zoom-sidecar', JSON.stringify({ code: code, at: Date.now() })); } catch (e) {} }, 15000);
+        setInterval(function () { try { if (collaborating && window.innerWidth >= 640) localStorage.setItem('hs-zoom-sidecar', named()); } catch (e) {} }, 15000);
         // Zoom's own breakout rooms for the host's Send to breakouts and End
         // breakouts (ADDON-DESIGN.md, "In Zoom", rule 10): each room's code
         // comes from Zoom's room id, as the following above makes it.
