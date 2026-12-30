@@ -377,6 +377,12 @@ def maker(text, at):
         end = block(text, brace) if brace >= 0 else 0
         if end > at:
             held.append((len(m[0]) - len(m[0].lstrip()), -m.start(), m[1] or m[2] or m[3], end))
+    if not held:        # opened by no function, as from a listener: the nearest statement that holds it, not the whole file
+        for m in re.finditer(r"^[ \t]{0,4}[^ \t\n][^\n]*\{[ \t]*$", text[:at], re.M):
+            brace = m.start() + len(m[0].rstrip()) - 1
+            end = block(text, brace)
+            if end > at:
+                held.append((-brace, -m.start(), "one", end))
     edge, start, name, end = min(held, default=(0, 0, "one", len(text)))      # the last of the outermost: an odd quote can make one look endless
     return name, -start, end
 

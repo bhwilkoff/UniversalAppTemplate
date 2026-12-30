@@ -210,6 +210,17 @@ class Scripted(unittest.TestCase):
                   "    async start({ id,\n                  at = 0 }) {\n      $('player').showModal();\n    },\n  };\n})();\n")
         self.assertEqual(sorted(roster.web({"watch.js": script})), ["dialog share in watch.js", "dialog start in watch.js"])
 
+    # MEASURES (function): a dialog that a listener opens is marked by the listener's lines, not by the whole script
+    # IF RED (2): any edit to the script marks that dialog changed, and a merge asks for a picture of a screen nobody touched
+    # SEEN RED: fleet-plugin/scripts/roster.py: `                held.append((-brace, -m.start(), "one", end))` -> `                pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_grid.py -k test_a_dialog_a_listener_opens
+    def test_a_dialog_a_listener_opens_is_marked_by_the_listener(self):
+        script = ("(function () {\n  let count = 0;\n  $('open').addEventListener('click', () => {\n    $('player').showModal();\n  });\n"
+                  "  count += 1;\n})();\n")
+        _, start, end = roster.maker(script, script.index(".showModal"))
+        self.assertEqual(script[start:end].split("\n")[0].strip(), "$('open').addEventListener('click', () => {")
+        self.assertNotIn("count += 1", script[start:end])
+
 
 class Looked(Case):
     def setUp(self):
