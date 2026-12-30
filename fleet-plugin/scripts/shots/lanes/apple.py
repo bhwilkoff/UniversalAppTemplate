@@ -206,8 +206,9 @@ class SimLane(Native):
             udid = run("xcrun", "simctl", "create", f"shots {name}", kind, runtime["identifier"]).stdout.strip()
             try:
                 run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=480)
-                run("xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState", "charged",
-                    "--batteryLevel", "100", check=False)
+                with contextlib.suppress(subprocess.TimeoutExpired):     # it hangs on the Duo, and is only the clock
+                    run("xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState", "charged",
+                        "--batteryLevel", "100", check=False, timeout=60)
                 run("xcrun", "simctl", "install", udid, self.app, timeout=300)
                 break
             except (RuntimeError, subprocess.TimeoutExpired):
