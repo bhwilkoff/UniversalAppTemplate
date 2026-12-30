@@ -114,6 +114,10 @@ class Set:
 
     def merge(self, other):
         """Take from another writer's set each pair whose good picture, or last try, is newer."""
+        for lane, theirs in other.manifest.get("lanes", {}).items():
+            mine = self.manifest.setdefault("lanes", {}).get(lane)
+            if not mine or theirs.get("time", 0) > mine.get("time", 0):
+                self.manifest["lanes"][lane] = dict(theirs)
         for name, theirs in other.manifest["pairs"].items():
             mine = self.manifest["pairs"].get(name)
             tries = [r["try"] for r in (mine, theirs) if r and r.get("try")]
