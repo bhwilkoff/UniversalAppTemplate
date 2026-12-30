@@ -4,7 +4,10 @@
     shots.py setup                          the Python it needs, and the private words it refuses
     shots.py check [--base REF]             every screen of the roster has a route, or exit 1
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
-    shots.py run --lane web [--only NAME] [--max-minutes 20] [--again]
+    shots.py run --lane web|sim|mac|ios [--only NAME] [--max-minutes 20] [--again]
+    shots.py due --lane L                   how many pictures a run of the lane would take now
+    shots.py build --lane sim|mac|ios       the capture build a lane opens, proven; prints where it is (on GitHub)
+    shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
     shots.py status [--why]                 current, stale, refused, and never, for each device
     shots.py sheet SCREEN                   the contact sheet of one screen
     shots.py pull | publish                 the set, from and to the app's `screens` branch
@@ -31,7 +34,11 @@ import skill_routes  # noqa: E402
 from shots import ENGINE, routes, store, verify  # noqa: E402
 
 PILLOW = "pillow==12.3.0"
-LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web")}      # the lanes that are built
+# The lanes that are built. The first that has a shape is the one that owes it; `ios` (a bench iPhone) takes what `sim` also can.
+LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web"),
+         "sim": ("iPhone", "iPhone sideways", "iPad", "iPad sideways", "Duo open", "Duo closed"),
+         "mac": ("Mac",),
+         "ios": ("iPhone", "iPhone sideways")}
 
 
 def venv():
@@ -90,13 +97,16 @@ class App:
         stub = self.config.get("app", {}).get("web", {}).get("stub")
         made = json.dumps(self.config.get("fixture", {}), sort_keys=True) + (self.git("show", f"HEAD:{stub}") if stub else "")
         self.fixture = hashlib.sha256(made.encode()).hexdigest()[:8]
+        native = self.config.get("app", {}).get("apple", {}).get("fixtures", [])
+        made = json.dumps(self.config.get("fixture", {}), sort_keys=True) + "".join(self.git("show", f"HEAD:{f}") for f in native)
+        self.native = hashlib.sha256(made.encode()).hexdigest()[:8]
 
     def git(self, *args):
         return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, timeout=60).stdout.strip()
 
     def key(self, pair):
         found = routes.route(self.config, pair["surface"], pair["shape"])
-        version = self.fixture
+        version = self.native if routes.platform(pair["shape"]) == "apple" else self.fixture
         return f"{pair['look']}.{routes.mark(found) if found else '-'}.{version}.{ENGINE}"
 
     def public(self):
@@ -135,10 +145,12 @@ def owed(app, set_, lane, only=None, again=False):
     out = []
     for pair in app.pairs:
         surface, shape = pair["surface"], pair["shape"]
-        if lane_of(shape) != lane or (only and only.lower() != surface.lower()) or not routes.route(app.config, surface, shape):
+        if shape not in LANES[lane] or (only and only.lower() != surface.lower()) or not routes.route(app.config, surface, shape):
             continue
         key = app.key(pair)
-        if set_.due(surface, shape, key) or (again and set_.state(surface, shape, key) != "current"):
+        # A real device's picture is better than a simulator's, so the bench takes those again, once.
+        real = lane == "ios" and set_.state(surface, shape, key) == "current" and (set_.get(surface, shape) or {}).get("source", "").startswith("GitHub")
+        if set_.due(surface, shape, key) or real or (again and set_.state(surface, shape, key) != "current"):
             out.append(pair)
     return out
 
@@ -156,15 +168,36 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
         set_.save()
         print(f"{app.name}: nothing is owed on the {lane} lane.")
         return 0, 0
-    if make_lane is None:
-        from shots.lanes import web
-        make_lane = web.Lane
-    private, public = verify.private_words(), app.public()
     commit = app.git("rev-parse", "HEAD")
+    broke = set_.manifest.get("lanes", {}).get(lane, {})
+    if broke.get("count", 0) >= store.TRIES and broke.get("commit") == commit and not again:
+        print(f"{app.name}: the {lane} lane failed {broke['count']} times on this commit and is not tried again: {broke['reason']}")
+        set_.save()
+        return 0, 0
+    if make_lane is None:
+        if lane == "web":
+            from shots.lanes import web
+            make_lane = web.Lane
+        else:
+            from shots.lanes import apple
+            make_lane = apple.LANES[lane]
+    private, public = verify.private_words(), app.public()
     never = app.config.get("never_says", [])
     kept = refused = 0
     end = time.time() + max_minutes * 60
-    with make_lane(app.root, app.config) as taker:
+    try:
+        opened = make_lane(app.root, app.config)
+        taker = opened.__enter__()
+    except (RuntimeError, OSError, subprocess.SubprocessError) as err:
+        # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
+        if lane != "ios":
+            count = broke.get("count", 0) + 1 if broke.get("commit") == commit else 1
+            set_.manifest.setdefault("lanes", {})[lane] = {"count": count, "time": time.time(), "commit": commit,
+                                                           "reason": verify.flat(str(err))[:300]}
+            set_.save()
+        raise
+    try:
+        set_.manifest.get("lanes", {}).pop(lane, None)
         control(app, taker, todo, lane)
         for pair in todo:
             if time.time() > end:
@@ -203,10 +236,12 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
                     set_.moved(surface, shape, key, commit)
                 else:
                     set_.keep(surface, shape, webp, key=key, commit=commit, source=taker.source + (", still moving" if moving else ""),
-                              build="web:local", size=size, words=verify.flat(words), hashed=verify.twin_hash(picture))
+                              build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture))
                 kept += 1
                 print(f"kept     {surface} | {shape}")
             set_.save()
+    finally:
+        opened.__exit__(None, None, None)
     print(f"{app.name}: {kept} kept, {refused} refused, of {len(todo)} owed on the {lane} lane.")
     return kept, refused
 
@@ -218,7 +253,7 @@ def control(app, taker, todo, lane):
     other = None
     for pair in app.pairs:
         theirs = routes.route(app.config, pair["surface"], pair["shape"])
-        if theirs and lane_of(pair["shape"]) == lane and pair["surface"] != first["surface"] and theirs["expect"] != found["expect"] \
+        if theirs and pair["shape"] in LANES[lane] and pair["surface"] != first["surface"] and theirs["expect"] != found["expect"] \
                 and pair["surface"] != found["same_as"] and theirs["same_as"] != (found["same_as"] or first["surface"]):
             other = theirs["expect"]
             break
@@ -249,7 +284,7 @@ def status(app, why=False):
         print(f"{n:6}  {reason}")
     if why:
         for pair, state, w in rows:
-            if state != "current" and lane_of(pair["shape"]) and not w.startswith("owed"):
+            if state != "current" and not w.startswith("owed"):
                 print(f"{state:8} {pair['surface']} | {pair['shape']}: {w}")
 
 
@@ -268,7 +303,7 @@ def index(app, set_):
         for row in sorted(by[surface], key=lambda r: r["shape"]):
             state = states.get((surface, row["shape"]), "stale")
             said = "" if state == "current" else ", old"
-            width = 200 if "375" in row["shape"] else 480
+            width = 200 if "375" in row["shape"] or row["shape"] in ("iPhone", "Duo closed") else 480
             out += [f"{row['shape']}, {time.strftime('%b %-d', time.localtime(row['time']))}{said}", "",
                     f'<img src="{row["file"]}" width="{width}" alt="{surface}, {row["shape"]}">', ""]
     (set_.folder / "README.md").write_text("\n".join(out))
@@ -287,7 +322,7 @@ def publish(app):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["setup", "check", "plan", "run", "status", "sheet", "pull", "publish"])
+    parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "status", "sheet", "pull", "publish", "bench"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -297,11 +332,16 @@ def main(argv=None):
     parser.add_argument("--again", action="store_true", help="take what is owed whether or not it is waiting")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--why", action="store_true")
+    parser.add_argument("--install", action="store_true", help="bench: start it every 30 minutes by itself")
+    parser.add_argument("--uninstall", action="store_true", help="bench: stop starting it")
     a = parser.parse_args(argv)
     try:
         if a.command == "setup":
             setup()
             return 0
+        if a.command == "bench":
+            from shots import benchjob
+            return benchjob.main(a.install, a.uninstall, sys.modules[__name__])
         app = App(a.root)
         if a.command == "check":
             wrong = routes.check(app.config, app.pairs, app.root)
@@ -317,12 +357,23 @@ def main(argv=None):
             return 1 if wrong else 0
         if a.command == "plan":
             set_ = store.Set(app.folder)
-            todo = [(p, w) for p, s, w in standing(app, set_) if s != "current" and (not a.lane or lane_of(p["shape"]) == a.lane)]
+            todo = [(p, w) for p, s, w in standing(app, set_) if s != "current" and (not a.lane or p["shape"] in LANES.get(a.lane, ()))]
             if a.json:
                 print(json.dumps([{"surface": p["surface"], "shape": p["shape"], "lane": lane_of(p["shape"]), "why": w} for p, w in todo]))
             else:
                 for (lane, why), n in collections.Counter((lane_of(p["shape"]), w.split(" (try")[0]) for p, w in todo).most_common(20):
                     print(f"{n:6}  {lane or 'no lane'}: {why}")
+            return 0
+        if a.command in ("due", "build"):
+            if a.lane not in LANES:
+                raise RuntimeError(f"name a lane: {', '.join(LANES)}")
+            if a.command == "due":
+                print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if "apple" in app.config.get("app", {}) or a.lane == "web" else 0)
+                return 0
+            from shots.lanes import apple
+            made = apple.build(app.root, app.config, a.lane)
+            apple.proven(made, app.config)
+            print(made)
             return 0
         if a.command == "run":
             kept, refused = run(app, a.lane or "web", a.only, a.again, a.max_minutes)

@@ -164,7 +164,9 @@ class Lane:
         self.page.call("Page.addScriptToEvaluateOnNewDocument", {"source": script})
         if self.web.get("block"):               # addresses a picture does without, such as a sync that refuses this computer
             self.page.call("Network.setBlockedURLs", {"urls": self.web["block"]})
-        self.source = f"headless Chrome {self.page.call('Browser.getVersion').get('product', '').split('/')[-1]}"
+        version = self.page.call("Browser.getVersion")
+        self.agent = version.get("userAgent", "")
+        self.source = f"headless Chrome {version.get('product', '').split('/')[-1]}"
         return self
 
     def __exit__(self, *exc):
@@ -178,6 +180,8 @@ class Lane:
         width, height, scale = SIZES[shape]
         page.goto("about:blank")
         page.size(width, height, scale)
+        # A page that reads which TV it is on is told so, for this screen only.
+        page.call("Emulation.setUserAgentOverride", {"userAgent": how.get("ua") or self.agent})
         page.goto(address(self.base, self.config, surface, how, shape))
         for step in how.get("do", []):
             verb, _, arg = step.partition(":")

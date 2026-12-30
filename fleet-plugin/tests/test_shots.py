@@ -1,10 +1,12 @@
 """shots.py: every screen has a route, a wrong picture is refused, a good one is never lost, and only the screens branch is pushed."""
 import json
 import os
+import plistlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -14,7 +16,8 @@ sys.path.insert(0, str(PLUGIN / "scripts"))
 sys.path.insert(0, str(PLUGIN / "scripts" / "mac"))
 import roster  # noqa: E402
 import shots as command  # noqa: E402,F401  the package
-from shots import routes, store, verify  # noqa: E402
+from shots import benchjob, routes, store, verify  # noqa: E402
+from shots.lanes import apple  # noqa: E402
 import importlib.util  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("shots_cli", PLUGIN / "scripts" / "shots.py")
@@ -226,6 +229,53 @@ class Money(unittest.TestCase):
         self.assertNotIn("ANTHROPIC_AUTH_TOKEN", seen)
 
 
+NATIVE = {"version": 1, "app": {"apple": {"id": "app.sing", "never_built": ["realserver.example.org"]}}}
+
+
+class CaptureBuild(Case):
+    def bundle(self, ident="app.sing.shots", holds=b"nothing here"):
+        app = self.tmp / "Sing.app"
+        app.mkdir(parents=True, exist_ok=True)
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": ident}))
+        (app / "Sing").write_bytes(holds)
+        return app
+
+    # MEASURES (function): only a build that is another app, and cannot reach the real server, is opened and photographed
+    # IF RED (3): stop; a money app's public pictures could show a person's own data
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `    if built != capture_id(config) or not built.endswith(".shots"):` -> `    if False:`
+    def test_a_build_that_could_reach_real_data_is_refused(self):
+        with mock.patch.object(apple.shutil, "which", return_value=None):
+            self.assertEqual(apple.proven(self.bundle(), NATIVE), "app.sing.shots")
+            with self.assertRaisesRegex(RuntimeError, "not a capture build"):
+                apple.proven(self.bundle(ident="app.sing"), NATIVE)
+            with self.assertRaisesRegex(RuntimeError, "could reach real data"):
+                apple.proven(self.bundle(holds=b"https://realserver.example.org/rest"), NATIVE)
+            with self.assertRaisesRegex(RuntimeError, "never_built is empty"):
+                apple.proven(self.bundle(), {"app": {"apple": {"id": "app.sing"}}})
+
+    # MEASURES (function): the bench is left alone outside the hours, with the runner off, or on a busy Mac
+    # IF RED (3): remove the launch job; it would touch the owner's devices when told not to
+    # SEEN RED: fleet-plugin/scripts/shots/benchjob.py: `    if not on():` -> `    if False:`
+    def test_the_bench_job_only_runs_when_allowed(self):
+        noon, night = datetime(2026, 6, 15, 12), datetime(2026, 6, 15, 21)
+        free = {"on": lambda: True, "swap": lambda: 1.0, "load": lambda: (0.5, 0, 0)}
+        self.assertIsNone(benchjob.closed(noon, **free))
+        self.assertIn("outside", str(benchjob.closed(night, **free)))
+        self.assertIn("runner is off", str(benchjob.closed(noon, **{**free, "on": lambda: False})))
+        self.assertIn("swapping", str(benchjob.closed(noon, **{**free, "swap": lambda: 6.5})))
+        self.assertIn("busy", str(benchjob.closed(noon, **{**free, "load": lambda: (500, 0, 0)})))
+
+
+class OptOut(Case):
+    # MEASURES (function): a screen a TV does not offer is left out there, though the web route would reach it
+    # IF RED (2): hold the merge; screens that cannot be shown would be asked for and refused every run
+    # SEEN RED: fleet-plugin/scripts/shots/routes.py: `        if f"{key}:{surface}" in config.get("cannot", {}):` -> `        if False:`
+    def test_cannot_on_a_shape_wins_over_a_wider_route(self):
+        config = {"routes": {"view notes": {"web": {"open": "/#/notes"}, "expect": "Notes"}}, "cannot": {"tvweb:view notes": "A TV has no notes."}}
+        self.assertIsNone(routes.route(config, "view notes", "TV web"))
+        self.assertIsNotNone(routes.route(config, "view notes", "web, 375 wide"))
+
+
 class Fake:
     """A lane that always shows Home, as a door that does nothing does."""
 
@@ -279,6 +329,31 @@ class Run(Case):
         app = self.app(config)
         with self.assertRaisesRegex(RuntimeError, "control failed"):
             cli.run(app, "web", make_lane=Fake)
+        self.assertEqual(store.Set(app.folder).manifest["pairs"], {})
+
+
+    # MEASURES (function): a machine or build that fails uses up no screen's try, and is not retried for ever
+    # IF RED (2): hold the merge; a job would fail the same way every day, or screens would be given up for a machine's fault
+    # SEEN RED: fleet-plugin/scripts/shots.py: `broke.get("count", 0) >= store.TRIES` -> `False`
+    def test_a_lane_that_will_not_open_is_counted_and_then_left_alone(self):
+        config = json.loads(json.dumps(CONFIG))
+        app = self.app(config)
+        opened = []
+
+        class Broken(Fake):
+            def __enter__(self):
+                opened.append(1)
+                raise RuntimeError("no simulator booted")
+
+        for _ in range(store.TRIES):
+            with self.assertRaisesRegex(RuntimeError, "no simulator"):
+                cli.run(app, "web", make_lane=Broken)
+        try:
+            after = cli.run(app, "web", make_lane=Broken)
+        except RuntimeError:
+            after = "opened the broken lane again"
+        self.assertEqual(after, (0, 0))
+        self.assertEqual(len(opened), store.TRIES)
         self.assertEqual(store.Set(app.folder).manifest["pairs"], {})
 
 
