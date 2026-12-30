@@ -51,6 +51,9 @@ READER, JUDGE = "haiku", "opus"
 # the account Claude Code is signed in to. It puts that in every request it makes to Anthropic, and has no switch for it.
 ALONE = ("--safe-mode", "--setting-sources", "", "--permission-mode", "manual")
 QUIET = {"CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO": "1", "CLAUDE_CODE_DISABLE_CURRENT_DATE": "1"}
+# The readers use the signed-in claude and nothing that bills by the call (Decision 077).
+PAID = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY")
 READERS, MOST = 3, 2            # three readings of a picture, and what two of them say stands
 OFTEN = ("most visits", "many visits", "some visits", "rarely")
 COLUMNS = ("element", "who", "came to", "how often", "owner", "on")
@@ -303,7 +306,7 @@ def ask(model, system, content, schema):
              "--effort", "low", "--system-prompt", system, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
              "--json-schema", json.dumps(schema)],
             input=json.dumps(message) + "\n", capture_output=True, text=True, timeout=240, cwd=empty,
-            env={**os.environ, **QUIET})
+            env={**{k: v for k, v in os.environ.items() if k not in PAID}, **QUIET})
     events = [json.loads(x) for x in done.stdout.splitlines() if x.startswith("{")]
     start = next((e for e in events if e.get("subtype") == "init"), None)
     end = next((e for e in events if e.get("type") == "result"), {})

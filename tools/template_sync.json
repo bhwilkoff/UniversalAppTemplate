@@ -43,7 +43,7 @@
         "why": "The check every app runs before a push, the test that holds its workflows to it, and the page that explains it."
       },
       {
-        "patterns": ["docs/TESTING.md", "docs/DESIGN-COPY-REVIEW.md", "docs/images/judge/**"],
+        "patterns": ["docs/TESTING.md", "docs/DESIGN-COPY-REVIEW.md", "docs/SCREEN-CAPTURE.md", "docs/images/judge/**"],
         "add_missing": true,
         "why": "The test standard and the design and copy review, for every app and for the test-judge agent."
       },

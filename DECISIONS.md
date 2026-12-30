@@ -1175,3 +1175,26 @@ takes about 4 on Ear Drama. What it cannot see: a state with no picture
 **Who was in the room, who gains, who pays:** the owner asked, more than once; people on the less common devices gain, since
 theirs were the screens nobody looked at; builders pay with a picture for each device, about $0.05 at API prices each, and an
 app with hundreds of open pairs waits to ship until they are looked at.
+
+## 077 - Current pictures of every screen, at no cost, and what holds a store release
+
+**Decision**, the owner's words of December 30, 2026 on the screen capture plan:
+
+1. Pictures live on a public `screens` branch in each app's repository, replaced by force push to that branch only. A
+   refused push stops the run and is reported.
+2. iPhone Duo pictures come from GitHub's simulator, not the owner's Duo, which is their personal phone.
+3. A store release holds unless changed screens have passed, every screen has a current picture, and no finding is open.
+   This loosens 076, which held a version until every pair had passed.
+4. "We are running all apps at $0. That is the whole point of building them as we do." Capture uses no model. No paid API
+   key and no paid extra usage anywhere, with a check that enforces it. Model readers use the signed-in `claude` only, on
+   changed screens as part of the work; the backlog is graded only with weekly usage that would otherwise be lost near the
+   reset ("Spare usage only").
+5. The Mac uses bench devices by itself only while the runner switch is on, 9 AM to 9 PM Mountain.
+
+**Why**: an audit needs a current picture of every screen, and the tooling to take them must not cost tokens or money.
+
+**How to apply**: `docs/SCREEN-CAPTURE.md`. Built: 1, the web half of the pictures, and 4's check
+(`fleet-plugin/tests/test_shots.py`; the readers drop any variable that would bill by the call). Not built yet: the Duo
+lane (2), the bench job (5), the readers' budget, and the new release gate (3): `grid.py` still holds a release until
+every pair has passed, which is stricter.
+

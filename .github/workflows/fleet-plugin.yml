@@ -25,11 +25,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      AGENT_CHROME: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - run: pip install --quiet pillow==12.3.0      # test_shots.py judges real pictures
       - run: python -m unittest -v
         working-directory: fleet-plugin/tests
       - run: python tools/test_app_only_device.py       # what the tools may do to the owner's phone

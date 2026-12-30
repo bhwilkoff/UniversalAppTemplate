@@ -27,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import skill_routes  # noqa: E402
 
-ELSEWHERE = re.compile(r"(?:^|/)(?:[^/]*tests?|[^/]*previews?|node_modules|build|fixtures)/|"
+ELSEWHERE = re.compile(r"(?:^|/)(?:[^/]*tests?|[^/]*previews?|node_modules|build|fixtures)/|(?:^|/)src/shots/|"
                        r"^(?:examples?|templates?|docs|branding|promotion|press|pulse|reviews|ops|tools|catalog|workers?|supabase|\.\w[^/]*)/", re.I)
 NAMED = re.compile(r"\w(?:Screen|Sheet|Page|Pane|Panel)(?:_\w+)?$")
 LIKELY = re.compile(r"\w(?:Screen|Sheet|Page|Pane|Panel|Window|View|Reader|Player|Mode|Picker)(?:_\w+)?$")
@@ -79,7 +79,7 @@ def block(text, at):
 def holds(condition, system):
     """Whether an `#if` is true on a system: True, False, or None when only a build could say."""
     said = re.sub(r"\bos\((\w+)\)", lambda m: str(m[1] == system or (m[1], system) == ("OSX", "macOS")), condition)
-    said = re.sub(r"\btargetEnvironment\(\w+\)|\bDEBUG\b", "False", said)
+    said = re.sub(r"\btargetEnvironment\(\w+\)|\bDEBUG\b|\bSHOTS\b", "False", said)
     said = re.sub(r"\bcanImport\((\w+)\)", lambda m: str(system in {"AppKit": ["macOS"], "UIKit": ["iOS", "tvOS", "watchOS"], "CarPlay": ["iOS"],
                                                                     "WatchKit": ["watchOS"]}.get(m[1], [system])), said)
     said = re.sub(r"\b(?:swift|compiler)\([^)]*\)", "True", said)
@@ -462,8 +462,18 @@ def fits(shape, width, height):
 
 
 def size(path):
-    """(width, height) of a PNG or JPEG, as a person sees it."""
+    """(width, height) of a PNG, JPEG, or WebP, as a person sees it."""
     data = Path(path).read_bytes()
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        kind = data[12:16]
+        if kind == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":
+            return int.from_bytes(data[26:28], "little") & 0x3FFF, int.from_bytes(data[28:30], "little") & 0x3FFF
+        if kind == b"VP8L" and data[20:21] == b"\x2f":
+            bits = int.from_bytes(data[21:25], "little")
+            return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+        if kind == b"VP8X":
+            return int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1
+        raise ValueError("it is a WebP this cannot read")
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
     at, turned = 2, False
@@ -482,7 +492,7 @@ def size(path):
             high, wide = int.from_bytes(data[at + 5:at + 7], "big"), int.from_bytes(data[at + 7:at + 9], "big")
             return (high, wide) if turned else (wide, high)
         at += 2 + length
-    raise ValueError("it is not a PNG or a JPEG")
+    raise ValueError("it is not a PNG, a JPEG, or a WebP")
 
 
 # -- the list -------------------------------------------------------------
