@@ -33,7 +33,9 @@ func name(_ level: VNRequestTextRecognitionLevel, _ cpu: Bool) -> String {
 }
 
 var failed = ""
-for (level, cpu) in [(VNRequestTextRecognitionLevel.accurate, false), (.accurate, true), (.fast, false), (.fast, true)] {
+// `ocr picture.png fast` skips the ways already seen to fail here, which cost most of a run's time.
+let ways: [(VNRequestTextRecognitionLevel, Bool)] = [(.accurate, false), (.accurate, true), (.fast, false), (.fast, true)]
+for (level, cpu) in CommandLine.arguments.contains("fast") ? Array(ways.suffix(2)) : ways {
     do {
         let lines = try words(level, cpu: cpu).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
         for line in lines { if let best = line.topCandidates(1).first { print(best.string) } }

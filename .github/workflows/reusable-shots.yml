@@ -104,6 +104,8 @@ jobs:
       contents: read
     outputs:
       native: ${{ steps.ask.outputs.native }}
+      shards: ${{ steps.ask.outputs.shards }}
+      mac: ${{ steps.ask.outputs.mac }}
     env:
       SHOTS_HOME: ${{ github.workspace }}/.shots-set
     steps:
@@ -126,12 +128,88 @@ jobs:
           mac=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane mac)
           echo "simulator pictures owed: $sim, Mac pictures owed: $mac"
           echo "native=$((sim + mac))" >> "$GITHUB_OUTPUT"
+          echo "shards=$(python3 .engine/fleet-plugin/scripts/shots.py shards --lane sim)" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
 
-  apple:
+
+  # One capture build, shared by every simulator job, and the same for a real iPhone, unsigned: the bench job signs it.
+  build:
     needs: owed
     if: ${{ !cancelled() && needs.owed.outputs.native != '' && needs.owed.outputs.native != '0' }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/.shots-set
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        if: runner.environment == 'github-hosted'
+      - uses: actions/checkout@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: |
+            fleet-plugin
+            .github/actions
+          persist-credentials: false
+      - uses: ./.engine/.github/actions/select-xcode
+        if: runner.environment == 'github-hosted'
+      - uses: actions/setup-python@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+      - name: Set up
+        if: runner.environment == 'github-hosted'
+        run: |
+          python3 .engine/fleet-plugin/scripts/shots.py setup
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)
+          echo "::add-mask::$auth"
+          {
+            echo "GIT_CONFIG_COUNT=1"
+            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
+          } >> "$GITHUB_ENV"
+          python3 .engine/fleet-plugin/scripts/shots.py pull
+      - name: The capture build for the simulators
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 20
+        run: |
+          app=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane sim | tail -1)
+          mkdir -p build/shots-sim-app && ditto -c -k --keepParent "$app" build/shots-sim-app/capture.zip
+      - uses: actions/upload-artifact@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          name: shots-sim
+          path: build/shots-sim-app/capture.zip
+          retention-days: 3
+      - name: The capture build for the bench
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 15
+        run: |
+          app=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane ios | tail -1)
+          mkdir -p build/bench && ditto -c -k --keepParent "$app" build/bench/capture.zip
+      - uses: actions/upload-artifact@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          name: shots-ios
+          path: build/bench/capture.zip
+          retention-days: 14
+
+  # A job for each device, side by side (GitHub runs five Mac jobs at once). Each publishes its own pictures.
+  sim:
+    needs: [owed, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.owed.outputs.shards != '[]' }}
+    runs-on: xcode-27
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.owed.outputs.shards) }}
     permissions:
       contents: write
     env:
@@ -168,27 +246,70 @@ jobs:
             echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
           } >> "$GITHUB_ENV"
           python3 .engine/fleet-plugin/scripts/shots.py pull
-      - name: iPhone, iPad, and Duo, in simulators
+      - uses: actions/download-artifact@v8
         if: runner.environment == 'github-hosted'
-        timeout-minutes: 45
-        run: python3 .engine/fleet-plugin/scripts/shots.py run --lane sim --max-minutes 32
-      - name: The Mac app
-        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
-        timeout-minutes: 15
-        run: python3 .engine/fleet-plugin/scripts/shots.py run --lane mac --max-minutes 8
+        with:
+          name: shots-sim
+          path: build/shots-sim-app
+      - name: One device, in a simulator
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 60
+        env:
+          SHAPE: ${{ matrix.shape }}
+          PART: ${{ matrix.part }}
+        run: |
+          (cd build/shots-sim-app && ditto -x -k capture.zip .)
+          SHOTS_APP=$(ls -d "$PWD"/build/shots-sim-app/*.app | head -1) \
+            python3 .engine/fleet-plugin/scripts/shots.py run --lane sim --shape "$SHAPE" --part "$PART" --max-minutes 50
       - name: Publish
         if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
         run: python3 .engine/fleet-plugin/scripts/shots.py publish
-      # The same capture build for a real iPhone, unsigned: the bench job signs it with the owner's profile for test devices.
-      - name: The capture build for the bench
-        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
-        timeout-minutes: 15
-        run: |
-          app=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane ios | tail -1)
-          mkdir -p build/bench && ditto -c -k --keepParent "$app" build/bench/capture.zip
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
+
+  mac:
+    needs: owed
+    if: ${{ !cancelled() && needs.owed.outputs.mac != '' && needs.owed.outputs.mac != '0' }}
+    runs-on: xcode-27
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/.shots-set
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        if: runner.environment == 'github-hosted'
+      - uses: actions/checkout@v7
+        if: runner.environment == 'github-hosted'
         with:
-          name: shots-ios
-          path: build/bench/capture.zip
-          retention-days: 14
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: |
+            fleet-plugin
+            .github/actions
+          persist-credentials: false
+      - uses: ./.engine/.github/actions/select-xcode
+        if: runner.environment == 'github-hosted'
+      - uses: actions/setup-python@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+      - name: Set up
+        if: runner.environment == 'github-hosted'
+        run: |
+          python3 .engine/fleet-plugin/scripts/shots.py setup
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)
+          echo "::add-mask::$auth"
+          {
+            echo "GIT_CONFIG_COUNT=1"
+            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
+          } >> "$GITHUB_ENV"
+          python3 .engine/fleet-plugin/scripts/shots.py pull
+      - name: The Mac app
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 55
+        run: python3 .engine/fleet-plugin/scripts/shots.py run --lane mac --max-minutes 40
+      - name: Publish
+        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
+        run: python3 .engine/fleet-plugin/scripts/shots.py publish

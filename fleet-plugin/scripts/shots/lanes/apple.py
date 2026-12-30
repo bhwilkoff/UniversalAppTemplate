@@ -153,7 +153,8 @@ class Native:
         return binary
 
     def read(self, picture):
-        read = run(self.ocr, picture, timeout=60)
+        quick = ["fast"] if getattr(self, "said", "").startswith("ocr read with fast") else []
+        read = run(self.ocr, picture, *quick, timeout=180)
         said = getattr(self, "said", "")
         if read.stderr.strip() and read.stderr.strip() != said:          # once for each way it fell back
             self.said = read.stderr.strip()

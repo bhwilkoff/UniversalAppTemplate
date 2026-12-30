@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -202,7 +203,7 @@ def commit(folder, message):
     return git(repo, "commit-tree", tree, "-m", message, env=who).stdout.strip()
 
 
-def publish(folder, url, *, private, public="", message="Current screens", tries=4, before_push=None, index=None, pairs=None):
+def publish(folder, url, *, private, public="", message="Current screens", tries=12, before_push=None, index=None, pairs=None):
     """Replace the screens branch with the set. Another writer's newer pictures are kept. `pairs`, the screens and devices the
     app has now, drops the rest, so that reading the branch cannot bring back what was removed. Raises Refused when the remote will
     not take it, and RuntimeError, with nothing pushed, when a picture could be from a person's own data."""
@@ -228,4 +229,5 @@ def publish(folder, url, *, private, public="", message="Current screens", tries
             return made
         if "stale info" not in done.stderr and "fetch first" not in done.stderr and "non-fast-forward" not in done.stderr:
             raise Refused(f"the push to {BRANCH} was refused: {done.stderr.strip()[:600]}")
+        time.sleep(random.uniform(0, min(attempt, 5)))      # several jobs publish at once; do not collide again
     raise RuntimeError(f"another writer got there first {tries} times. The set is kept here; publish again later")
