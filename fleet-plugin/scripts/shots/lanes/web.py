@@ -40,6 +40,7 @@ BEFORE = """(() => {
     }
     window.Date = Fixed;
   }
+  if (window.Document) Document.prototype.startViewTransition = undefined;
   const still = () => {
     const s = document.createElement('style');
     s.textContent = '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;scroll-behavior:auto!important;caret-color:transparent!important}';
@@ -54,8 +55,8 @@ WORDS = """(() => {
   const open = [...document.querySelectorAll('dialog[open]')].pop();
   const from = open || document.body;
   if (!from) return '';
-  const extra = [...from.querySelectorAll('input[placeholder], textarea[placeholder]')]
-    .filter(e => e.getClientRects().length).map(e => e.placeholder);
+  const extra = [...from.querySelectorAll('input, textarea')]
+    .filter(e => e.getClientRects().length && e.type !== 'password').map(e => e.value || e.placeholder);
   return [from.innerText, ...extra].join('\\n');
 })()"""
 
@@ -135,6 +136,15 @@ class Lane:
         self.web = config.get("app", {}).get("web", {})
 
     def __enter__(self):
+        self._site = self._serve = self._page = None
+        self.out = Path(tempfile.mkdtemp(prefix="shots-web-"))
+        try:
+            return self._open()
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
+
+    def _open(self):
         if not self.web.get("network"):
             os.environ["AGENT_BROWSER_OFFLINE"] = "1"
         import agentweb
@@ -144,6 +154,7 @@ class Lane:
         self.base = self._serve.__enter__()
         self._page = agentweb.open_page()
         self.page = self._page.__enter__()
+        self.page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
         now = self.config.get("fixture", {}).get("now")
         stamp = int(datetime.fromisoformat(now).timestamp() * 1000) if now else 0
         script = BEFORE % json.dumps(stamp)
@@ -151,7 +162,8 @@ class Lane:
         if stub:
             script += (folder / stub).read_text()
         self.page.call("Page.addScriptToEvaluateOnNewDocument", {"source": script})
-        self.out = Path(tempfile.mkdtemp(prefix="shots-web-"))
+        if self.web.get("block"):               # addresses a picture does without, such as a sync that refuses this computer
+            self.page.call("Network.setBlockedURLs", {"urls": self.web["block"]})
         self.source = f"headless Chrome {self.page.call('Browser.getVersion').get('product', '').split('/')[-1]}"
         return self
 
@@ -184,6 +196,9 @@ class Lane:
                 if time.time() > end:
                     raise TimeoutError
                 time.sleep(0.2)
+        with contextlib.suppress(Exception):
+            page.js("Promise.race([Promise.all([...document.images].filter(i => i.loading !== 'lazy').map(i => i.complete ? 1 : "
+                    "new Promise(r => { i.onload = i.onerror = r; }))), new Promise(r => setTimeout(r, 8000))])", 12)
         page.settle()
         before, after = self.out / "a.png", self.out / "b.png"
         end, moving = time.time() + SETTLE_SECONDS, True

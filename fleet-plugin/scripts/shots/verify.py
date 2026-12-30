@@ -60,8 +60,8 @@ def flat(words):
     return re.sub(r"\s+", " ", words).strip()
 
 
-def judge(picture, words, *, shape, expect, never_says=(), private=(), public="", others=(), same_as=None, front=True, errors=()):
-    """None, or why the picture is refused. others: [(surface, its hash, its words)] already kept for this shape."""
+def judge(picture, words, *, shape, expect, never_says=(), private=(), public="", others=(), front=True, errors=()):
+    """None, or why the picture is refused. others: [(surface, its hash, its words)] already kept for this shape that it may not look like."""
     import roster
     words = flat(words)
     if not front:
@@ -86,6 +86,6 @@ def judge(picture, words, *, shape, expect, never_says=(), private=(), public=""
         return f"wrong screen, it says: {' '.join(words.split()[:8]) or 'nothing'}"
     mine = int(twin_hash(picture), 16)
     for surface, hashed, theirs in others:
-        if surface != same_as and theirs == words and hashed and bin(mine ^ int(hashed, 16)).count("1") <= 2:
+        if theirs == words and hashed and bin(mine ^ int(hashed, 16)).count("1") <= 2:
             return f"same as {surface}"
     return None

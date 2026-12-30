@@ -108,7 +108,7 @@ def check(config, pairs, root=None):
     seen = {}
     for surface, entry in config.get("routes", {}).items():
         for key, how in entry.items():
-            if not isinstance(how, dict):
+            if not isinstance(how, dict) or not how:       # an empty route is the screen's own path or view
                 continue
             same = (key, json.dumps(how, sort_keys=True))
             first = seen.setdefault(same, surface)

@@ -200,6 +200,8 @@ def publish(folder, url, *, private, public="", message="Current screens", tries
         if index:
             index()
         made = commit(folder, message)
+        if seen and git(work(folder), "rev-parse", f"{made}^{{tree}}").stdout == git(work(folder), "rev-parse", f"{seen}^{{tree}}").stdout:
+            return seen                             # nothing changed, so nothing is pushed
         if before_push:
             before_push(attempt)
         done = git(work(folder), "push", f"--force-with-lease=refs/heads/{BRANCH}:{seen}", url, f"{made}:refs/heads/{BRANCH}", ok=True)

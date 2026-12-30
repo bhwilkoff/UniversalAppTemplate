@@ -87,13 +87,16 @@ class App:
         if not self.pairs:
             raise RuntimeError(f"no screen was found in the code of {self.name}")
         self.folder = store.home() / self.name
+        stub = self.config.get("app", {}).get("web", {}).get("stub")
+        made = json.dumps(self.config.get("fixture", {}), sort_keys=True) + (self.git("show", f"HEAD:{stub}") if stub else "")
+        self.fixture = hashlib.sha256(made.encode()).hexdigest()[:8]
 
     def git(self, *args):
         return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, timeout=60).stdout.strip()
 
     def key(self, pair):
         found = routes.route(self.config, pair["surface"], pair["shape"])
-        version = self.config.get("fixture", {}).get("version", 0)
+        version = self.fixture
         return f"{pair['look']}.{routes.mark(found) if found else '-'}.{version}.{ENGINE}"
 
     def public(self):
@@ -134,7 +137,8 @@ def owed(app, set_, lane, only=None, again=False):
         surface, shape = pair["surface"], pair["shape"]
         if lane_of(shape) != lane or (only and only.lower() != surface.lower()) or not routes.route(app.config, surface, shape):
             continue
-        if again or set_.due(surface, shape, app.key(pair)):
+        key = app.key(pair)
+        if set_.due(surface, shape, key) or (again and set_.state(surface, shape, key) != "current"):
             out.append(pair)
     return out
 
@@ -168,14 +172,15 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
                 break
             surface, shape = pair["surface"], pair["shape"]
             found = routes.route(app.config, surface, shape)
+            alike = lambda name: (routes.route(app.config, name, shape) or {}).get("same_as") or name
             others = [(r["surface"], r.get("hash"), r.get("words")) for r in set_.manifest["pairs"].values()
-                      if r["shape"] == shape and r["surface"] != surface and r.get("file")]
+                      if r["shape"] == shape and r["surface"] != surface and r.get("file") and alike(r["surface"]) != alike(surface)]
             reason = None
             for attempt in (1, 2):
                 try:
                     picture, words, errors, moving = taker.take(surface, found["how"], shape, found["expect"])
                     reason = verify.judge(picture, words, shape=shape, expect=found["expect"], never_says=never, private=private,
-                                          public=public, others=others, same_as=found["same_as"], errors=errors)
+                                          public=public, others=others, errors=errors)
                 except (RuntimeError, TimeoutError, ValueError) as err:
                     reason = f"it did not open: {verify.flat(str(err))[:120]}"
                 if not reason or reason == "private":
@@ -214,7 +219,7 @@ def control(app, taker, todo, lane):
     for pair in app.pairs:
         theirs = routes.route(app.config, pair["surface"], pair["shape"])
         if theirs and lane_of(pair["shape"]) == lane and pair["surface"] != first["surface"] and theirs["expect"] != found["expect"] \
-                and pair["surface"] != found["same_as"]:
+                and pair["surface"] != found["same_as"] and theirs["same_as"] != (found["same_as"] or first["surface"]):
             other = theirs["expect"]
             break
     if not other:
@@ -320,7 +325,9 @@ def main(argv=None):
                     print(f"{n:6}  {lane or 'no lane'}: {why}")
             return 0
         if a.command == "run":
-            run(app, a.lane or "web", a.only, a.again, a.max_minutes)
+            kept, refused = run(app, a.lane or "web", a.only, a.again, a.max_minutes)
+            if not kept and refused >= 3:       # the browser started and made no picture at all: the engine or the app is broken
+                return 1
         elif a.command == "status":
             status(app, a.why)
         elif a.command == "sheet":
