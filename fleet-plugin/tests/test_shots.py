@@ -260,10 +260,10 @@ class CaptureBuild(Case):
         noon, night = datetime(2026, 6, 15, 12), datetime(2026, 6, 15, 21)
         free = {"on": lambda: True, "swap": lambda: 1.0, "load": lambda: (0.5, 0, 0)}
         self.assertIsNone(benchjob.closed(noon, **free))
-        self.assertIn("outside", benchjob.closed(night, **free))
-        self.assertIn("runner is off", benchjob.closed(noon, **{**free, "on": lambda: False}))
-        self.assertIn("swapping", benchjob.closed(noon, **{**free, "swap": lambda: 6.5}))
-        self.assertIn("busy", benchjob.closed(noon, **{**free, "load": lambda: (500, 0, 0)}))
+        self.assertIn("outside", str(benchjob.closed(night, **free)))
+        self.assertIn("runner is off", str(benchjob.closed(noon, **{**free, "on": lambda: False})))
+        self.assertIn("swapping", str(benchjob.closed(noon, **{**free, "swap": lambda: 6.5})))
+        self.assertIn("busy", str(benchjob.closed(noon, **{**free, "load": lambda: (500, 0, 0)})))
 
 
 class Fake:
@@ -338,7 +338,11 @@ class Run(Case):
         for _ in range(store.TRIES):
             with self.assertRaisesRegex(RuntimeError, "no simulator"):
                 cli.run(app, "web", make_lane=Broken)
-        self.assertEqual(cli.run(app, "web", make_lane=Broken), (0, 0))
+        try:
+            after = cli.run(app, "web", make_lane=Broken)
+        except RuntimeError:
+            after = "opened the broken lane again"
+        self.assertEqual(after, (0, 0))
         self.assertEqual(len(opened), store.TRIES)
         self.assertEqual(store.Set(app.folder).manifest["pairs"], {})
 
