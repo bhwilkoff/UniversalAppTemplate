@@ -319,9 +319,10 @@ def publish(app):
     set_ = store.Set(app.folder)
     if not any(r.get("file") for r in set_.manifest["pairs"].values()):
         raise RuntimeError("there is no picture to publish")
-    set_.prune([(p["surface"], p["shape"]) for p in app.pairs])
+    has = [(p["surface"], p["shape"]) for p in app.pairs]
+    set_.prune(has)
     set_.save()
-    made = store.publish(app.folder, app.url, private=verify.private_words(), public=app.public(),
+    made = store.publish(app.folder, app.url, private=verify.private_words(), public=app.public(), pairs=has,
                          message=f"Current screens of {app.name}", index=lambda: index(app, store.Set(app.folder)))
     print(f"Published {made[:10]} to the screens branch of {app.name}.")
 

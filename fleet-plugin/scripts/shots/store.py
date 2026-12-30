@@ -111,6 +111,9 @@ class Set:
             row = self.manifest["pairs"].pop(gone)
             if row.get("file"):
                 (self.folder / row["file"]).unlink(missing_ok=True)
+            if not any(p[0] == row.get("surface") for p in pairs):       # the whole screen is gone, so its sheets are too
+                for sheet in (self.folder / "sheets").glob(f"{slug(row.get('surface', ''))}*.webp"):
+                    sheet.unlink()
 
     def merge(self, other):
         """Take from another writer's set each pair whose good picture, or last try, is newer."""
@@ -199,12 +202,16 @@ def commit(folder, message):
     return git(repo, "commit-tree", tree, "-m", message, env=who).stdout.strip()
 
 
-def publish(folder, url, *, private, public="", message="Current screens", tries=4, before_push=None, index=None):
-    """Replace the screens branch with the set. Another writer's newer pictures are kept. Raises Refused when the remote will
+def publish(folder, url, *, private, public="", message="Current screens", tries=4, before_push=None, index=None, pairs=None):
+    """Replace the screens branch with the set. Another writer's newer pictures are kept. `pairs`, the screens and devices the
+    app has now, drops the rest, so that reading the branch cannot bring back what was removed. Raises Refused when the remote will
     not take it, and RuntimeError, with nothing pushed, when a picture could be from a person's own data."""
     for attempt in range(tries):
         seen = pull(folder, url)
         mine = Set(folder)
+        if pairs is not None:
+            mine.prune(pairs)
+            mine.save()
         for name, row in mine.manifest["pairs"].items():
             why = row.get("file") and refuse(row, private, public)
             if why:
