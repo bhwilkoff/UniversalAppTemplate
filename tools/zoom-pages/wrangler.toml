@@ -1,5 +1,5 @@
 # The Zoom host as a Cloudflare Pages project, so it can answer at
-# zoom.humanshaped.org with one CNAME at WordPress.com (Pages accepts a
+# sessions.humanshaped.org (and, while the app moves, zoom.humanshaped.org) with one CNAME each at WordPress.com (Pages accepts a
 # subdomain whose DNS lives elsewhere; a Worker custom domain needs the whole
 # zone on Cloudflare). Same code as tools/zoom-host/worker.js, same pinned
 # libraries, same hand-off store. Build: node tools/zoom-pages/build.mjs

@@ -3,7 +3,7 @@
 // verifies humanshaped.org instead of workers.dev (Ben: "Go for it!").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const root = new URL('../../', import.meta.url);
@@ -28,11 +28,38 @@ test('the build runs the Worker unchanged behind a default-only entry, and serve
   assert.ok(existsSync(dist('vendor')));
 });
 
-test('every service that checks origins also accepts zoom.humanshaped.org, and still the old address', () => {
+test('every service that checks origins accepts sessions.humanshaped.org, and still the two older addresses while the app moves', () => {
   for (const f of ['tools/rooms/wrangler.toml', 'tools/session-relay/wrangler.toml', 'supabase/functions/cohort-access/index.ts', 'supabase/functions/github-read/index.ts', 'supabase/functions/github-token/index.ts']) {
     const t = read(f);
+    assert.match(t, /https:\/\/sessions\.humanshaped\.org/, f);
     assert.match(t, /https:\/\/zoom\.humanshaped\.org/, f);
     assert.match(t, /https:\/\/humanshaped-zoom\.benwilkoff\.workers\.dev/, f + ' keeps the old address while the app moves');
   }
   assert.match(read('assets/zoom-links.js'), /'zoom\.humanshaped\.org'/);
+  assert.match(read('assets/zoom-links.js'), /'sessions\.humanshaped\.org'/);
+});
+
+// Zoom's reviewer, December 29, 2026: the domain can't contain "zoom", and
+// features that are not used must be removed.
+test('the address people and Zoom are given does not contain "zoom"', () => {
+  for (const f of ['tools/zoom-host/docs.html', 'assets/zoom-connect.js', 'assets/plan.js']) {
+    const hosts = [...read(f).matchAll(/https:\/\/([a-z0-9.-]*(?:humanshaped)[a-z0-9.-]*)/g)].map((m) => m[1]);
+    assert.ok(hosts.length, f);
+    for (const h of hosts) assert.doesNotMatch(h, /zoom/, f);
+  }
+});
+
+test('the app asks Zoom only for the features it calls', () => {
+  const pages = ['zoom/index.html', 'assets/room-page.js', 'assets/zoom-side.js'];
+  const all = ['zoom/index.html', 'room/index.html', ...readdirSync(new URL('assets/', root)).filter((f) => f.endsWith('.js') && f !== 'zoom-immersive.js').map((f) => 'assets/' + f)]
+    .map(read).join('\n').replace(/capabilities: \[[^\]]*\]/g, '');
+  const unused = new Set();
+  for (const f of pages) {
+    const list = read(f).match(/capabilities: \[([^\]]*)\]/)[1].match(/\w+/g);
+    for (const c of list) {
+      const used = c.startsWith('on') ? new RegExp('\\b' + c + '\\b') : new RegExp("\\b" + c + "\\s*\\(|['\"]" + c + "['\"]");
+      if (!used.test(all)) unused.add(f + ': ' + c);
+    }
+  }
+  assert.deepEqual([...unused], []);
 });

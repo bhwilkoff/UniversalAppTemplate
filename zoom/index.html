@@ -79,7 +79,7 @@
     // 8 s is in a browser, so it says where the app opens, and goes on if
     // Zoom answers late after all.
     const slow = setTimeout(function () { if (!/[?&]diag\b/.test(location.search)) added('Human Shaped opens inside a Zoom meeting.'); }, 8000);
-    const cfg = await zoomSdk.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingContext', 'getUserContext', 'getMeetingUUID', 'getMeetingParticipants', 'getSupportedJsApis', 'runRenderingContext', 'closeRenderingContext', 'drawParticipant', 'clearParticipant', 'drawWebView', 'clearWebView'] });
+    const cfg = await zoomSdk.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingContext', 'getUserContext', 'getMeetingUUID', 'getMeetingParticipants'] });
     clearTimeout(slow);
     document.documentElement.classList.remove('is-added');
     say('Connected');
@@ -140,7 +140,6 @@
     for (const [k, f] of [['Meeting', 'getMeetingContext'], ['You', 'getUserContext'], ['Meeting UUID', 'getMeetingUUID'], ['People', 'getMeetingParticipants']]) {
       try { put(k, await zoomSdk[f]()); } catch (e) { put(k, 'refused: ' + (e.message || e)); }
     }
-    try { const apis = await zoomSdk.getSupportedJsApis(); put('APIs', (apis.supportedApis || []).length + ' supported'); log.textContent = (apis.supportedApis || []).join(', '); log.hidden = false; } catch (e) {}
   } catch (e) { say('Zoom refused: ' + (e.message || e)); }
 })();
 </script>

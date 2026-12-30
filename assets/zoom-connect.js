@@ -6,7 +6,7 @@
 // account) goes to the pairing, once. The code is the app's, shown on both
 // screens so the person can see the two belong together.
 (function () {
-  var RELAY = 'https://humanshaped-zoom.benwilkoff.workers.dev/handoff/';
+  var RELAY = 'https://sessions.humanshaped.org/handoff/';
   var root = document.querySelector('[data-zoom-connect]');
   if (!root) return;
   var q = new URLSearchParams(location.search);

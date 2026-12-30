@@ -1,5 +1,9 @@
 # Submitting Human Shaped Sessions for Production review
 
+**December 29, 2026: Zoom sent the app back with three notes.** The answers, the new
+address, and the current release notes are in `RESUBMIT-2026-12-29.md`, which
+replaces the release notes below.
+
 **December 15, 2026: the app now runs at zoom.humanshaped.org** (CNAME added, Cloudflare certificate active, all five dashboard URLs changed). The dashboard still asks to regenerate the authorization URL. Background: the app moved to zoom.humanshaped.org (a Cloudflare
 Pages project with one CNAME at WordPress.com) so that Zoom verifies only
 humanshaped.org. The old workers.dev address keeps working during the move.

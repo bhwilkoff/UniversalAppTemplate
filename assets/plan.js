@@ -1483,7 +1483,7 @@
   // (HUB.zoomLaunch), or in a browser where /plan/?zoom=1 turned it on.
   try { if (/[?&]zoom=1\b/.test(location.search)) localStorage.setItem('hs-zoom-launch', '1'); } catch (e) {}
   function zoomLaunch() { try { return !!(window.HUB && window.HUB.zoomLaunch) || localStorage.getItem('hs-zoom-launch') === '1'; } catch (e) { return !!(window.HUB && window.HUB.zoomLaunch); } }
-  var ZOOM_RELAY = 'https://humanshaped-zoom.benwilkoff.workers.dev/handoff/code/';
+  var ZOOM_RELAY = 'https://sessions.humanshaped.org/handoff/code/';
   var zoomMenu = $('#plan-zoom-menu');
   if (zoomMenu) {
     zoomMenu.addEventListener('toggle', function (ev) {
@@ -1875,7 +1875,7 @@
       // Whose Drive, so next time Google needs no chooser: Drive's own answer.
       fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + zrec.token } })
         .then(function (r) { return r.json(); }).then(function (j) { return (j && j.user && j.user.emailAddress) || ''; }, function () { return ''; })
-        .then(function (who) { zrec.hint = zrec.hint || who; return fetch('https://humanshaped-zoom.benwilkoff.workers.dev/handoff/' + go.p, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        .then(function (who) { zrec.hint = zrec.hint || who; return fetch('https://sessions.humanshaped.org/handoff/' + go.p, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ google: { token: zrec.token, expires_in: Math.round((zrec.expires - Date.now()) / 1000), scope: zrec.scope, email: zrec.hint || '' } }) }); })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'The hand-off did not go through.'); }); })
         .then(function () { try { if (zrec.hint) localStorage.setItem('hs-zoom-hint', zrec.hint); } catch (e) {} zline('Drive is connected. Go back to Zoom; you can close this page.', 'Done'); },

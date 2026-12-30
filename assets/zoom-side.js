@@ -18,7 +18,7 @@
       s.onload = function () {
         var Z = root.zoomSdk;
         if (!Z) return reject(new Error('Open this inside Zoom'));
-        Z.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingUUID', 'getMeetingContext', 'getUserContext', 'startCollaborate', 'joinCollaborate', 'endCollaborate', 'leaveCollaborate', 'onCollaborateChange', 'expandApp', 'openUrl', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'getBreakoutRoomList', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openBreakoutRooms', 'closeBreakoutRooms', 'getCollaborateContext', 'startCollaborateSidecar', 'endCollaborateSidecar'] }).then(function (cfg) {
+        Z.config({ version: '0.16', capabilities: ['getRunningContext', 'getMeetingUUID', 'getMeetingContext', 'getUserContext', 'startCollaborate', 'endCollaborate', 'onCollaborateChange', 'expandApp', 'openUrl', 'sendAppInvitationToAllParticipants', 'onBreakoutRoomChange', 'createBreakoutRooms', 'configureBreakoutRooms', 'getBreakoutRoomList', 'getMeetingParticipants', 'assignParticipantToBreakoutRoom', 'openBreakoutRooms', 'closeBreakoutRooms', 'getCollaborateContext', 'startCollaborateSidecar'] }).then(function (cfg) {
           mobile = /mobile/i.test(String((cfg && cfg.product) || ''));
           if (mobile) { root.HSZoomMobile = true; document.documentElement.classList.add('zoom-mobile'); }
           document.documentElement.classList.add('in-zoom');
