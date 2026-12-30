@@ -1,0 +1,295 @@
+"""shots.py: every screen has a route, a wrong picture is refused, a good one is never lost, and only the screens branch is pushed."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from helpers import PLUGIN, Case
+
+sys.path.insert(0, str(PLUGIN / "scripts"))
+sys.path.insert(0, str(PLUGIN / "scripts" / "mac"))
+import roster  # noqa: E402
+import shots as command  # noqa: E402,F401  the package
+from shots import routes, store, verify  # noqa: E402
+import importlib.util  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("shots_cli", PLUGIN / "scripts" / "shots.py")
+cli = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cli)
+try:
+    from PIL import Image, ImageDraw
+except ImportError:
+    Image = None
+
+SITE = {"index.html": "<body><section id=\"view-home\"><h1>Your week</h1></section>\n<section id=\"view-about\" hidden><h1>Why this exists</h1></section></body>",
+        "js/app.js": "function render() { }\n"}
+CONFIG = {"version": 1, "fixture": {"version": 1}, "routes": {
+    "view home": {"web": {"open": "/"}, "expect": "Your week"},
+    "view about": {"web": {"open": "/#/about"}, "expect": "Why this exists"}}}
+
+
+def picture(path, words, size=(750, 1624)):
+    im = Image.new("RGB", size, "white")
+    draw = ImageDraw.Draw(im)
+    for i, ch in enumerate(words):
+        draw.rectangle([20, 20 + i * 24, 40 + ord(ch) * 3, 34 + i * 24], fill="black")
+    im.save(path)
+    return Path(path)
+
+
+class Check(unittest.TestCase):
+    # MEASURES (function): a new screen cannot arrive without a way to reach it
+    # IF RED (2): hold the merge; a screen nothing can open reads as covered
+    # SEEN RED: fleet-plugin/scripts/shots/routes.py: `if found is None and gap is None:` -> `if False:`
+    def test_a_screen_with_no_route_fails(self):
+        pairs = roster.survey({**SITE, "index.html": SITE["index.html"].replace("</body>", "<section id=\"view-new\"></section></body>")})
+        self.assertEqual([w for w in routes.check(CONFIG, pairs) if "view new" in w],
+                         ["view new has no route on web, and is in neither `cannot` nor `owed`"])
+        self.assertEqual(routes.check({**CONFIG, "owed": ["view new"]}, pairs), [])
+        self.assertEqual(routes.check(CONFIG, roster.survey(SITE)), [])
+
+    # MEASURES (function): a route that could accept any picture, or that names no screen, is refused
+    # IF RED (2): hold the merge; a wrong screen would be kept as the right one
+    # SEEN RED: fleet-plugin/scripts/shots/routes.py: `if bare not in surfaces:` -> `if False:`
+    def test_a_route_without_words_to_expect_or_for_a_screen_that_is_gone_fails(self):
+        config = {**CONFIG, "routes": {**CONFIG["routes"], "view home": {"web": {"open": "/"}}}, "owed": ["GoneScreen"]}
+        said = routes.check(config, roster.survey(SITE))
+        self.assertIn("the route of view home on web has no `expect`", said)
+        self.assertIn("GoneScreen is not a screen the code opens", said)
+
+    # MEASURES (function): code only a capture build has puts nothing on the list of screens
+    # IF RED (2): hold the merge; every app's count would be wrong
+    # SEEN RED: fleet-plugin/scripts/roster.py: `|\bSHOTS\b` -> `|\bNOTHING\b`
+    def test_the_gallery_adds_no_screen(self):
+        app = {"project.yml": "targets:\n  A:\n    platform: iOS\n", "A.swift": "@main struct A: App { var body: some Scene { WindowGroup { Root() } } }\nstruct Root: View { var body: some View { VStack {\n#if SHOTS\nShotsRoot()\n#endif\nText(\"Hi\") } } }\n"}
+        gallery = ("#if SHOTS\nstruct ShotsRoot: View { var body: some View { Text(\"x\").sheet(isPresented: $a) { SecretSheet() } } }\n"
+                   "struct SecretSheet: View { var body: some View { Text(\"y\") } }\n#endif\n")
+        before = {(p["surface"], p["shape"]) for p in roster.survey(app)}
+        after = {(p["surface"], p["shape"]) for p in roster.survey({**app, "Shots/Gallery.swift": gallery})}
+        self.assertEqual(before, after)
+
+
+@unittest.skipUnless(Image, "Pillow is not installed")
+class Judge(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def judge(self, words, **more):
+        args = {"shape": "web, 375 wide", "expect": "Why this exists", **more}
+        return verify.judge(picture(self.tmp / "p.png", words), words, **args)
+
+    # MEASURES (function): a door that does nothing and shows Home is not kept as About
+    # IF RED (3): stop; the set would show the wrong screens as current
+    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `if not re.search(expect, words, re.I):` -> `if not words:`
+    def test_home_given_for_about_is_refused(self):
+        self.assertEqual(self.judge("Your week of memos"), "wrong screen, it says: Your week of memos")
+        self.assertIsNone(self.judge("Why this exists"))
+
+    # MEASURES (function): a broken, empty, misshapen, or private picture never enters the set
+    # IF RED (3): stop; a private word would be published
+    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `return "private"` -> `pass`
+    def test_an_error_a_blank_a_wrong_shape_and_a_private_word_are_refused(self):
+        self.assertEqual(self.judge("Why this exists", private=["Wilkoff"], public=""), None)
+        self.assertEqual(self.judge("Why this exists, Wilkoff", private=["Wilkoff"]), "private")
+        self.assertIsNone(self.judge("Why this exists, Wilkoff", private=["Wilkoff"], public="By Wilkoff"))
+        self.assertEqual(self.judge("Why this exists. Something went wrong", never_says=["Something went wrong"]),
+                         "error on screen: Something went wrong")
+        self.assertEqual(self.judge("Why this exists", errors=["TypeError: x"]), "script error: TypeError: x")
+        blank = picture(self.tmp / "b.png", "")
+        self.assertEqual(verify.judge(blank, "Why this exists", shape="web, 375 wide", expect="Why"), "blank")
+        narrow = picture(self.tmp / "n.png", "Why this exists", (800, 1200))
+        self.assertIn("wrong shape", verify.judge(narrow, "Why this exists", shape="web, 375 wide", expect="Why"))
+
+    # MEASURES (function): the set's own pictures are measured, so the grid can accept them
+    # IF RED (2): hold the merge
+    # SEEN RED: fleet-plugin/scripts/roster.py: `return int.from_bytes(data[26:28], "little") & 0x3FFF,` -> `return 0,`
+    def test_webp_has_a_size(self):
+        for name, more in (("a.webp", {"quality": 88}), ("b.webp", {"lossless": True})):
+            Image.new("RGB", (750, 1624), "white").save(self.tmp / name, **more)
+            self.assertEqual(roster.size(self.tmp / name), (750, 1624))
+
+
+class Set(Case):
+    def keep(self, folder, surface, when, content, build="web:local", words="Your week"):
+        source = self.tmp / "src.webp"
+        source.write_bytes(content)
+        s = store.Set(folder)
+        s.keep(surface, "web, 375 wide", source, key="k1", commit="c", source="test", build=build, size=(750, 1624), words=words,
+               hashed="0", now=when)
+        s.save()
+
+    def remote(self):
+        bare = self.tmp / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True, timeout=30)
+        return str(bare)
+
+    def refs(self, url):
+        return subprocess.run(["git", "-C", url, "for-each-ref", "--format=%(refname)"], capture_output=True, text=True, timeout=30).stdout.split()
+
+    def published(self, url, path):
+        return subprocess.run(["git", "-C", url, "show", f"screens:{path}"], capture_output=True, timeout=30).stdout
+
+    # MEASURES (function): a run that fails leaves the last picture, shown as old, and is not repeated at once or forever
+    # IF RED (3): stop; pictures would be lost or a job would retry without end
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `row["try"] = {"key": key,` -> `row.pop("file", None); row["try"] = {"key": key,`
+    def test_a_failed_try_keeps_the_last_good_picture_and_backs_off(self):
+        self.keep(self.tmp / "app", "view home", 100, b"one")
+        s = store.Set(self.tmp / "app")
+        s.failed("view home", "web, 375 wide", "k2", "blank", now=1000)
+        self.assertEqual(s.state("view home", "web, 375 wide", "k2"), "stale")
+        self.assertEqual((self.tmp / "app" / s.get("view home", "web, 375 wide")["file"]).read_bytes(), b"one")
+        self.assertFalse(s.due("view home", "web, 375 wide", "k2", now=1001))
+        self.assertTrue(s.due("view home", "web, 375 wide", "k2", now=1000 + 3601))
+        s.failed("view home", "web, 375 wide", "k2", "blank", now=5000)
+        s.failed("view home", "web, 375 wide", "k2", "blank", now=100000)
+        self.assertFalse(s.due("view home", "web, 375 wide", "k2", now=10 ** 9))
+        self.assertTrue(s.due("view home", "web, 375 wide", "k3", now=100001))
+
+    # MEASURES (function): a second publisher that got there first keeps its pictures, and no other branch is written
+    # IF RED (3): stop; a push could lose pictures or move main
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `mine.merge(Set(theirs))` -> `mine.merge(Set(folder))`
+    def test_two_writers_lose_no_picture_and_only_screens_is_pushed(self):
+        url = self.remote()
+        self.keep(self.tmp / "a", "view home", 100, b"home")
+        self.keep(self.tmp / "b", "view about", 100, b"about")
+
+        def other_first(attempt):
+            if attempt == 0:
+                store.publish(self.tmp / "b", url, private=[])
+        store.publish(self.tmp / "a", url, private=[], before_push=other_first)
+        manifest = json.loads(self.published(url, "manifest.json"))
+        self.assertEqual(sorted(manifest["pairs"]), ["view about|web, 375 wide", "view home|web, 375 wide"])
+        self.assertEqual(self.published(url, manifest["pairs"]["view about|web, 375 wide"]["file"]), b"about")
+        self.assertEqual(self.refs(url), ["refs/heads/screens"])
+        self.assertEqual(subprocess.run(["git", "-C", url, "rev-list", "--count", "screens"], capture_output=True, text=True, timeout=30).stdout, "1\n")
+
+    # MEASURES (function): only a capture build's or the local server's pictures reach the public branch
+    # IF RED (3): stop; the owner's money could be published
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `or build.endswith(".shots")` -> `or build`
+    def test_a_picture_that_could_hold_a_persons_data_is_never_published(self):
+        url = self.remote()
+        self.keep(self.tmp / "a", "Ledger", 100, b"x", build="app.centmemo")
+        with self.assertRaisesRegex(RuntimeError, "not a capture build"):
+            store.publish(self.tmp / "a", url, private=[])
+        self.keep(self.tmp / "a", "Ledger", 101, b"x", build="app.centmemo.shots", words="Sam Rivera")
+        with self.assertRaisesRegex(RuntimeError, "private word"):
+            store.publish(self.tmp / "a", url, private=["Rivera"])
+        self.assertEqual(self.refs(url), [])
+
+
+class Money(unittest.TestCase):
+    # MEASURES (function): no workflow or script of the fleet holds or uses a paid API key or paid agent action
+    # IF RED (3): stop; a run would cost money, and every app runs on a $0 stack
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `if k not in PAID}` -> `if k}`
+    def test_nothing_bills_by_the_call(self):
+        root = PLUGIN.parent
+        paid = ("secrets.ANTHROPIC", "anthropics/claude-code-action", "api.anthropic.com/v1/messages", "CLAUDE_CODE_OAUTH_TOKEN }}")
+        looked = [*PLUGIN.rglob("*.py"), *PLUGIN.rglob("*.json"), *(root / ".github" / "workflows").glob("*.yml")]
+        found = [f"{p.name}: {word}" for p in looked if p.name != "test_shots.py" and "node_modules" not in p.parts
+                 for word in paid if word in p.read_text(errors="replace")]
+        self.assertEqual(found, [])
+        import purpose
+        seen = {}
+
+        def fake(*args, **kwargs):
+            seen.update(kwargs["env"])
+            raise OSError("enough")
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "ANTHROPIC_AUTH_TOKEN": "y"}), mock.patch.object(purpose.subprocess, "run", fake):
+            with self.assertRaises(OSError):
+                purpose.ask("haiku", "s", [], {})
+        self.assertNotIn("ANTHROPIC_API_KEY", seen)
+        self.assertNotIn("ANTHROPIC_AUTH_TOKEN", seen)
+
+
+class Fake:
+    """A lane that always shows Home, as a door that does nothing does."""
+
+    source = "a fake"
+
+    def __init__(self, root, config):
+        self.n, self.folder = 0, Path(tempfile.mkdtemp())
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
+
+    def take(self, surface, how, shape, expect):
+        self.n += 1
+        size = {"web, 375 wide": (750, 1624), "web, 1440 wide": (1440, 900)}[shape]
+        return picture(self.folder / f"{self.n}.png", "Your week", size), "Your week", [], False
+
+
+@unittest.skipUnless(Image, "Pillow is not installed")
+class Run(Case):
+    def app(self, config):
+        repo = self.tmp / "sing"
+        for path, text in {**SITE, "tools/shots.json": json.dumps(config)}.items():
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_text(text)
+        for args in (["init", "-q"], ["remote", "add", "origin", "https://example.invalid/x/sing.git"], ["add", "-A"], ["commit", "-qm", "c"]):
+            subprocess.run(["git", "-C", str(repo), *args], check=True, env=self.env, timeout=30)
+        with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "shots")}):
+            return cli.App(repo)
+
+    # MEASURES (feature): a run files each screen that shows its own words and says why another was refused
+    # IF RED (3): stop; nothing could be trusted
+    # SEEN RED: fleet-plugin/scripts/shots.py: `            if reason:` -> `            if not words:`
+    def test_a_run_keeps_the_right_screen_and_refuses_the_wrong_one(self):
+        app = self.app(CONFIG)
+        kept, refused = cli.run(app, "web", make_lane=Fake)
+        self.assertEqual((kept, refused), (2, 2))
+        rows = store.Set(app.folder).manifest["pairs"]
+        self.assertIn("file", rows["view home|web, 375 wide"])
+        self.assertNotIn("file", rows["view about|web, 375 wide"])
+        self.assertIn("wrong screen", rows["view about|web, 375 wide"]["try"]["reason"])
+
+    # MEASURES (function): when the words asked for are on every screen, the run stops instead of keeping them
+    # IF RED (3): stop; every picture would pass whatever it showed
+    # SEEN RED: fleet-plugin/scripts/shots.py: `raise RuntimeError(f"the control failed:` -> `print(f"the control failed:`
+    def test_a_run_whose_expect_matches_another_screen_keeps_nothing(self):
+        config = json.loads(json.dumps(CONFIG))
+        config["routes"]["view about"]["expect"] = "Your"
+        app = self.app(config)
+        with self.assertRaisesRegex(RuntimeError, "control failed"):
+            cli.run(app, "web", make_lane=Fake)
+        self.assertEqual(store.Set(app.folder).manifest["pairs"], {})
+
+
+try:
+    import agentweb
+    CHROME = bool(agentweb.find()) or bool(os.environ.get("AGENT_CHROME"))
+except ImportError:
+    CHROME = False
+
+
+@unittest.skipUnless(Image and CHROME, "Pillow and Chrome for Testing are needed")
+class Web(unittest.TestCase):
+    # MEASURES (feature): a broken page is not filed as a picture of the screen, and a phone picture is a phone's width
+    # IF RED (2): hold the merge; a broken page would read as current
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/web.py: `if e.get("method") == "Runtime.exceptionThrown"]` -> `if False]`
+    def test_a_page_whose_script_throws_is_refused_and_375_is_375_across(self):
+        from shots.lanes import web
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "index.html").write_text("<meta name=viewport content='width=device-width'><h1>Why this exists</h1><p>Words.</p>")
+            (repo / "bad.html").write_text("<meta name=viewport content='width=device-width'><h1>Why this exists</h1><script>nothing.here()</script>")
+            for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "c"]):
+                subprocess.run(["git", "-C", tmp, *args], check=True, timeout=30)
+            with web.Lane(repo, {}) as lane:
+                good, words, errors, _ = lane.take("page index.html", {"open": "/"}, "web, 375 wide", "Why this")
+                self.assertIsNone(verify.judge(good, words, shape="web, 375 wide", expect="Why this", errors=errors))
+                self.assertEqual(roster.size(good)[0] % 375, 0)
+                bad, words, errors, _ = lane.take("page bad.html", {"open": "/bad.html"}, "web, 375 wide", "Why this")
+                self.assertIn("script error", verify.judge(bad, words, shape="web, 375 wide", expect="Why this", errors=errors) or "kept")
+
+
+if __name__ == "__main__":
+    unittest.main()
