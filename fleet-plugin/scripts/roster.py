@@ -47,11 +47,15 @@ LITERAL = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*
 
 
 SCRIPT = re.compile(r"'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|" + LITERAL.pattern)
+# A pattern written between slashes, where a value may start. Its own slashes are not a comment, and its brackets open nothing.
+PATTERN = r"(?:(?<=[(,=:\[!&|?;{}])|(?<=[(,=:\[!&|?;{}] )|(?<=\breturn ))/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*"
+BLANKED = re.compile(SCRIPT.pattern + "|" + PATTERN)
 
 
 def bare(text, script=False):
     """Code without its comments and the words in its strings, every line where it was."""
-    return (SCRIPT if script else LITERAL).sub(lambda m: ('""' if m[0][0] in "\"'`" else "") + "\n" * m[0].count("\n"), text)
+    gone = lambda m: ("" if m[0].startswith(("//", "/*")) else '""') + "\n" * m[0].count("\n")
+    return (BLANKED if script else LITERAL).sub(gone, text)
 
 
 def uncommented(text):
@@ -363,15 +367,16 @@ def said(piece, lines):
 # -- the web --------------------------------------------------------------
 
 def maker(text, at):
-    """(name, start, end) of the outer function of a script that holds a place. The nearest one is often called `draw` or `go`."""
-    outer = [m for m in re.finditer(r"^[ \t]{0,4}(?:export\s+)?(?:default\s+)?(?:(?:async\s+)?function\*?\s+(\w+)|(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:function\b|\([^()]*\)\s*=>\s*\{|\w+\s*=>\s*\{))",
+    """(name, start, end) of the outer function or method of a script that holds a place. The nearest one is often called `draw` or `go`."""
+    outer = [m for m in re.finditer(r"^[ \t]{0,4}(?:export\s+)?(?:default\s+)?(?:(?:async\s+)?function\*?\s+(\w+)|(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:function\b|\([^()]*\)\s*=>\s*\{|\w+\s*=>\s*\{)"
+                                    r"|(?:async\s+)?(?!(?:if|for|while|switch|catch)\b)(\w+)\s*\((?:[^()]|\([^()]*\))*\)\s*\{)",   # a method of an object or a class
                                     text[:at], re.M)]
     held = []
     for m in outer:
         brace = opening(text, m.end()) if text[m.end() - 1] != "{" else m.end() - 1
         end = block(text, brace) if brace >= 0 else 0
         if end > at:
-            held.append((len(m[0]) - len(m[0].lstrip()), -m.start(), m[1] or m[2], end))
+            held.append((len(m[0]) - len(m[0].lstrip()), -m.start(), m[1] or m[2] or m[3], end))
     edge, start, name, end = min(held, default=(0, 0, "one", len(text)))      # the last of the outermost: an odd quote can make one look endless
     return name, -start, end
 

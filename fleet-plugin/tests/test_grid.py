@@ -199,6 +199,18 @@ class Listed(unittest.TestCase):
         self.assertEqual(old(change("apple/Songs.swift", 'Text("Nothing yet")', 'Text("Nothing yet").padding(0)')), ["YouView"])
 
 
+class Scripted(unittest.TestCase):
+    # MEASURES (function): each dialog of a script is named for the method that opens it and marked by its own lines, past a pattern that holds `//`
+    # IF RED (2): an edit anywhere in the script marks every dialog changed, and a merge asks for pictures of screens nobody touched
+    # SEEN RED: fleet-plugin/scripts/roster.py: `    return (BLANKED if script else LITERAL).sub(gone, text)` -> `    return (SCRIPT if script else LITERAL).sub(gone, text)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_grid.py -k test_a_pattern_between_slashes
+    def test_a_pattern_between_slashes_hides_no_dialog(self):
+        script = ("(function () {\n  function sized(url) {\n    return url.replace(/\\/t\\/(w\\d+)\\//, '');\n  }\n"
+                  "  const View = {\n    share() {\n      $('menu').showModal();\n    },\n"
+                  "    async start({ id,\n                  at = 0 }) {\n      $('player').showModal();\n    },\n  };\n})();\n")
+        self.assertEqual(sorted(roster.web({"watch.js": script})), ["dialog share in watch.js", "dialog start in watch.js"])
+
+
 class Looked(Case):
     def setUp(self):
         super().setUp()
