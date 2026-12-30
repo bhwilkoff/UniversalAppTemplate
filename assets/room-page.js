@@ -248,7 +248,8 @@
             console.log('[room-page] collaborate refused: ' + JSON.stringify({ code: e && e.code, message: e && e.message }));
             // Already running (a copy that missed it): that is the stage up.
             return Promise.resolve(Z.callZoomApi('getCollaborateContext')).then(function (c) {
-              if (!c) throw e;
+              // Zoom answers this with no stage up too (the host has not allowed it yet, or said no).
+              if (!c || !(c.isActiveCollaboration || c.collaborateId)) throw e;
               collaborating = true; window.dispatchEvent(new Event('hs-zoom-stage')); shared(); return { already: true };
             }, function () { throw e; });
           });

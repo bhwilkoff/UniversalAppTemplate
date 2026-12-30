@@ -34,7 +34,7 @@ function page(note) {
   const root = mk('data-addon', page);
   mk('data-room-stage', page);
   const open = d.createElement('div'); open.setAttribute('data-state', 'open'); root.appendChild(open);
-  w.OpenRoom = { mount: () => {} };
+  w.OpenRoom = { mount: (o) => { w.mounted = o; } };
   w.load(at('assets/room-lib.js'));
   w.load(at('assets/room-client.js'));
   w.load(at('assets/room-page.js'));
@@ -76,4 +76,24 @@ test('each time the stage opens, the leader asks Zoom for the side panel', async
   changed({ action: 'end' });
   await open();
   assert.equal(asked, 2);
+});
+
+// Zoom asks the host before it shares. Unanswered or refused, nothing is
+// shared, and the panel must go on offering to open the stage.
+test('a stage Zoom did not open is not called open', async () => {
+  const w = page(null);
+  w.zoomSdk = {
+    config: () => Promise.resolve({}),
+    getUserContext: () => Promise.resolve({ role: 'host' }),
+    addEventListener: () => {},
+    startCollaborate: () => Promise.reject(new Error('startCollaborate took longer than 10000ms to respond.')),
+    expandApp: () => Promise.resolve({}),
+    getRunningContext: () => Promise.resolve({}),
+    callZoomApi: () => Promise.resolve({ isActiveCollaboration: false, collaborationInitiator: { participantUUID: '' } })
+  };
+  const sdk = w.document.head.children.find((n) => /zoom\.us\/sdk/.test(n.src || ''));
+  sdk.onload();
+  await new Promise((r) => setTimeout(r, 20));
+  await assert.rejects(w.mounted.side.startActivity());
+  assert.equal(w.mounted.side.stageState(), false);
 });
