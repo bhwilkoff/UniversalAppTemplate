@@ -24,7 +24,7 @@ from shots import verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
-WAIT, GAP, STRIP = 25, 0.7, 0.07
+WAIT, STILL, GAP, STRIP = 25, 8, 0.7, 0.07
 PRODUCTS = {"sim": ("generic/platform=iOS Simulator", "Debug-iphonesimulator"), "mac": ("generic/platform=macOS", "Debug"),
             "ios": ("generic/platform=iOS", "Debug-iphoneos")}
 # Entitlements that would let a capture build read what a person's own app keeps.
@@ -164,7 +164,7 @@ class Native:
     def settle(self, frame, expect):
         """Frames until two match and the screen's words are on it, for WAIT seconds at most. -> (path, words, moving)"""
         before, after = self.out / "before.png", self.out / "after.png"
-        end, still = time.time() + WAIT, False
+        end, still, since = time.time() + WAIT, False, None
         frame(before)
         while True:
             time.sleep(GAP)
@@ -173,8 +173,12 @@ class Native:
             late = time.time() > end
             if (still and not verify.blind(after)) or late:
                 words = self.read(after)
-                if late or re.search(expect, verify.flat(words), re.I):
+                since = since or time.time()
+                # A screen that has sat still this long without its words is not going to show them.
+                if late or time.time() - since >= STILL or re.search(expect, verify.flat(words), re.I):
                     return after, words, not still
+            else:
+                since = None
             shutil.copyfile(after, before)
 
 
