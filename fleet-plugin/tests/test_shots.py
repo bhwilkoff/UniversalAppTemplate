@@ -169,6 +169,25 @@ class Set(Case):
         self.assertEqual(self.refs(url), ["refs/heads/screens"])
         self.assertEqual(subprocess.run(["git", "-C", url, "rev-list", "--count", "screens"], capture_output=True, text=True, timeout=30).stdout, "1\n")
 
+    # MEASURES (function): a copy read earlier learns what a later run found, even when no new picture was filed
+    # IF RED (2): hold the merge; screens would read as old forever, and a failing one would be retried every run
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `commit=commit, checked=now or time.time())` -> `commit=commit)`
+    def test_an_unchanged_picture_and_a_failed_try_reach_an_older_copy(self):
+        url = self.remote()
+        self.keep(self.tmp / "a", "view home", 100, b"home")
+        self.keep(self.tmp / "a", "view about", 100, b"about")
+        store.publish(self.tmp / "a", url, private=[])
+        store.pull(self.tmp / "b", url)
+        set_ = store.Set(self.tmp / "a")
+        set_.moved("view home", "web, 375 wide", "k2", "c2")
+        set_.failed("view about", "web, 375 wide", "k2", "blank")
+        set_.save()
+        store.publish(self.tmp / "a", url, private=[])
+        store.pull(self.tmp / "b", url)
+        copy = store.Set(self.tmp / "b")
+        self.assertEqual(copy.state("view home", "web, 375 wide", "k2"), "current")
+        self.assertEqual(copy.get("view about", "web, 375 wide")["try"]["reason"], "blank")
+
     # MEASURES (function): only a capture build's or the local server's pictures reach the public branch
     # IF RED (3): stop; the owner's money could be published
     # SEEN RED: fleet-plugin/scripts/shots/store.py: `or build.endswith(".shots")` -> `or build`

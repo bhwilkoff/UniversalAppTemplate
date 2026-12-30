@@ -40,6 +40,11 @@ def pair_id(surface, shape):
     return f"{surface}|{shape}"
 
 
+def seen_at(row):
+    """When the row's picture was last taken or found unchanged."""
+    return row.get("checked") or row.get("time") or 0
+
+
 class Set:
     def __init__(self, folder):
         self.folder = Path(folder)
@@ -65,12 +70,13 @@ class Set:
         row.update(surface=surface, shape=shape, file=relative, key=key, commit=commit, time=now or time.time(), source=source,
                    build=build, size=list(size), words=words, hash=hashed)
         row.pop("try", None)
+        row.pop("checked", None)
         self.manifest["pairs"][pair_id(surface, shape)] = row
 
-    def moved(self, surface, shape, key, commit):
+    def moved(self, surface, shape, key, commit, now=None):
         """The new picture matched the old: the old file stays, and only its key moves."""
         row = self.get(surface, shape)
-        row.update(key=key, commit=commit)
+        row.update(key=key, commit=commit, checked=now or time.time())     # checked: so that publish keeps this row
         row.pop("try", None)
 
     def failed(self, surface, shape, key, reason, now=None):
@@ -110,19 +116,21 @@ class Set:
         """Take from another writer's set each pair whose good picture, or last try, is newer."""
         for name, theirs in other.manifest["pairs"].items():
             mine = self.manifest["pairs"].get(name)
-            if theirs.get("file") and (not mine or not mine.get("file") or theirs["time"] > mine["time"]):
+            tries = [r["try"] for r in (mine, theirs) if r and r.get("try")]
+            if theirs.get("file") and (not mine or not mine.get("file") or seen_at(theirs) > seen_at(mine)):
                 source = other.folder / theirs["file"]
                 if not source.is_file():
                     continue
                 target = self.folder / theirs["file"]
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
-                tried = (mine or {}).get("try")
                 self.manifest["pairs"][name] = dict(theirs)
-                if tried and tried["time"] > theirs["time"]:
-                    self.manifest["pairs"][name]["try"] = tried
             elif not mine:
                 self.manifest["pairs"][name] = dict(theirs)
+            row = self.manifest["pairs"].get(name)
+            last = max(tries, key=lambda t: t["time"], default=None)
+            if row and last and last["time"] > seen_at(row):     # a failed try after the newest picture is remembered
+                row["try"] = last
 
 
 # -- the branch -------------------------------------------------------------
