@@ -24,6 +24,8 @@ env:
 jobs:
   standard:
     uses: ./.github/workflows/reusable-test-standard.yml
+    with:
+      setup: pip install --quiet pillow==12.3.0     # fleet-plugin/tests/test_shots*.py judge real pictures
 
   web-and-tools:
     runs-on: ubuntu-latest

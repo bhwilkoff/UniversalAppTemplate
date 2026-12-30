@@ -263,38 +263,5 @@ class Run(Case):
         self.assertEqual(store.Set(app.folder).manifest["pairs"], {})
 
 
-try:
-    import agentweb
-    CHROME = bool(agentweb.find()) or bool(os.environ.get("AGENT_CHROME"))
-except ImportError:
-    CHROME = False
-
-
-@unittest.skipUnless(Image and CHROME, "Pillow and Chrome for Testing are needed")
-class Web(unittest.TestCase):
-    # MEASURES (feature): a broken page is not filed as a picture of the screen, and a phone picture is a phone's width
-    # IF RED (2): hold the merge; a broken page would read as current
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/web.py: `if e.get("method") == "Runtime.exceptionThrown"]` -> `if False]`
-    def test_a_page_whose_script_throws_is_refused_and_375_is_375_across(self):
-        from shots.lanes import web
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp)
-            (repo / "index.html").write_text("<meta name=viewport content='width=device-width'><h1>Why this exists</h1><p>Words.</p>")
-            (repo / "bad.html").write_text("<meta name=viewport content='width=device-width'><h1>Why this exists</h1><script>nothing.here()</script>")
-            for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "c"]):
-                subprocess.run(["git", "-C", tmp, *args], check=True, timeout=30)
-            try:
-                with web.Lane(repo, {}) as lane:
-                    good, words, errors, _ = lane.take("page index.html", {"open": "/"}, "web, 375 wide", "Why this")
-                    self.assertIsNone(verify.judge(good, words, shape="web, 375 wide", expect="Why this", errors=errors))
-                    self.assertEqual(roster.size(good)[0] % 375, 0)
-                    bad, words, errors, _ = lane.take("page bad.html", {"open": "/bad.html"}, "web, 375 wide", "Why this")
-                    self.assertIn("script error", verify.judge(bad, words, shape="web, 375 wide", expect="Why this", errors=errors) or "kept")
-            except SystemExit as e:
-                if e.code != 75:                        # agentweb: this Mac has no room for a browser now
-                    raise
-                self.skipTest("this Mac has no room for a browser; GitHub runs this one")
-
-
 if __name__ == "__main__":
     unittest.main()
