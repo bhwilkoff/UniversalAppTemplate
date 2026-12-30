@@ -39,13 +39,14 @@ The report ends with a table: the screen, its files, the picture that was opened
 merge step reads the table from a comment under `Screens at <commit>` and checks it against the pictures that were opened.
 
 "Not seen" is a failure, not a footnote. `grid.py` in the fleet plugin lists every screen from the code on every device the
-app is built for, and a pair passes when a picture of it, made since the code last changed it, has no plain layout fault, and
-newcomers know what the screen is for. Readers that did not build the screen look for words and buttons against an edge,
-things cut off or covered, columns that do not line up, large empty bands, and faint words. A second look has to see the
-fault too. `merge.py` holds a pull request until what it changed has passed on each device, the ship guard holds a store
-submission until every pair has, and an audit of the app is not finished before that. They judge what is plainly wrong on
-the picture they are given. Taste, motion, larger text, a state with no picture, and whether a row of the record is true are
-still the reviewer's work.
+app is built for.
+
+**A merge is held only for what the change brought** (Decision 078). `merge.py` needs a fresh picture of each changed screen,
+and `compare.py` shows a reader that did not build it the screen before and after. A fault in both goes on the app's fix
+list, `docs/fix-list.json`, and merges; a new one holds. Your `Finding` rows are checked against the before picture in the
+same way. **A store release is held** until what changed since the last version has passed, every screen has a current
+picture, and no finding is open, on a picture or on the fix list. **An audit is not finished** until every pair has passed: a
+picture made since the code last changed it, no plain layout fault, and newcomers who know what the screen is for.
 
 What the screen is mainly for, and where a person would tap for everything else, is asked of readers who know what a
 newcomer knows (`purpose.py` in the fleet plugin), against the screen's section in `docs/SCREENS.md`. Read that section as
@@ -54,4 +55,4 @@ with a plain name or a standard symbol, in the platform's place for it, is not a
 next screen to explain it. A line of explanation added to a screen is one, unless it is a refusal, a warning, or a fact the
 person cannot find by looking.
 
-A no at level 2 or 3 holds the merge. When the same no comes back twice, it becomes a measured test with an `EXPECTS:` line, so nobody has to notice it a third time.
+A no at level 2 or 3 holds the merge, when the change brought it. When the same no comes back twice, it becomes a measured test with an `EXPECTS:` line, so nobody has to notice it a third time.

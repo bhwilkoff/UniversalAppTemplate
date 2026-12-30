@@ -7,7 +7,8 @@ the signed-in `gh`, then squash-merges the exact commit it read. Nothing merges 
 a workflow's last run on the base branch failed, only a pull request that passes that workflow may
 merge, or one let through by name with --fixes for a workflow that runs only after a merge. Nor does a
 change merge when nobody who worked on it loaded the skills its files need (routes.json), or when it
-changes a screen and nobody but its builder looked at the result (screens.py), or it did not pass on every device the app is for (grid.py).
+changes a screen and nobody but its builder looked at the result (screens.py), or the change brought something wrong to a screen
+(compare.py). What was wrong before the change goes on the app's fix list, which holds a store release and not a merge.
 
     python3 merge.py for-pr 12 -R owner/name    # say which skills a pull request needs; merges nothing
 """
@@ -24,7 +25,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
-import grid  # noqa: E402
+import compare  # noqa: E402
 import purpose  # noqa: E402
 import screens  # noqa: E402
 import skill_routes  # noqa: E402
@@ -228,8 +229,8 @@ def own_changes(repo, commits):
     return changes
 
 
-def unseen_screens(repo, pr, router, files, commits, comments):
-    """Why the screens hold the pull request, or None."""
+def unseen_screens(repo, pr, router, files, commits, comments, older=None):
+    """Why the screens hold the pull request, or None. older: a list that gets what was wrong before it, for the fix list."""
     def blob(path, sha):
         try:
             return gh(f"repos/{repo}/contents/{quote(path)}?ref={sha}").get("sha")
@@ -242,19 +243,15 @@ def unseen_screens(repo, pr, router, files, commits, comments):
         return screens.seconds(gh(f"repos/{repo}/commits/{sha}")["commit"]["author"]["date"])
     named = named_in(router, [c["commit"]["message"] for c in commits] + [pr.get("body") or ""])
     dates = [(c["commit"]["author"]["date"], c["commit"]["committer"]["date"]) for c in commits]
-    kept = []
+    kept, findings = [], []
     why = screens.hold(router, repo, pr, files, dates, named, comments, blob, date, kept,
-                       own_changes(repo, commits))
+                       own_changes(repo, commits), findings)
     if why:
-        return (f"{why}\nEach screen also needs its section in {purpose.RECORD}, and a blind reading of each picture: "
-                f"`{purpose.command('PICTURE', 'ITS SECTION, DEVICE')}`")
-    base = pr["base"]["ref"]        # what the readers were told of the app is not the pull request's to say
-    app = purpose.one_line(lambda path: record(repo, base, path))
-    if kept and not app:
-        print(purpose.untold(base))
-    ours, main = record(repo, pr["head"]["sha"]), record(repo, base)
-    return (purpose.hold(kept, ours, main, repo=repo.lower(), app=app, branch=pr["head"].get("ref") or "")
-            or grid.holds(repo, forked(repo, pr), pr["head"]["sha"], files, purpose.parse(ours), purpose.parse(main)))
+        return f"{why}\nEach screen also needs its section in {purpose.RECORD}"
+    ours, main = record(repo, pr["head"]["sha"]), record(repo, pr["base"]["ref"])
+    return (purpose.unrecorded(kept, ours, main, repo=repo.lower(), branch=pr["head"].get("ref") or "")
+            or compare.holds(repo, forked(repo, pr), pr["head"]["sha"], files, purpose.parse(ours), purpose.parse(main),
+                             findings, older))
 
 
 def forked(repo, pr):
@@ -272,7 +269,7 @@ def record(repo, ref, path=purpose.RECORD):
         return ""
 
 
-def unread_skills(repo, pr):
+def unread_skills(repo, pr, older=None):
     """Why the skills or the screens hold the pull request, or None. A table that cannot be read stops no merge."""
     if common.guards_off():
         print("The skills and screens checks were skipped: the owner turned the fleet guards off.")
@@ -307,10 +304,10 @@ def unread_skills(repo, pr):
         return (f"{said}, and nobody who worked on this loaded it. Launch fleet:reviewer: `Review {repo}#{pr['number']} "
                 f"against these skills: {read}`. Fix what it finds, then comment `Skills: "
                 f"{', '.join(s for s, _, _ in missing)}` and what it found, and merge again")
-    return unseen_screens(repo, pr, router, files, commits, comments) if files else None
+    return unseen_screens(repo, pr, router, files, commits, comments, older) if files else None
 
 
-def waiting(repo, pr, now, fixes=()):
+def waiting(repo, pr, now, fixes=(), older=None):
     """Why the pull request may not merge yet, or None."""
     sha = pr["head"]["sha"]
     hold = held(pages(f"repos/{repo}/issues/{pr['number']}/comments"))
@@ -350,7 +347,7 @@ def waiting(repo, pr, now, fixes=()):
         return (f"{base} is red: {', '.join(r['name'] for r in blocking)} ({', '.join(r['url'] for r in blocking)}). "
                 "Fix that first; a pull request that passes the same workflow may merge. If this one fixes a "
                 f'workflow no pull request runs, merge it with --fixes "{blocking[0]["name"]}"')
-    return unread_skills(repo, pr)
+    return unread_skills(repo, pr, older)
 
 
 def for_pr(argv):
@@ -397,13 +394,17 @@ def main(argv=None):
     try:
         repo = a.repo or this_repository()
         pr = gh(f"repos/{repo}/pulls/{a.number}")
+        older = []
         if pr["state"] != "open" or pr.get("draft"):
             why = "it is a draft" if pr["state"] == "open" else "it is not open"
         else:
-            why = waiting(repo, pr, dt.datetime.now(dt.timezone.utc), a.fixes)
+            why = waiting(repo, pr, dt.datetime.now(dt.timezone.utc), a.fixes, older)
         if why:
             print(f"Not merged: {repo}#{a.number}: {why}.")
             return 1
+        if older:
+            count = compare.write(gh, repo, pr["base"]["ref"], older, a.number)
+            print(f"{count} older findings added to {compare.FIX_LIST} on {pr['base']['ref']}.")
         gh(f"repos/{repo}/pulls/{a.number}/merge", "-X", "PUT", "-f", "merge_method=squash",
            "-f", f"sha={pr['head']['sha']}")
         print(f"Merged {repo}#{a.number} at {pr['head']['sha'][:8]}.")

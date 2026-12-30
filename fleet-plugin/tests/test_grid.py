@@ -458,10 +458,10 @@ class Grid(Case):
         ship = lambda: decision(self.script("ship_guard.py", {"session_id": "s", "tool_name": "Bash", "cwd": str(self.app), "tool_input": {
             "command": "python3 tools/asc_release.py ship --platform all --submit --notes-file n.txt"}}))[0]
         ask = lambda: self.script("ship_guard.py", "", "--question", cwd=self.app)
-        self.assertIn("do not ask the owner yet. 0 of ", ask())
+        self.assertIn("do not ask the owner yet. Changed since the start, as no earlier version is recorded: 0 of ", ask())
         (self.state / "ship").mkdir()
         (self.state / "ship" / "sing-1.2.3.json").write_text("{}")
-        self.assertIn("its screens have not all passed. 0 of 25 pairs of a screen and a device have passed", ship() or "")
+        self.assertIn("its screens hold it. Changed since the start, as no earlier version is recorded: 0 of 25 pairs of a screen and a device have passed", ship() or "")
         self.git("rm", "-qr", "apple", "project.yml")
         self.git("commit", "-qm", "x")
         self.assertIsNone(ship())
@@ -515,27 +515,6 @@ class Grid(Case):
                               capture_output=True, text=True, env={**self.env, "PATH": f"{self.tmp}{os.pathsep}{self.env['PATH']}"}, timeout=60)
         self.assertEqual((done.returncode, "Fix: The words touch the edge of the card" in done.stdout), (1, True), done.stdout + done.stderr)
         self.assertIn("The words touch the edge", self.why())
-
-    # MEASURES (feature): a pull request that changes a pane waits until the pane has passed on every device, a piece that screens share needs one of them on
-    # each, and a change that draws nothing new waits for no picture
-    # IF RED (3): stop the release; the broken pane would merge with only an iPhone picture, or a small change would ask for hundreds
-    # SEEN RED: fleet-plugin/scripts/grid.py: `        if not any(p["why"] is None for p in shown):` -> `        if False:`
-    # SEEN RED: fleet-plugin/scripts/grid.py: `if (name, pair["shape"], mark) not in old and` -> `if`
-    def test_a_changed_pane_is_seen_on_every_device_before_it_merges(self):
-        sha = lambda: subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.app, capture_output=True, text=True).stdout.strip()
-        record, base = purpose.parse(RECORD), sha()
-        holds = lambda: grid.holds("o/sing", base, sha(), {"apple/Part.swift": "x", "apple/Songs.swift": "x"}, record, record, self.app)
-        self.commit({"apple/Part.swift": APP["apple/Part.swift"].replace("beside the words", "by the words")})
-        self.assertIsNone(holds())
-        self.commit({"apple/Part.swift": APP["apple/Part.swift"].replace("VStack {", "VStack(spacing: 9) {")})
-        self.assertIn("PartPane on iPhone, Duo open, Duo closed, iPad, iPad sideways, Mac: no picture", holds() or "")
-        for n, (device, size) in enumerate({"iPhone": (1170, 2532), "Duo open": (2853, 2007), "Duo closed": (1398, 2034), "iPad": (2064, 2752), "iPad sideways": (2752, 2064)}.items()):
-            self.file(device, size, mark=str(n).encode())
-            self.asked()
-        self.assertIn("PartPane on Mac: no picture", holds() or "")
-        self.file("Mac", (2400, 1600), mark=b"mac")
-        self.asked()
-        self.assertIsNone(holds())
 
 
 if __name__ == "__main__":
