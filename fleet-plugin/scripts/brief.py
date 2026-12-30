@@ -411,7 +411,7 @@ def screen_line(root: str) -> list[str]:
     last = common.read_json(common.state_dir() / "screens" / "grid" / f"{re.sub(r'[^A-Za-z0-9_-]', '', app)}.json", {}) or {}
     how = f"  Each one, and why: `python3 {Path(__file__).resolve().parent / 'grid.py'}`"
     if not last.get("all"):
-        return [f"Screens: never counted here, and nothing goes to a store until each has passed on every device.", how]
+        return [f"Screens: never counted here. A store release waits until what changed has passed, each has a current picture, and no finding is open.", how]
     left = last["all"] - last["passed"]
     return [f"Screens: {left} of {last['all']} pairs of a screen and a device have not passed (counted {clock(last['at'])}), and nothing "
             f"goes to a store until they do.", how] if left else []
