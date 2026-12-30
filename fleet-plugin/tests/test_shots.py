@@ -283,12 +283,17 @@ class Web(unittest.TestCase):
             (repo / "bad.html").write_text("<meta name=viewport content='width=device-width'><h1>Why this exists</h1><script>nothing.here()</script>")
             for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "c"]):
                 subprocess.run(["git", "-C", tmp, *args], check=True, timeout=30)
-            with web.Lane(repo, {}) as lane:
-                good, words, errors, _ = lane.take("page index.html", {"open": "/"}, "web, 375 wide", "Why this")
-                self.assertIsNone(verify.judge(good, words, shape="web, 375 wide", expect="Why this", errors=errors))
-                self.assertEqual(roster.size(good)[0] % 375, 0)
-                bad, words, errors, _ = lane.take("page bad.html", {"open": "/bad.html"}, "web, 375 wide", "Why this")
-                self.assertIn("script error", verify.judge(bad, words, shape="web, 375 wide", expect="Why this", errors=errors) or "kept")
+            try:
+                with web.Lane(repo, {}) as lane:
+                    good, words, errors, _ = lane.take("page index.html", {"open": "/"}, "web, 375 wide", "Why this")
+                    self.assertIsNone(verify.judge(good, words, shape="web, 375 wide", expect="Why this", errors=errors))
+                    self.assertEqual(roster.size(good)[0] % 375, 0)
+                    bad, words, errors, _ = lane.take("page bad.html", {"open": "/bad.html"}, "web, 375 wide", "Why this")
+                    self.assertIn("script error", verify.judge(bad, words, shape="web, 375 wide", expect="Why this", errors=errors) or "kept")
+            except SystemExit as e:
+                if e.code != 75:                        # agentweb: this Mac has no room for a browser now
+                    raise
+                self.skipTest("this Mac has no room for a browser; GitHub runs this one")
 
 
 if __name__ == "__main__":
