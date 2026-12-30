@@ -141,7 +141,7 @@
         // when it starts, and Zoom then widens that same copy into the
         // meeting tab (measured December 10, 2026), so a copy that turns wide
         // while Collaborate runs asks then; the sidecar copy stays narrow.
-        var asked = false;
+        var asked = false, beating = 0;
         window.addEventListener('resize', function () { if (collaborating && !asked && window.innerWidth >= 640) shared(); });
         shared = function () {
           if (!zoomHost || window.HSZoomMobile || window.innerWidth < 640 || asked) return;
@@ -152,7 +152,7 @@
             console.log('[room-page] sidecar: ' + JSON.stringify(r));
             document.body.classList.add('zoom-shared');
             var beat = function () { try { if (collaborating) localStorage.setItem('hs-zoom-sidecar', named()); else localStorage.removeItem('hs-zoom-sidecar'); } catch (e) {} };
-            beat(); setInterval(beat, 20000);
+            beat(); clearInterval(beating); beating = setInterval(beat, 20000);
           }, function (e) { asked = false; console.log('[room-page] sidecar refused: ' + (e && e.message)); });
         };
         try {
@@ -160,7 +160,7 @@
             var a = e && e.action;
             console.log('[room-page] collaborate: ' + a);
             if (a === 'start' || a === 'join') { stageChanged(true); wide(); }
-            else if (a === 'end' || a === 'leave') { stageChanged(false); document.body.classList.remove('zoom-shared'); }
+            else if (a === 'end' || a === 'leave') { stageChanged(false); document.body.classList.remove('zoom-shared'); asked = false; }
             else if (a === 'end-sidecar') document.body.classList.remove('zoom-shared');
           });
         } catch (e) {}

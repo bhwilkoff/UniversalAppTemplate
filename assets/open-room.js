@@ -3132,7 +3132,8 @@
         pane.appendChild(window.QuestionView.rankList(q, order.slice(), function (o) { order = o; rankDraft.order = o; if (afterOnly) changed(); }));
         pane.appendChild(sendBar(btn(a ? 'Change my order' : 'Send my order', 'outline', function () { send({ t: 'answer', id: q.id, order: order }); })));
       } else if (kind === 'short' || kind === 'words') {
-        var f = el('form', 'open-add'), i = field(kind === 'words' ? 'input' : 'textarea', 'Your answer', a ? a.body : '');
+        // The few words' hint needs its own line: beside the box it squashed it.
+        var f = el('form', kind === 'words' ? 'open-add is-stack' : 'open-add'), i = field(kind === 'words' ? 'input' : 'textarea', 'Your answer', a ? a.body : '');
         i.maxLength = kind === 'words' ? 60 : 1000;
         f.appendChild(i);
         if (kind === 'words') f.appendChild(el('p', 'small', 'Shown with everyone’s, with no names, if your leader shows them.'));
