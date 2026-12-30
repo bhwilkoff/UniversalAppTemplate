@@ -2,6 +2,8 @@ name: Reusable screen pictures
 
 # The web and TV web pictures of an app (docs/SCREEN-CAPTURE.md). On a pull request: every screen
 # still has a route. Otherwise: take what the code changed and publish the app's `screens` branch.
+# Started by hand on another branch: take that branch's pictures for a merge's review, and keep them as
+# an artifact. Nothing is published from a branch.
 # The engine is this repository's fleet-plugin/, at the same commit as this file.
 #
 # A caller (tools/shots.json is the app's):
@@ -91,6 +93,43 @@ jobs:
         run: python3 .engine/fleet-plugin/scripts/shots.py run --lane web --max-minutes 18
       - name: Publish
         run: python3 .engine/fleet-plugin/scripts/shots.py publish
+
+  # `gh workflow run shots.yml --ref BRANCH`, then `gh run download RUN -n shots-web -D $SHOTS_HOME`.
+  branch:
+    if: github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      AGENT_CHROME: /usr/bin/google-chrome
+      SHOTS_HOME: ${{ github.workspace }}/shots-set
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: fleet-plugin
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Take this branch's pictures
+        run: |
+          python3 .engine/fleet-plugin/scripts/shots.py setup
+          python3 .engine/fleet-plugin/scripts/shots.py pull
+          python3 .engine/fleet-plugin/scripts/shots.py run --lane web --max-minutes 18
+      - name: Keep the pictures, publish nothing
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots-web
+          path: |
+            shots-set/*/
+            !shots-set/venv/**
+            !shots-set/*.git/**
+          retention-days: 7
 
   # The native pictures (app.apple in tools/shots.json) need GitHub's Mac and its simulators. A small Linux job asks first, so
   # a Mac is taken only when the code of a screen changed or a picture is still owed. Never the owner's Mac: each step there
