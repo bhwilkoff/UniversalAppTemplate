@@ -153,7 +153,12 @@ class Native:
         return binary
 
     def read(self, picture):
-        return run(self.ocr, picture, timeout=60).stdout
+        read = run(self.ocr, picture, timeout=60)
+        said = getattr(self, "said", "")
+        if read.stderr.strip() and read.stderr.strip() != said:          # once for each way it fell back
+            self.said = read.stderr.strip()
+            print(self.said)
+        return read.stdout
 
     def settle(self, frame, expect):
         """Frames until two match and the screen's words are on it, for WAIT seconds at most. -> (path, words, moving)"""

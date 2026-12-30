@@ -5,9 +5,11 @@ import Foundation
 import ImageIO
 import Vision
 
-guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: CommandLine.arguments[1]) as CFURL, nil),
+let path = CommandLine.arguments[1]
+guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
       let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-    FileHandle.standardError.write(Data("ocr: not a picture\n".utf8))
+    let why = FileManager.default.fileExists(atPath: path) ? "is not a picture" : "was never written"
+    FileHandle.standardError.write(Data("ocr: \(path) \(why)\n".utf8))
     exit(1)
 }
 
@@ -26,14 +28,21 @@ func words(_ level: VNRequestTextRecognitionLevel, cpu: Bool) throws -> [VNRecog
     return request.results ?? []
 }
 
+func name(_ level: VNRequestTextRecognitionLevel, _ cpu: Bool) -> String {
+    "\(level == .accurate ? "accurate" : "fast")\(cpu ? " on the CPU" : "")"
+}
+
 var failed = ""
 for (level, cpu) in [(VNRequestTextRecognitionLevel.accurate, false), (.accurate, true), (.fast, false), (.fast, true)] {
     do {
         let lines = try words(level, cpu: cpu).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
         for line in lines { if let best = line.topCandidates(1).first { print(best.string) } }
+        // A fallback is said, so a word misread by the faster level is not mistaken for a word the screen lacks.
+        if !failed.isEmpty { FileHandle.standardError.write(Data("ocr read with \(name(level, cpu)) after \(failed)\n".utf8)) }
         exit(0)
     } catch {
-        failed += "ocr: level \(level.rawValue), cpu \(cpu): \(error)\n"
+        let e = error as NSError
+        failed += "\(name(level, cpu)) failed (\(e.domain) \(e.code)); "
     }
 }
 FileHandle.standardError.write(Data(failed.utf8))
