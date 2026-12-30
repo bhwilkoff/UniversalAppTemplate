@@ -22,6 +22,8 @@ import collections
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import time
@@ -214,8 +216,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
                     picture, words, errors, moving = taker.take(surface, found["how"], shape, found["expect"])
                     reason = verify.judge(picture, words, shape=shape, expect=found["expect"], never_says=never, private=private,
                                           public=public, others=others, errors=errors)
-                except (RuntimeError, TimeoutError, ValueError) as err:
-                    reason = f"it did not open: {verify.flat(str(err))[:120]}"
+                except (RuntimeError, TimeoutError, ValueError, subprocess.SubprocessError) as err:
+                    picture, reason = None, f"it did not open: {verify.flat(str(err))[:120]}"
                 if not reason or reason == "private":
                     break
             key = app.key(pair)
@@ -223,6 +225,10 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None):
                 if reason == "private":
                     Path(picture).unlink(missing_ok=True)
                 set_.failed(surface, shape, key, reason)
+                kept_aside = os.environ.get("SHOTS_REFUSED")        # to look at why; never published
+                if kept_aside and reason != "private" and picture and Path(picture).is_file():
+                    Path(kept_aside).mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(picture, Path(kept_aside) / re.sub(r"[^\w.-]+", "_", f"{surface}--{shape}.png"))
                 refused += 1
                 print(f"refused  {surface} | {shape}: {reason}")
             else:

@@ -208,7 +208,6 @@ class SimLane(Native):
                 run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=480)
                 run("xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState", "charged",
                     "--batteryLevel", "100", check=False)
-                run("xcrun", "simctl", "ui", udid, "appearance", "light", check=False)
                 run("xcrun", "simctl", "install", udid, self.app, timeout=300)
                 break
             except (RuntimeError, subprocess.TimeoutExpired):
