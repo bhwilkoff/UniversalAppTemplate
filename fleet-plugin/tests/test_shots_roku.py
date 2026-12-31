@@ -75,6 +75,22 @@ class Lane(Case):
         self.assertFalse(roku.installed(page("Application Received: Identical to previous version.", "info"))[0])
 
 
+    # MEASURES (function): a run with nobody at the screen reads the password from the item that asks for no approval
+    # IF RED (2): stop the Roku lane; a run would hang on a Keychain prompt until it gave up
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/roku.py: `(("generic", "roku-dev"), ("internet", self.host))` -> `(("internet", self.host), ("generic", "roku-dev"))`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_roku.py -k test_the_item_that_needs
+    def test_the_item_that_needs_no_approval_is_read_first(self):
+        asked = []
+
+        def keychain(*cmd, **kw):
+            asked.append(cmd[1])
+            return subprocess.CompletedProcess(cmd, 0, b"not-a-real-password\n", b"")
+        lane = roku.Lane(self.tmp, {})
+        with mock.patch.dict(os.environ, {"ROKU_DEV_PASS": ""}), mock.patch.object(roku, "run", keychain):
+            self.assertEqual(lane.secret(), "not-a-real-password")
+        self.assertEqual(asked, ["find-generic-password"])
+
+
 @unittest.skipUnless(Image, "Pillow is missing")
 class Names(Case):
     # MEASURES (function): a real device's picture with a stranger's name is refused unless the app says it can show nobody else

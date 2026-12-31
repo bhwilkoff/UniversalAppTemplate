@@ -178,8 +178,8 @@ keys are for the TV.
 `shots.py run --lane roku`, on this Mac, with the bench `roku` (no GitHub machine has one). The lane builds the channel from
 HEAD with " (shots)" after its title, sideloads it on the developer slot, opens each screen with a deep link after a cold
 start, reads the words with the Mac's Vision, and leaves the player on its home screen. The developer password comes from
-`ROKU_DEV_PASS`, or the Keychain (`security add-internet-password -s ADDRESS -a rokudev -w`). Control by mobile apps must
-be Permissive. In `tools/shots.json`:
+`ROKU_DEV_PASS`, or the Keychain (`security add-generic-password -U -s roku-dev -a rokudev -w`, which asks for it once;
+`security` then reads it without a prompt). Control by mobile apps must be Permissive. In `tools/shots.json`:
 
 ```json
 "roku": {"first": {"contentId": "selftest:mute"}, "ready": "Popular", "extras": [["shared/words.json", "data/words.json"]],
