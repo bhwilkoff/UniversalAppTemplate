@@ -127,7 +127,8 @@ class Capture(unittest.TestCase):
         bench = self.tmp / "bench.json"
         bench.write_text(json.dumps({"devices": {"pixel": {"serial": "emulator-5554"}}}))
         with mock.patch.dict(os.environ, {"DEVICE_BENCH": str(bench), "GITHUB_ACTIONS": ""}), \
-                mock.patch.object(android.Lane, "attached", lambda self: ["emulator-5554"]):
+                mock.patch.dict(sys.modules, {"devlease": mock.MagicMock()}), \
+                mock.patch.object(android.Lane, "attached", lambda self: ["emulator-5554"]):      # free, whoever holds the real one
             lane = android.Lane(self.tmp, CONFIG, "android")
             with self.assertRaises(android.Away):
                 lane.find()
