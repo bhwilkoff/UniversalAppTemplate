@@ -106,6 +106,7 @@ class Capture(unittest.TestCase):
         self.assertEqual(lane.put_back(was), [])
         self.assertEqual((device.size, device.density, device.settings["system user_rotation"]), (None, None, "0"))
         self.assertNotIn("global heads_up_notifications_enabled", device.settings)
+        self.assertIn("cmd statusbar send-disable-flag none", device.asked)
 
     # MEASURES (function): the only thing `am start` can open is the capture build, with each extra in its type
     # IF RED (2): stop the lane; a route could open the person's own app
