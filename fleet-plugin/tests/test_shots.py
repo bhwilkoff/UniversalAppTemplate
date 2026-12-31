@@ -597,11 +597,12 @@ class Workers(unittest.TestCase):
             self.assertEqual(cli.work(self.app, f"{k}/4", 5)[2], [])
         return turns
 
-    # MEASURES (function): the Mac that ran the Mac app goes on to the other devices and never to the iPad
+    # MEASURES (function): the Mac that ran the Mac app does not turn to the iPad, even when nothing else is left
     # IF RED (2): hold the merge; that Mac would lose its minutes on an iPad simulator that does not start
     # SEEN RED: fleet-plugin/scripts/shots.py: `worker=worker, send=send, used=used)` -> `worker=worker, send=send)`
     def test_the_mac_apps_machine_never_turns_to_the_ipad(self):
-        self.assertEqual(self.machine(4), ["Mac", "iPhone", "Duo"])
+        self.done = {n for n in self.names(self.app.pairs) if n[1] != "iPad"}
+        self.assertEqual(self.machine(4), ["Mac"])
 
     # MEASURES (function): any other Mac does the iPad before it has run anything else
     # IF RED (2): hold the merge; the iPad would come after another device, where its simulator does not start
