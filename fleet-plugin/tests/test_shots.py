@@ -386,13 +386,19 @@ class Run(Case):
     # MEASURES (function): the screens a commit changed are taken as the base drew them, into their own set, and no others
     # IF RED (2): hold the merge; a branch's pictures would have none from the same system to stand beside
     # SEEN RED: fleet-plugin/scripts/shots.py: `old.pairs = [p for p in old.pairs if (p["surface"], p["shape"]) in changed]` -> `old.pairs = []`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        row.pop("file")` -> `        pass`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_the_base_is_pictured
     def test_the_base_is_pictured_for_the_screens_a_commit_changed(self):
         app = self.app(CONFIG)
         (app.root / "index.html").write_text(SITE["index.html"].replace("<body>", "<body>\n"))
         subprocess.run(["git", "-C", str(app.root), "commit", "-qam", "d"], check=True, env=self.env, timeout=30)
         with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "shots")}):
+            cli.run(cli.App(app.root), "web", make_lane=Fake)
+            drawn = store.Set(app.folder)
+            drawn.get("view home", "web, 375 wide")["source"] = "a picture published from elsewhere"
+            drawn.save()
             cli.earlier(cli.App(app.root), "HEAD~1", make_lane=Fake)
+        self.assertNotIn("elsewhere", store.Set(app.folder).get("view home", "web, 375 wide")["source"])
         rows = store.Set(app.folder / "before").manifest["pairs"]
         self.assertEqual({r["surface"] for r in rows.values() if r.get("file")}, {"view home"})
 
