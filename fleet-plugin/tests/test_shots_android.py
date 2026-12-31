@@ -1,0 +1,152 @@
+"""The Android lanes of shots.py: only a capture build is opened, only its own words count, and a bench device is put back."""
+import importlib.util
+import json
+import os
+import re
+import struct
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+from helpers import PLUGIN
+
+sys.path.insert(0, str(PLUGIN / "scripts"))
+from shots.lanes import android  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("shots_cli_android", PLUGIN / "scripts" / "shots.py")
+cli = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cli)
+
+CONFIG = {"app": {"android": {"id": "com.sam.sing.shots", "gallery": "com.sam.sing.Gallery"}}}
+
+
+def apk(path, package):
+    """An APK whose binary manifest names one package."""
+    strings = ["manifest", "package", package]
+    body, offsets = b"", []
+    for text in strings:
+        offsets.append(len(body))
+        body += struct.pack("<H", len(text)) + text.encode("utf-16-le") + b"\0\0"
+    body += b"\0" * (-len(body) % 4)
+    start = 28 + 4 * len(strings)
+    pool = struct.pack("<HHIIIIII", 1, 28, start + len(body), len(strings), 0, 0, start, 0) \
+        + b"".join(struct.pack("<I", o) for o in offsets) + body
+    attribute = struct.pack("<IIIHBBI", 0xFFFFFFFF, 1, 2, 8, 0, 3, 2)
+    element = struct.pack("<HHIIIIIHHHHHH", 0x0102, 16, 36 + len(attribute), 1, 0xFFFFFFFF, 0xFFFFFFFF, 0, 20, 20, 1, 0, 0, 0) + attribute
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("AndroidManifest.xml", struct.pack("<HHI", 3, 8, 8 + len(pool) + len(element)) + pool + element)
+    return Path(path)
+
+
+class Device:
+    """What `adb shell` says and changes: enough of a phone to see that it is put back."""
+
+    def __init__(self):
+        self.size = self.density = None
+        self.settings = {"system accelerometer_rotation": "1", "system user_rotation": "0"}
+        self.asked = []
+
+    def shell(self, command, **kw):
+        self.asked.append(command)
+        for part in command.split(";"):
+            word = part.split()
+            if word[:2] == ["settings", "get"]:
+                return self.settings.get(" ".join(word[2:4]), "null")
+            if word[:2] == ["settings", "put"]:
+                self.settings[" ".join(word[2:4])] = word[4]
+            if word[:2] == ["settings", "delete"]:
+                self.settings.pop(" ".join(word[2:4]), None)
+            if word[:1] == ["wm"] and len(word) == 3:
+                setattr(self, word[1], None if word[2] == "reset" else word[2])
+        if command == "wm size; wm density":
+            return "".join(f"Override {what}: {value}\n" for what, value in (("size", self.size), ("density", self.density)) if value)
+        return "mWakefulness=Awake" if "mWakefulness" in command else ""
+
+
+class Capture(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    # MEASURES (function): a person's own app is never installed over or opened
+    # IF RED (2): stop the Android lanes; they could replace the app on the owner's device
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `    if built != capture_id(config) or not built.endswith(".shots"):` -> `    if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_only_a_capture_build
+    def test_only_a_capture_build(self):
+        self.assertEqual(android.proven(apk(self.tmp / "a.apk", "com.sam.sing.shots"), CONFIG), "com.sam.sing.shots")
+        for real in ("com.sam.sing", "com.sam.sing.debug"):
+            with self.assertRaisesRegex(RuntimeError, "not a capture build"):
+                android.proven(apk(self.tmp / "b.apk", real), CONFIG)
+
+    # MEASURES (function): a status bar or another app cannot make a screen pass as the right one
+    # IF RED (2): fix the word reader before any Android picture is published
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        if node.get("package") == package:` -> `        if True:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_only_its_own_words
+    def test_only_its_own_words(self):
+        xml = ('<hierarchy><node package="com.sam.sing.shots" text="Your shelf" content-desc="Search"/>'
+               '<node package="com.android.systemui" text="Sam has a message" content-desc=""/></hierarchy>')
+        self.assertEqual(android.said_by(xml, "com.sam.sing.shots"), "Your shelf\nSearch")
+
+    # MEASURES (function): a phone made into a tablet and turned for a picture is a phone again afterward
+    # IF RED (2): stop the bench lane; it would leave a device in another shape
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `                self.shell(f"wm {what} {was[what] or 'reset'}")` -> `                pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_the_device_is_put_back
+    def test_the_device_is_put_back(self):
+        lane, device = android.Lane(self.tmp, CONFIG, "android"), Device()
+        lane.shell = device.shell
+        was = lane.state()
+        lane.was = was
+        with mock.patch("time.sleep"):
+            lane.arrange("Android tablet")
+            lane.arrange("Android phone sideways")
+            lane.arrange("Android tablet")
+        self.assertEqual(device.size, "1600x2560")
+        self.assertEqual(lane.put_back(was), [])
+        self.assertEqual((device.size, device.density, device.settings["system user_rotation"]), (None, None, "0"))
+        self.assertNotIn("global heads_up_notifications_enabled", device.settings)
+
+    # MEASURES (function): the only thing `am start` can open is the capture build, with each extra in its type
+    # IF RED (2): stop the lane; a route could open the person's own app
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        component = shlex.quote(f"{self.build}/{activity}")` -> `        component = activity`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_a_launch_names_the_capture_build
+    def test_a_launch_names_the_capture_build(self):
+        lane, device = android.Lane(self.tmp, CONFIG, "android"), Device()
+        lane.shell = device.shell
+        lane.launch("PersonScreen", {"gallery": True, "door": {"mute": True}})
+        self.assertEqual(device.asked[-1], "am start -W -n com.sam.sing.shots/com.sam.sing.Gallery --ez mute true --es APP_SHOW PersonScreen")
+
+    # MEASURES (function): on the owner's Mac an emulator is never driven, even when the bench file names one
+    # IF RED (2): stop the lane on this Mac
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            if not serial or serial.startswith("emulator-"):` -> `            if not serial:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_no_emulator_on_the_mac
+    def test_no_emulator_on_the_mac(self):
+        bench = self.tmp / "bench.json"
+        bench.write_text(json.dumps({"devices": {"pixel": {"serial": "emulator-5554"}}}))
+        with mock.patch.dict(os.environ, {"DEVICE_BENCH": str(bench), "GITHUB_ACTIONS": ""}), \
+                mock.patch.object(android.Lane, "attached", lambda self: ["emulator-5554"]):
+            lane = android.Lane(self.tmp, CONFIG, "android")
+            with self.assertRaises(android.Away):
+                lane.find()
+
+    # MEASURES (function): a phone that is busy or gone does not make the lane count as broken
+    # IF RED (2): fix it; three busy evenings would stop Android pictures until the code changed
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        if lane != "ios" and not getattr(err, "away", False):` -> `        if lane != "ios":`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_a_busy_device
+    def test_a_busy_device(self):
+        app = mock.Mock(folder=self.tmp / "set", pairs=[])
+        app.git.return_value = "abc"
+
+        def away(root, config):
+            raise android.Away("pixel is held")
+
+        with mock.patch.object(cli, "owed", return_value=[{"surface": "A", "shape": "Android phone"}]), \
+                mock.patch.object(cli, "with_pillow"), mock.patch.dict(sys.modules, {"PIL": mock.MagicMock()}):
+            with self.assertRaises(android.Away):
+                cli.run(app, "android", make_lane=away)
+        self.assertEqual(cli.store.Set(app.folder).manifest.get("lanes", {}), {})
+
+
+if __name__ == "__main__":
+    unittest.main()

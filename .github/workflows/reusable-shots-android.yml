@@ -1,0 +1,155 @@
+name: Reusable Android screen pictures
+
+# The Android pictures of an app (docs/SCREEN-CAPTURE.md), from app.android in its tools/shots.json.
+# A push builds the capture APK (`.shots` id) when a picture is owed, and keeps it as `shots-apk`:
+# the bench on the owner's Mac takes the pictures from that. The daily run, or one started by hand on
+# the default branch, takes what is still owed on GitHub's Linux emulators and publishes it.
+# Never an emulator on the owner's Mac. The engine is this repository's fleet-plugin/, at this file's commit.
+#
+# A caller adds, beside its `shots` job:
+#
+#   android:
+#     uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-shots-android.yml@v1
+
+on:
+  workflow_call:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  owed:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    outputs:
+      count: ${{ steps.ask.outputs.count }}
+      lanes: ${{ steps.ask.outputs.lanes }}
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/.shots-set
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: fleet-plugin
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Ask what is owed
+        id: ask
+        run: |
+          python3 .engine/fleet-plugin/scripts/shots.py pull
+          phone=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane android)
+          tv=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane androidtv)
+          echo "phone and tablet pictures owed: $phone, TV pictures owed: $tv"
+          echo "count=$((phone + tv))" >> "$GITHUB_OUTPUT"
+          lanes=""
+          if [ "$phone" != 0 ]; then lanes='"android"'; fi
+          if [ "$tv" != 0 ]; then lanes="${lanes:+$lanes,}\"androidtv\""; fi
+          echo "lanes=[$lanes]" >> "$GITHUB_OUTPUT"
+
+  apk:
+    needs: owed
+    if: ${{ !cancelled() && needs.owed.outputs.count != '' && needs.owed.outputs.count != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/.shots-set
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: fleet-plugin
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: The capture APK
+        run: |
+          apk=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane android | tail -1)
+          mkdir -p "$RUNNER_TEMP/shots-apk" && cp "$apk" "$RUNNER_TEMP/shots-apk/capture.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shots-apk
+          path: ${{ runner.temp }}/shots-apk/capture.apk
+          retention-days: 14
+
+  emulator:
+    needs: [owed, apk]
+    if: >-
+      ${{ !cancelled() && needs.apk.result == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(needs.owed.outputs.lanes) }}
+    permissions:
+      contents: write
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/.shots-set
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: fleet-plugin
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: shots-apk
+          path: ${{ runner.temp }}/shots-apk
+      - name: Set up
+        run: |
+          python3 .engine/fleet-plugin/scripts/shots.py setup
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          {
+            echo "GIT_CONFIG_COUNT=1"
+            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
+          } >> "$GITHUB_ENV"
+          python3 .engine/fleet-plugin/scripts/shots.py pull
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Take what is owed, in an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: ${{ matrix.lane == 'androidtv' && 'android-tv' || 'google_apis' }}
+          arch: ${{ matrix.lane == 'androidtv' && 'x86' || 'x86_64' }}
+          profile: ${{ matrix.lane == 'androidtv' && 'tv_1080p' || 'pixel_6' }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: SHOTS_APP="$RUNNER_TEMP/shots-apk/capture.apk" python3 .engine/fleet-plugin/scripts/shots.py run --lane ${{ matrix.lane }} --max-minutes 40
+      - name: Publish
+        if: ${{ !cancelled() }}
+        run: python3 .engine/fleet-plugin/scripts/shots.py publish
