@@ -380,7 +380,8 @@ def main(argv=None):
             return benchjob.main(a.install, a.uninstall, sys.modules[__name__])
         app = App(a.root)
         if a.command == "check":
-            wrong = routes.check(app.config, app.pairs, app.root)
+            left = {x["surface"] for x in roster.survey(app.files, every=True)} if "platforms" in app.config else set()
+            wrong = routes.check(app.config, app.pairs, app.root, also=left)
             before = a.base and app.git("show", f"{a.base}:{routes.FILE}")
             if before:
                 wrong += [f"{name} was added to `owed`, which may only shrink: give it a route, or say why it `cannot` have one"
