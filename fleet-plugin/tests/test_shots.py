@@ -760,7 +760,7 @@ class Run(Case):
 
     # MEASURES (function): when the words asked for are on every screen, the run stops instead of keeping them
     # IF RED (3): stop; every picture would pass whatever it showed
-    # SEEN RED: fleet-plugin/scripts/shots.py: `raise RuntimeError(f"the control failed:` -> `print(f"the control failed:`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `raise Alike(f"the control failed:` -> `print(f"the control failed:`
     def test_a_run_whose_expect_matches_another_screen_keeps_nothing(self):
         config = json.loads(json.dumps(CONFIG))
         config["routes"]["view about"]["expect"] = "Your"
@@ -768,6 +768,22 @@ class Run(Case):
         with self.assertRaisesRegex(RuntimeError, "control failed"):
             cli.run(app, "web", make_lane=Fake)
         self.assertEqual(store.Set(app.folder).manifest["pairs"], {})
+
+    # MEASURES (function): one screen that closes the app does not cost the pictures of all the others
+    # IF RED (2): hold the merge; Bsky's whole closed-Duo set was lost to its first screen, twice
+    # SEEN RED: fleet-plugin/scripts/shots.py: `            failed = err` -> `            raise`
+    def test_a_first_screen_that_crashes_does_not_end_the_run(self):
+        class Crashes(Fake):
+            def take(self, surface, *rest):
+                if surface == "view about":
+                    raise RuntimeError("the app was not running when its picture was taken")
+                return super().take(surface, *rest)
+
+        app = self.app(CONFIG)
+        app.pairs.sort(key=lambda p: p["surface"] != "view about")
+        with mock.patch.object(cli, "owed", side_effect=lambda app, *_, **__: list(app.pairs)):
+            kept, _ = cli.run(app, "web", make_lane=Crashes)
+        self.assertGreater(kept, 0)
 
     # MEASURES (function): a sheet that shows the screen it lies on does not stop the whole run
     # IF RED (2): hold the merge; which screen came first would decide whether a run keeps anything

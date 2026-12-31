@@ -216,6 +216,8 @@ jobs:
         if: runner.environment == 'github-hosted'
         run: |
           python3 .engine/fleet-plugin/scripts/shots.py setup
+          # GitHub's image lacks it, and an app whose project is generated names it in `app.apple.prepare`.
+          if jq -e '.app.apple.prepare // "" | contains("xcodegen")' tools/shots.json > /dev/null; then command -v xcodegen || brew install xcodegen; fi
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)
           echo "::add-mask::$auth"
           {

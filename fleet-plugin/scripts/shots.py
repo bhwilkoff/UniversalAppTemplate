@@ -501,8 +501,28 @@ def work(app, worker, max_minutes, only=None):
 
 def control(app, taker, todo, lane):
     """One screen, asked for with other screens' words, must be refused. When every one of them accepts it, the run cannot tell
-    screens apart. One that accepts it proves nothing: a sheet shows the screen it lies on."""
-    first = todo[0]
+    screens apart. One that accepts it proves nothing: a sheet shows the screen it lies on. A screen that will not open says
+    nothing of the others, so the next is asked, up to three; it is still tried, and refused, in its turn."""
+    failed, screens = None, {}
+    for pair in todo:
+        screens.setdefault(pair["surface"], pair)
+    for first in list(screens.values())[:3]:
+        try:
+            return told_apart(app, taker, first, lane)
+        except Alike:
+            raise
+        except TROUBLE as err:
+            if getattr(err, "over", False):
+                raise
+            failed = err
+    raise failed
+
+
+class Alike(RuntimeError):
+    """A picture was accepted with every other screen's words."""
+
+
+def told_apart(app, taker, first, lane):
     found = routes.route(app.config, first["surface"], first["shape"])
     others = []
     for pair in app.pairs:
@@ -520,8 +540,8 @@ def control(app, taker, todo, lane):
             if getattr(err, "over", False) or not getattr(err, "stuck", False):
                 raise
     if all(not verify.judge(picture, words, shape=first["shape"], expect=other, errors=errors) for other in dict.fromkeys(others)):
-        raise RuntimeError(f"the control failed: {first['surface']} was accepted with every other screen's `expect` (/{others[0]}/). "
-                           "Nothing was kept. Make each `expect` name something only its own screen says")
+        raise Alike(f"the control failed: {first['surface']} was accepted with every other screen's `expect` (/{others[0]}/). "
+                    "Nothing was kept. Make each `expect` name something only its own screen says")
 
 
 def behind(app):
