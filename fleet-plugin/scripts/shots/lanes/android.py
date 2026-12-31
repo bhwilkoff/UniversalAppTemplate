@@ -412,6 +412,8 @@ class Lane:
         size, density = TABLET if shape == "Android tablet" else (was.get("size") or "reset", was.get("density") or "reset")
         self.shell(f"wm size {size}; wm density {density}")
         self.shell(f"settings put system user_rotation {1 if shape.endswith('sideways') else 0}")
+        if self.emulator:      # an emulator does not turn for the setting alone
+            self.shell(f"cmd window user-rotation lock {1 if shape.endswith('sideways') else 0}")
         time.sleep(3)
         self.shape = shape
 
@@ -482,7 +484,14 @@ class Lane:
                 words = self.words(after)
                 since = since or time.time()
                 if late or time.time() - since >= STILL or re.search(expect, verify.flat(words), re.I):
-                    break
+                    self.frame(before)      # reading the words takes seconds, and an app can go on to another screen
+                    held = verify.same(after, before, top=STRIP) >= verify.SETTLED
+                    shutil.copyfile(before, after)
+                    if held or late:
+                        still = still and held
+                        break
+                    since = None
+                    continue
             else:
                 since = None
             shutil.copyfile(after, before)
