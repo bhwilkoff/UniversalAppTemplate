@@ -1,7 +1,9 @@
 """`shots.py bench`: take what a bench iPhone owes, by itself. It runs only from 9 AM to 9 PM Mountain while the Mac runner
 is on and the Mac has room, and it leaves within seconds when any of those is not so. A device leased elsewhere is a skip.
 
-~/.humanshaped/shots/bench.json: {"apps": ["owner/repo"], "device": "iphone"}. The job works in clones of its own under
+~/.humanshaped/shots/bench.json: {"apps": ["owner/repo"], "device": "iphone"}. When the owner allows a night, add
+"any_hour_until": "2027-01-02T09:00:00-07:00": the hours are not checked before that moment, and are again after it,
+with nothing to undo. Everything else still holds. The job works in clones of its own under
 ~/.humanshaped/shots/src, never in a checkout anyone works in, and builds nothing here: the capture build is the one the
 app's GitHub job made for the same commit."""
 from __future__ import annotations
@@ -44,10 +46,19 @@ def swap_gb():
     return 0.0
 
 
-def closed(now=None, on=runner_on, swap=swap_gb, load=os.getloadavg):
+def any_hour_until():
+    """The moment the owner's exception to the hours ends, or None. One that cannot be read is no exception."""
+    with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+        until = datetime.fromisoformat(json.loads((store.home() / "bench.json").read_text())["any_hour_until"])
+        return until if until.tzinfo else None
+    return None
+
+
+def closed(now=None, on=runner_on, swap=swap_gb, load=os.getloadavg, until=any_hour_until):
     """Why the bench is not to be touched now, or None. The cheapest question first."""
     now = now or datetime.now(ZoneInfo(ZONE))
-    if not OPENS <= now.hour < CLOSES:
+    allowed = until()
+    if not OPENS <= now.hour < CLOSES and not (allowed and now < allowed):
         return f"it is outside {OPENS} AM to {CLOSES - 12} PM Mountain"
     if not on():
         return "the Mac runner is off"
