@@ -6,7 +6,7 @@ name: Reusable Windows screen pictures
 #
 #   jobs:
 #     windows:
-#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-shots-windows.yml@main
+#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-shots-windows.yml@v1
 
 on:
   workflow_call:
