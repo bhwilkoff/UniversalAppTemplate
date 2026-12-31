@@ -700,9 +700,6 @@ def main(argv=None):
                 raise RuntimeError(f"name a lane: {', '.join(LANES)}")
             if a.command == "due":
                 needs = "android" if a.lane in android.SHAPES else "apple"
-                if a.lane == "ios":             # a real device is not photographed (verify.NOT_SEALED), so no Mac builds an app for one
-                    print(0)
-                    return 0
                 print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if needs in app.config.get("app", {}) or a.lane == "web" else 0)
                 return 0
             if a.lane in android.SHAPES:

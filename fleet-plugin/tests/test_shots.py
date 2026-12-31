@@ -721,17 +721,17 @@ class Run(Case):
         asked = set(re.search(r"needs: \[(.*?)\]", jobs["outcome"]).group(1).split(", ")) - {"owed"}
         self.assertEqual((may_be_absent, says, asked), (macs, macs, macs))
 
-    # MEASURES (function): no Mac is asked for to build an app for a phone that may not be photographed
-    # IF RED (1): fix in this change; each run would hold one of the five Macs for nothing
-    # SEEN RED: fleet-plugin/scripts/shots.py: `                if a.lane == "ios":` -> `                if False:`
-    def test_no_mac_builds_for_a_phone_that_is_not_photographed(self):
+    # MEASURES (function): pictures the bench iPhone owes are counted, so that GitHub builds the app it opens
+    # IF RED (2): hold the merge; the bench would wait for a build nobody makes, and say nothing
+    # SEEN RED: fleet-plugin/scripts/shots.py: `print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if` -> `print(0 if`
+    def test_what_the_bench_iphone_owes_is_counted(self):
         app = self.app(CONFIG)
         app.config = {**app.config, "app": {"apple": {"id": "a.b"}}}
         said = io.StringIO()
         with mock.patch.object(cli, "App", return_value=app), mock.patch.object(cli, "owed", return_value=[1, 2]), \
                 contextlib.redirect_stdout(said):
             cli.main(["due", "--lane", "ios"])
-        self.assertEqual(said.getvalue().strip(), "0")
+        self.assertEqual(said.getvalue().strip(), "2")
 
     # MEASURES (function): only a Mac GitHub hosts has its Spotlight switched off, never the owner's when it runs a job
     # IF RED (3): stop; a picture job would switch off search on the owner's own Mac
