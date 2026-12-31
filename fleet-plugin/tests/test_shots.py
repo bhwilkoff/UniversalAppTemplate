@@ -57,7 +57,7 @@ class Check(unittest.TestCase):
 
     # MEASURES (function): a screen the reader now names otherwise is not counted as one more screen with no route, and a new one is
     # IF RED (2): hold the merge; a renamed screen would stop an app's work, or a new one would arrive with no way to reach it
-    # SEEN RED: fleet-plugin/scripts/shots/routes.py: `    if added and len(added) <= len(set(before) - set(now)) and added <= then():` -> `    if added:\n        pass\n    if False:`
+    # SEEN RED: fleet-plugin/scripts/shots/routes.py: `and added <= then():` -> `and False:`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_a_renamed_screen
     def test_a_renamed_screen_is_not_a_new_one_owed(self):
         self.assertEqual(routes.grown(["dialog share", "b"], ["dialog helper", "b"], {"dialog share", "b"}, lambda: {"dialog share", "b"}), [])
