@@ -297,7 +297,7 @@ class CaptureBuild(Case):
         app = self.bundle()
         apple.full_screen(app)
         data = plistlib.loads((app / "Info.plist").read_bytes())
-        self.assertIs(data["UIRequiresFullScreen"], True)
+        self.assertIs(data.get("UIRequiresFullScreen"), True)
         self.assertEqual(data["CFBundleIdentifier"], "app.sing.shots")
 
     # MEASURES (function): the bench is left alone outside the hours, with the runner off, or on a busy Mac
