@@ -5,7 +5,7 @@
     shots.py check [--base REF]             every screen of the roster has a route, or exit 1
     shots.py before --base REF              the screens this commit changed, as REF drew them, taken on this system
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
-    shots.py run --lane web|sim|mac|ios|android|androidtv|roku|windows [--only NAME] [--max-minutes 20] [--again]
+    shots.py run --lane web|sim|mac|ios|tvos|android|androidtv|roku|windows [--only NAME] [--max-minutes 20] [--again]
                  [--since REF] [--kind iPad]     only the screens this branch changed, of one kind
     shots.py kinds --since REF              the Apple devices a branch's screens need, as a list for a job's matrix
     shots.py add --from DIR [--from DIR]    file a branch run's downloaded pictures with this computer's set
@@ -13,8 +13,9 @@
     shots.py work --worker 2/4 [--lane L]   one of them, on one list: its share, then the others'. Publishes. No lane: sim and mac
     shots.py came --asked N --said DIR      after the Mac jobs: exit 1 when one that came failed; one that never came is only noted
     shots.py due --lane L                   how many pictures a run of the lane would take now
-    shots.py build --lane sim|mac|ios       the capture build a lane opens, proven; prints where it is (on GitHub)
+    shots.py build --lane sim|mac|ios|tvos      the capture build a lane opens, proven; prints where it is (on GitHub)
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
+    shots.py looked SCREEN                  a television's picture was looked at and shows only the app: it may be published
     shots.py status [--why]                 current, stale, refused, and never, for each device
     shots.py sheet SCREEN                   the contact sheet of one screen
     shots.py pull | publish                 the set, from and to the app's `screens` branch
@@ -55,7 +56,8 @@ SHARE, HELP = 40, 10        # screens a worker takes from its own part, and from
 LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web"),
          "sim": ("iPhone", "iPhone sideways", "iPad", "iPad sideways", "Duo closed", "Duo open"),
          "mac": ("Mac",),
-         "ios": ("iPhone", "iPhone sideways")}
+         "ios": ("iPhone", "iPhone sideways"),
+         "tvos": ("Apple TV",)}
 LANES.update(android.SHAPES)
 LANES.update(roku.SHAPES)
 LANES.update(windows.SHAPES)
@@ -386,7 +388,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
         taker = opened.__enter__()
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
-        if lane != "ios" and not getattr(err, "away", False):
+        if lane not in ("ios", "tvos") and not getattr(err, "away", False):
             count = broke.get("count", 0) + 1 if broke.get("commit") == commit else 1
             set_.manifest.setdefault("lanes", {})[lane] = {"count": count, "time": time.time(), "commit": commit,
                                                            "reason": verify.flat(str(err))[:300]}
@@ -451,8 +453,12 @@ def capture(app, set_, taker, todo, commit, end, tally):
                   if r["shape"] == shape and r["surface"] != surface and r.get("file") and alike(r["surface"]) != alike(surface)]
         reason = verify.judge(picture, words, shape=shape, expect=route(pair)["expect"], never_says=never, private=private,
                               public=public, others=others, errors=errors)
-        if not reason and strangers:
+        if bench and verify.DIALOG.search(words):
+            reason, taker.dialog = "a system dialog is on the screen", True
+        elif not reason and strangers:
             reason = verify.stranger(words, public)
+        if reason and bench:        # the reason is published, and a real screen's words can name what is in the house
+            reason = reason.partition(", it says")[0]
         if reason == "private" or (reason and strangers):       # nothing refused from a real device is set aside to look at
             Path(picture).unlink(missing_ok=True)
         return reason
@@ -481,7 +487,7 @@ def capture(app, set_, taker, todo, commit, end, tally):
         else:
             set_.keep(surface, shape, webp, key=key, commit=commit, source=taker.source + (", still moving" if moving else ""),
                       build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture))
-        if bench:
+        if bench and not getattr(taker, "unseen", False):
             set_.get(surface, shape)["screened"] = verify.SCREENING
         tally["kept"] += 1
         print(f"kept     {surface} | {shape} [{took:.0f}s]", flush=True)
@@ -705,6 +711,16 @@ def came(app, asked, said):
     return 1 if failed else 0
 
 
+def looked(app, surface, shape):
+    """Somebody looked at a television's picture and it shows only the app. Nothing else publishes it."""
+    set_ = store.Set(app.folder)
+    row = set_.get(surface, shape or "Apple TV")
+    if not row or not row.get("file"):
+        raise RuntimeError(f"there is no picture of {surface} to have looked at")
+    row["screened"] = verify.SCREENING
+    set_.save()
+
+
 def publish(app):
     set_ = store.Set(app.folder)
     if not any(r.get("file") for r in set_.manifest["pairs"].values()):
@@ -720,7 +736,7 @@ def publish(app):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
-                                            "publish", "bench", "kinds", "add"])
+                                            "publish", "bench", "kinds", "add", "looked"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -831,6 +847,8 @@ def main(argv=None):
         elif a.command == "pull":
             head = store.pull(app.folder, app.url, this_code(app))
             print(f"Read {head[:10]}." if head else "Nothing is published yet.")
+        elif a.command == "looked":
+            looked(app, a.screen, a.shape)
         elif a.command == "publish":
             publish(app)
         return 0

@@ -11,7 +11,8 @@ leased for the run, and left on the Roku home screen.
 `first` is the link every launch opens with (a mute, a fixture), before the screen's own `door` arrives as a second link.
 `ready` is a word that says the first screen has loaded. A screenshot of a real device can hold other people's information,
 so their names are refused unless `no_people` says why this channel can hold none. A route's `keys` are pressed after it
-opens, once a film it opened is running. The developer password comes from ROKU_DEV_PASS, or the Keychain's internet password for the device's address."""
+opens, once a film it opened is running. The developer password comes from ROKU_DEV_PASS, or the Keychain: the
+generic item `roku-dev` (read without a prompt), else an internet password for the device's address."""
 from __future__ import annotations
 
 import io
@@ -196,14 +197,19 @@ class Lane:
     def secret(self):
         if self.password is None:
             self.password = os.environ.get("ROKU_DEV_PASS")
-            if not self.password:
-                try:        # an item another program saved asks on screen before it is read, and nobody may be there
-                    self.password = run("security", "find-internet-password", "-s", self.host, "-a", USER, "-w",
+            # `security` reads an item it made itself without asking; one another program saved asks on screen, and
+            # nobody may be there, so that one comes second.
+            for kind, name in (("generic", "roku-dev"), ("internet", self.host)):
+                if self.password:
+                    break
+                try:
+                    self.password = run("security", f"find-{kind}-password", "-s", name, "-a", USER, "-w",
                                         timeout=20).stdout.decode().strip()
                 except subprocess.TimeoutExpired:
                     self.password = ""
             if not self.password:
-                raise Away("no developer password: set ROKU_DEV_PASS, or save it in the Keychain for the Roku's address")
+                raise Away(f"no developer password: set ROKU_DEV_PASS, or run "
+                           f"`security add-generic-password -U -s roku-dev -a {USER} -w`")
         return self.password
 
     def installer(self, path, forms=(), timeout=90):

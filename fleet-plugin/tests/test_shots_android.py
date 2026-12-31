@@ -135,7 +135,7 @@ class Capture(unittest.TestCase):
 
     # MEASURES (function): a phone that is busy or gone does not make the lane count as broken
     # IF RED (2): fix it; three busy evenings would stop Android pictures until the code changed
-    # SEEN RED: fleet-plugin/scripts/shots.py: `        if lane != "ios" and not getattr(err, "away", False):` -> `        if lane != "ios":`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        if lane not in ("ios", "tvos") and not getattr(err, "away", False):` -> `        if lane not in ("ios", "tvos"):`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_a_busy_device
     def test_a_busy_device(self):
         app = mock.Mock(folder=self.tmp / "set", pairs=[])

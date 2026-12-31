@@ -6,7 +6,7 @@ there is no second list.
 
 **Built now:** the web at 375 and 1440 wide and TV web (pages, views, and dialogs), and Apple's native
 screens: iPhone, iPad, and iPhone Duo in GitHub's simulators, the Mac app on GitHub's Mac, and a bench
-iPhone; Android phones, tablets, and TVs (below); Roku on a bench player (below); and Windows (below). Apple TV, watches,
+iPhone; Android phones, tablets, and TVs (below); Apple TV and Roku on a bench one (below); and Windows (below). Watches
 and the audit are not built: their screens are listed in an app's `owed` or `cannot`, and `status` says so.
 
 ## Use it
@@ -146,6 +146,24 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
   where `merge.py` finds them. A Mac that GitHub never starts is taken back after 13 minutes, and
   `gh run rerun RUN --failed` asks again.
 
+## Apple TV
+
+`shots.py run --lane tvos` takes them on a bench Apple TV (`atv`, or `SHOTS_TV`) from the capture build GitHub made
+(artifact `shots-tvos`): `gh run download RUN -n shots-tvos`, `ditto -x -k capture-tv.zip DIR`, then `SHOTS_APP=DIR/App.app`.
+This Mac signs it with a tvOS wildcard development profile that lists the television (App Store Connect,
+`TVOS_APP_DEVELOPMENT` on the `*` id; the iOS wildcard profile does not cover tvOS). The app needs `tools/bench.py`,
+`tools/apple_device.py`, `tools/app_config.py`, and `tools/devlease.py`.
+
+A television is in somebody's house. The lane takes its lease, leaves one alone that is playing something or does not say
+whether it is on, stops when someone turns it off, and at the end closes and removes the capture build and turns off a set
+it woke. Screens are asked for in dark. It is a real device, so the rules under "What a real device may photograph" hold:
+a screen the app draws itself, with invented data, says `"real": true` in its `tvos` route.
+
+**Look at every television picture before it is published.** Nothing on tvOS says which app is in front, and on the first
+run (Dec 31, 2026) two kept pictures were the home screen and seven had a microphone dialog over the right words. A picture
+of a television is published only after `shots.py looked SCREEN`; `publish` drops the rest. A dialog's words now refuse the
+picture and end the run. A screen that asks for a permission in the capture build is a fault in the capture build.
+
 ## Android
 
 `shots.py run --lane android` (phone, sideways, and the same phone made a tablet) and `--lane androidtv`, from
@@ -180,8 +198,8 @@ keys are for the TV.
 `shots.py run --lane roku`, on this Mac, with the bench `roku` (no GitHub machine has one). The lane builds the channel from
 HEAD with " (shots)" after its title, sideloads it on the developer slot, opens each screen with a deep link after a cold
 start, reads the words with the Mac's Vision, and leaves the player on its home screen. The developer password comes from
-`ROKU_DEV_PASS`, or the Keychain (`security add-internet-password -s ADDRESS -a rokudev -w`). Control by mobile apps must
-be Permissive. In `tools/shots.json`:
+`ROKU_DEV_PASS`, or the Keychain (`security add-generic-password -U -s roku-dev -a rokudev -w`, which asks for it once;
+`security` then reads it without a prompt). Control by mobile apps must be Permissive. In `tools/shots.json`:
 
 ```json
 "roku": {"first": {"contentId": "selftest:mute"}, "ready": "Popular", "extras": [["shared/words.json", "data/words.json"]],
