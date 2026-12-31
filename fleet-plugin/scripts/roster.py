@@ -3,9 +3,9 @@
 
 screens.py used to take the list of screens from the agent that audited them, so a screen the agent left out was not missed by
 anything. Here the list is what the code opens: a tab, a window, a push, a sheet, a cover, a popover, an inspector, a route, a
-view of the web page, a dialog, a page of the site, or a view that is named a screen, sheet, page, pane, or panel. So does what the
-system shows for the app: a widget, a Live Activity, a control, the Top Shelf, and an extension's own views. The shapes
-are what the project says it is built for. Nothing here asks a model, writes, or uses the network.
+view of the web page, a dialog, a page of the site, an Android activity drawn without Compose, or a view that is named a
+screen, sheet, page, pane, or panel. So does what the system shows for the app: a widget, a Live Activity, a control, the Top
+Shelf, and an extension's own views. The shapes are what the project says it is built for. Nothing here asks a model, writes, or uses the network.
 
   python3 roster.py [FOLDER]      the list, with where the code opens each one
 
@@ -333,17 +333,26 @@ def under(name, found, others, near=()):
     return seen
 
 
+def plain(found):
+    """Android activities that draw with the system's own views, not Compose: each is a screen, with the functions its words come from."""
+    names = {n for n in reached(found) if found[n].root and any("/src/debug/" not in f"/{p}" and re.search(r"\bsetContentView\s*\(", b)
+                                                                for p, _, b in found[n].bodies)}
+    return names, {n for n, p in found.items() if names and any(b.startswith("fun") and '""' in b for _, _, b in p.bodies)}
+
+
 def listed(found, files, kotlin=False):
     """[(surface, where, the mark of what draws it, its files)] for one platform, with no view that something leads to left out."""
     names = opened(found, kotlin)
-    parts = {n: under(n, found, names.keys() - {n}) for n in names}
+    alone, wordy = plain(found) if kotlin else (set(), set())
+    names.update({n: found[n].where for n in alone})
+    parts = {n: under(n, found, names.keys() - {n}, wordy if n in alone else ()) for n in names}
     left = {n for n in reached(found) - set().union(*parts.values(), set()) if found[n].view and not found[n].root and not found[n].holder}
     held = {n for n in left if not found[n].shows}          # it only holds others, or it is not seen
     left -= held
     tops = {n for n in left if not any(n in found[o].names for o in left - {n})}
     for n in sorted(tops):
         names[n] = found[n].where
-    parts = {n: under(n, found, names.keys() - {n}) for n in names}
+    parts = {n: under(n, found, names.keys() - {n}, wordy if n in alone else ()) for n in names}
     return rows(names, parts, found, files)
 
 

@@ -49,5 +49,47 @@ class Declared(unittest.TestCase):
         self.assertEqual(wrong, ["Roku is counted, and `platforms` says neither that it ships nor that it does not"])
 
 
+ACTIVITY = """package a
+class SetupActivity : Activity() {
+    override fun onCreate(state: Bundle?) { setContentView(TextView(this).apply { text = headline() }) }
+}
+"""
+WORDS = """package a
+fun headline() = "%s"
+
+fun unrelated() = "%s"
+"""
+
+
+class PlainAndroid(unittest.TestCase):
+    def listed(self, folder="main", headline="Let us set up the door", other="Something else"):
+        code = f"app/src/{folder}/java/a"
+        files = {**app({"Android TV": "a stub"}, {"Android": "an app"}), f"{code}/SetupActivity.kt": ACTIVITY,
+                 "app/src/main/java/a/Words.kt": WORDS % (headline, other)}
+        return {row["surface"]: row["look"] for row in roster.survey(files) if row["shape"] == "Android phone"}
+
+    # MEASURES (function): a screen drawn with Android's own views is counted, so somebody takes and looks at its picture
+    # IF RED (2): fix it; Garage Agent's only screen was never pictured, and its clock could not be read
+    # SEEN RED: fleet-plugin/scripts/roster.py: `    names.update({n: found[n].where for n in alone})` -> `    pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_platforms.py -k test_an_activity_without_compose
+    def test_an_activity_without_compose(self):
+        self.assertEqual(list(self.listed()), ["SetupActivity"])
+
+    # MEASURES (function): new words on such a screen make its picture old, and words it never shows do not
+    # IF RED (2): fix it; the picture would go on showing words the app no longer says
+    # SEEN RED: fleet-plugin/scripts/roster.py: `any(b.startswith("fun") and '""' in b for` -> `any(False for`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_platforms.py -k test_its_words_live_elsewhere
+    def test_its_words_live_elsewhere(self):
+        self.assertNotEqual(self.listed(), self.listed(headline="The door is closed"))
+        self.assertEqual(self.listed(), self.listed(other="Nothing at all"))
+
+    # MEASURES (function): an activity only the debug build has is not owed a picture
+    # IF RED (2): fix it; Ear Drama's checks would fail for a speed test nobody can open
+    # SEEN RED: fleet-plugin/scripts/roster.py: `"/src/debug/" not in f"/{p}" and ` -> ``
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_platforms.py -k test_a_debug_activity
+    def test_a_debug_activity(self):
+        self.assertEqual(self.listed(folder="debug"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -160,6 +160,8 @@ A route is `{"android": {"door": {"app_start_tab": "library"}}, "expect": "Your 
 extra), or `{"android": {"gallery": "SettingsSheet"}}` (`am start` of the gallery with `APP_SHOW`). `androidtv`
 keys are for the TV.
 
+- A project outside `android/` says where it is: `"folder": "android-agent"`. An activity that draws with
+  `setContentView`, not Compose, is a screen under its class's name.
 - The capture build is another app: its id ends in `.shots`, read from the APK before it is installed. Without
   `build`, the debug build is made with that ending added; no code change is needed. A `shots` build type and
   `src/shots/` are needed only for a gallery.

@@ -149,6 +149,24 @@ class Capture(unittest.TestCase):
                 cli.run(app, "android", make_lane=away)
         self.assertEqual(cli.store.Set(app.folder).manifest.get("lanes", {}), {})
 
+    # MEASURES (function): a phone gets a capture build of today's code when the Android project is not in android/
+    # IF RED (2): fix it; an old build is photographed and published as the current screen
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `config["app"]["android"].get("folder", "android"))` -> `"android")`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_another_folder
+    def test_another_folder(self):
+        asked = []
+
+        def run(*cmd, **kw):
+            asked.append(" ".join(map(str, cmd)))
+            old = {"expired": False, "workflow_run": {"id": 1, "head_sha": "old"}}
+            return mock.Mock(stdout=json.dumps({"artifacts": [old]}) if "api" in cmd else "new", returncode=int("android-agent" in cmd))
+
+        config = {"app": {"android": {"id": "com.sam.sing", "folder": "android-agent"}}}
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "", "SHOTS_APP": ""}), mock.patch.object(android, "run", run):
+            with self.assertRaises(android.Away):
+                android.build(self.tmp, config, self.tmp)
+        self.assertFalse([a for a in asked if "run download" in a])
+
     # MEASURES (function): the capture build of a Firebase app builds, and holds none of the real project's values
     # IF RED (2): fix it; the build fails on GitHub, or the screenshot copy writes to the real backend
     # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        data["client"] = [client]` -> `        pass`
