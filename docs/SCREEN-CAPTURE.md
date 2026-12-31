@@ -6,15 +6,15 @@ there is no second list.
 
 **Built now:** the web at 375 and 1440 wide and TV web (pages, views, and dialogs), and Apple's native
 screens: iPhone, iPad, and iPhone Duo in GitHub's simulators, the Mac app on GitHub's Mac, and a bench
-iPhone; and Android phones, tablets, and TVs (below). Apple TV, watches, Roku, Windows, and the audit are not
-built: their screens are listed in an app's `owed` or `cannot`, and `status` says so.
+iPhone; Android phones, tablets, and TVs (below); and Roku on a bench player (below). Apple TV, watches, Windows,
+and the audit are not built: their screens are listed in an app's `owed` or `cannot`, and `status` says so.
 
 ## Use it
 
 ```bash
 python3 SHOTS setup            # once: Pillow, and the private words it refuses
 python3 SHOTS check            # every screen has a route, or says why not
-python3 SHOTS run --lane web   # take what the code changed
+python3 SHOTS run --lane web   # take what the code changed (also android, androidtv, roku)
 python3 SHOTS status --why     # current, stale, refused, never; for each device
 python3 SHOTS sheet "view ledger"
 python3 SHOTS pull | publish
@@ -172,6 +172,26 @@ keys are for the TV.
 - On GitHub the daily run, or one started by hand, takes what is still owed in Linux emulators.
 - Words come from `uiautomator`, only from the capture build's own nodes. A screen that never rests (video) is
   read from the picture, on the Mac only.
+
+## Roku
+
+`shots.py run --lane roku`, on this Mac, with the bench `roku` (no GitHub machine has one). The lane builds the channel from
+HEAD with " (shots)" after its title, sideloads it on the developer slot, opens each screen with a deep link after a cold
+start, reads the words with the Mac's Vision, and leaves the player on its home screen. The developer password comes from
+`ROKU_DEV_PASS`, or the Keychain (`security add-internet-password -s ADDRESS -a rokudev -w`). Control by mobile apps must
+be Permissive. In `tools/shots.json`:
+
+```json
+"roku": {"first": {"contentId": "selftest:mute"}, "ready": "Popular", "extras": [["shared/words.json", "data/words.json"]],
+         "no_people": "no sign-in and no account; its data is the public catalog"}
+```
+
+A route is `{"roku": {"door": {"contentId": "go:search"}, "expect": "Or start here", "keys": ["Play"]}}`. `first` is opened
+with every launch, before the door: a mute belongs there, so a player screen makes no sound. The channel must take deep
+links while it runs (`roInput`). The video plane is always black in a Roku screenshot, so a playing film shows only what the
+channel draws over it. A real device's picture leaves names that are not in the app's code to a simulator, and there is no
+Roku simulator: `no_people` says why the channel can show nobody else, and only then are its names kept. Never write it for
+a channel with a sign-in.
 
 ## What a real device may photograph
 

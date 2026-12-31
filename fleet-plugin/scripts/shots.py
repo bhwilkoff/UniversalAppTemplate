@@ -45,7 +45,7 @@ sys.path.insert(0, str(HERE))
 import roster  # noqa: E402
 import skill_routes  # noqa: E402
 from shots import ENGINE, routes, store, verify  # noqa: E402
-from shots.lanes import android  # noqa: E402
+from shots.lanes import android, roku  # noqa: E402
 
 PILLOW = "pillow==12.3.0"
 MACS = 4            # GitHub gives an account five at once, and one it has not started yet holds a place too: leave one for the rest
@@ -57,6 +57,7 @@ LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web"),
          "mac": ("Mac",),
          "ios": ("iPhone", "iPhone sideways")}
 LANES.update(android.SHAPES)
+LANES.update(roku.SHAPES)
 
 
 def venv():
@@ -351,6 +352,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             make_lane = web.Lane
         elif lane in android.LANES:
             make_lane = android.LANES[lane]
+        elif lane in roku.LANES:
+            make_lane = roku.LANES[lane]
         else:
             from shots.lanes import apple
             make_lane = apple.LANES[lane]
@@ -361,11 +364,12 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
         opened = make_lane(app.root, app.config)
         sealed = getattr(opened, "sealed", False)        # before the lane touches a device, installs, or looks
         real = not sealed and getattr(opened, "real", False)
+        strangers = real and not getattr(opened, "no_people", "")     # a lane may say why it can show nobody else
         if not sealed and not real:
             held = RuntimeError(verify.NOT_SEALED)
             held.away = True                             # no screen's try is used up, and the lane is not broken
             raise held
-        if real:
+        if strangers:
             left = [p for p in todo if verify.shows_others(p["surface"], routes.route(app.config, p["surface"], p["shape"]))]
             for p in left:
                 print(f"left to GitHub's simulators  {p['surface']}, {p['shape']}: it can show other people")
@@ -430,6 +434,7 @@ def capture(app, set_, taker, todo, commit, end, tally):
     from PIL import Image
     private, public, never = verify.private_words(), app.public(), app.config.get("never_says", [])
     bench = not getattr(taker, "sealed", False) and getattr(taker, "real", False)
+    strangers = bench and not getattr(taker, "no_people", "")
     route = lambda pair: routes.route(app.config, pair["surface"], pair["shape"])
 
     def judged(pair, picture, words, errors):
@@ -439,9 +444,9 @@ def capture(app, set_, taker, todo, commit, end, tally):
                   if r["shape"] == shape and r["surface"] != surface and r.get("file") and alike(r["surface"]) != alike(surface)]
         reason = verify.judge(picture, words, shape=shape, expect=route(pair)["expect"], never_says=never, private=private,
                               public=public, others=others, errors=errors)
-        if not reason and bench:
+        if not reason and strangers:
             reason = verify.stranger(words, public)
-        if reason == "private" or (reason and bench):       # nothing refused from a real device is set aside to look at
+        if reason == "private" or (reason and strangers):       # nothing refused from a real device is set aside to look at
             Path(picture).unlink(missing_ok=True)
         return reason
 
@@ -776,7 +781,7 @@ def main(argv=None):
             if a.lane not in LANES:
                 raise RuntimeError(f"name a lane: {', '.join(LANES)}")
             if a.command == "due":
-                needs = "android" if a.lane in android.SHAPES else "apple"
+                needs = "android" if a.lane in android.SHAPES else "roku" if a.lane in roku.SHAPES else "apple"
                 print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if needs in app.config.get("app", {}) or a.lane == "web" else 0)
                 return 0
             if a.lane in android.SHAPES:
