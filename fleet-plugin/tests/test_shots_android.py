@@ -165,7 +165,7 @@ class Capture(unittest.TestCase):
 
     # MEASURES (function): a picture is kept only if it still matches the screen after the words that approve it were read
     # IF RED (2): fix it; Home gets published under another screen's name
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `                    self.frame(before)      # reading the words takes seconds, and an app can go on to another screen` -> `                    pass`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `self.frame(again)` -> `pass`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_the_app_went_on
     def test_the_app_went_on(self):
         shown = ["home"]

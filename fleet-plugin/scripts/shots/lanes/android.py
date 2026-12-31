@@ -484,7 +484,9 @@ class Lane:
                 words = self.words(after)
                 since = since or time.time()
                 if late or time.time() - since >= STILL or re.search(expect, verify.flat(words), re.I):
-                    self.frame(before)      # reading the words takes seconds, and an app can go on to another screen
+                    # reading the words takes seconds, and an app can go on to another screen
+                    again = before
+                    self.frame(again)
                     held = verify.same(after, before, top=STRIP) >= verify.SETTLED
                     shutil.copyfile(before, after)
                     if held or late:
