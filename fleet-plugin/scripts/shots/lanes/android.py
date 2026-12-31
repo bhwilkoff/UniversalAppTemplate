@@ -332,6 +332,7 @@ class Lane:
         """Returns what did not come back."""
         if self.lane == "android":
             self.shell("am broadcast -a com.android.systemui.demo -e command exit")
+            self.shell("cmd statusbar send-disable-flag none")
             for what in ("size", "density"):
                 self.shell(f"wm {what} {was[what] or 'reset'}")
         for name, value in was.items():
@@ -373,6 +374,8 @@ class Lane:
             for command in ("enter", "clock -e hhmm 0941", "notifications -e visible false", "battery -e level 100 -e plugged false",
                             "network -e wifi show -e level 4 -e mobile hide"):
                 self.shell(demo + command)
+            # Newer Android ignores demo mode's "hide notifications", and the icons name the apps on a person's phone.
+            self.shell("cmd statusbar send-disable-flag notification-icons")
         self.adb("install", "-r", *(["-g"] if self.emulator else []), self.apk, timeout=600)
         if f"package:{self.build}" not in self.shell(f"pm list packages {self.build}").split():
             raise RuntimeError(f"{self.build} did not install")
