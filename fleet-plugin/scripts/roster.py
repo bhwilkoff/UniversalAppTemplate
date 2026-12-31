@@ -48,7 +48,8 @@ LITERAL = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*
 
 SCRIPT = re.compile(r"'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|" + LITERAL.pattern)
 # A pattern written between slashes, where a value may start. Its own slashes are not a comment, and its brackets open nothing.
-PATTERN = r"(?:(?<=[(,=:\[!&|?;{}])|(?<=[(,=:\[!&|?;{}] )|(?<=\breturn ))/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/[a-z]*"
+# It never holds a backtick: a slash in a template inside a template is not a pattern, and eating that backtick hid whole functions.
+PATTERN = r"(?:(?<=[(,=:\[!&|?;{}])|(?<=[(,=:\[!&|?;{}] )|(?<=\breturn ))/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n`])+/[a-z]*"
 BLANKED = re.compile(SCRIPT.pattern + "|" + PATTERN)
 
 

@@ -87,7 +87,7 @@ def without(config, surface, shape):
 def grown(owed, before, now, then):
     """The names `owed` gained. A screen the reader of the code now calls otherwise is not a new one: the base code, read the same
     way, already had the name, and as many old names are no screen any more. then: () -> the screens of the base code."""
-    added = set(owed) - set(before)
+    added = {n for n in set(owed) - set(before) if n.partition(":")[2] not in before}    # `android:X` for `X` is less owed, not more
     if added and len(added) <= len(set(before) - set(now)) and added <= then():
         return []
     return sorted(added)

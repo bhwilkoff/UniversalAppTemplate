@@ -210,6 +210,16 @@ class Scripted(unittest.TestCase):
                   "    async start({ id,\n                  at = 0 }) {\n      $('player').showModal();\n    },\n  };\n})();\n")
         self.assertEqual(sorted(roster.web({"watch.js": script})), ["dialog share in watch.js", "dialog start in watch.js"])
 
+    # MEASURES (function): a slash in a template that is inside a template takes no backtick with it, so the dialogs after it are still found
+    # IF RED (2): an app's dialogs vanish from the list, its routes are refused as no screen, and its pull requests fail
+    # SEEN RED: fleet-plugin/scripts/roster.py: `|[^/\\\[\n`])+/[a-z]*"` -> `|[^/\\\[\n])+/[a-z]*"`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_grid.py -k test_a_slash_in_a_template
+    def test_a_slash_in_a_template_in_a_template_hides_no_dialog(self):
+        script = ("function count(n, of) {\n  return `<b>${n ? `${n}/${of}` : ''}</b>`;\n}\n"
+                  "function bind() {\n  $('menu').showModal();\n}\n"
+                  "function page() {\n  return `<p></p>`;\n}\n")
+        self.assertEqual(list(roster.web({"app.js": script})), ["dialog bind in app.js"])
+
     # MEASURES (function): a dialog that a listener opens is marked by the listener's lines, not by the whole script
     # IF RED (2): any edit to the script marks that dialog changed, and a merge asks for a picture of a screen nobody touched
     # SEEN RED: fleet-plugin/scripts/roster.py: `                held.append((-brace, -m.start(), "one", end))` -> `                pass`
