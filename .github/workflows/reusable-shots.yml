@@ -182,18 +182,27 @@ jobs:
     needs: owed
     if: ${{ !cancelled() && needs.owed.outputs.workers != '' && needs.owed.outputs.workers != '[]' }}
     runs-on: xcode-27
-    continue-on-error: true         # a Mac that never comes is nobody's fault; `outcome` fails the run for one that came and failed
+    continue-on-error: true         # `outcome` fails the run for one that came and failed
     timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
         worker: ${{ fromJSON(needs.owed.outputs.workers) }}
+    concurrency: { group: "shots-${{ github.run_id }}-mac-${{ strategy.job-index }}", cancel-in-progress: true }      # `withdraw` takes it back
     permissions:
       contents: write
     env:
       SHOTS_HOME: ${{ github.workspace }}/.shots-set
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Say that this Mac came
+        run: mkdir -p "$RUNNER_TEMP/here" && touch "$RUNNER_TEMP/here/mac-${{ strategy.job-index }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shots-here-mac-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/here/mac-${{ strategy.job-index }}
+          retention-days: 1
+          overwrite: true
       - uses: actions/checkout@v7
         if: runner.environment == 'github-hosted'
       - uses: actions/checkout@v7
@@ -276,11 +285,20 @@ jobs:
     runs-on: xcode-27
     continue-on-error: true
     timeout-minutes: 45
+    concurrency: { group: "shots-${{ github.run_id }}-bench", cancel-in-progress: true }      # `withdraw` takes it back
     permissions:
       contents: read
     env:
       SHOTS_HOME: ${{ github.workspace }}/.shots-set
     steps:
+      - name: Say that this Mac came
+        run: mkdir -p "$RUNNER_TEMP/here" && touch "$RUNNER_TEMP/here/bench"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shots-here-bench
+          path: ${{ runner.temp }}/here/bench
+          retention-days: 1
+          overwrite: true
       - uses: actions/checkout@v7
         if: runner.environment == 'github-hosted'
       - uses: actions/checkout@v7
@@ -324,6 +342,54 @@ jobs:
           path: ${{ runner.temp }}/said/bench
           retention-days: 3
           overwrite: true
+
+  # GitHub gives up on a job 15 minutes after it asked for a Mac, and the run is then red whatever `continue-on-error` says. A job
+  # that we take back first leaves the run `cancelled`, which is not a failure and sends no failure email. The only way to
+  # take back one job is another in its concurrency group.
+  waited:
+    needs: owed
+    if: >-
+      ${{ !cancelled() && needs.owed.result == 'success'
+      && (needs.owed.outputs.workers != '[]' || needs.owed.outputs.bench != '0') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    outputs:
+      absent: ${{ steps.see.outputs.absent }}
+    steps:
+      - run: sleep 780
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: shots-here-*
+          path: ${{ runner.temp }}/here
+          merge-multiple: true
+      - name: Which Macs have not come
+        id: see
+        env:
+          WORKERS: ${{ needs.owed.outputs.workers }}
+          BENCH: ${{ needs.owed.outputs.bench }}
+        run: |
+          absent=$(
+            for ((i = 0; i < $(jq length <<< "${WORKERS:-[]}"); i++)); do
+              if [ ! -e "$RUNNER_TEMP/here/mac-$i" ]; then echo "mac-$i"; fi
+            done
+            if [ "${BENCH:-0}" != 0 ] && [ ! -e "$RUNNER_TEMP/here/bench" ]; then echo bench; fi
+          )
+          echo "absent=$(jq -cRn '[inputs | select(. != "")]' <<< "$absent")" | tee -a "$GITHUB_OUTPUT"
+
+  withdraw:
+    needs: waited
+    if: ${{ !cancelled() && needs.waited.outputs.absent != '' && needs.waited.outputs.absent != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.waited.outputs.absent) }}
+    concurrency: { group: "shots-${{ github.run_id }}-${{ matrix.job }}", cancel-in-progress: true }
+    steps:
+      - run: echo "GitHub had no Mac for ${{ matrix.job }} in 13 minutes. Its pictures are still owed, and the next run asks again."
 
   # A run is red when something is broken, never because GitHub had no Mac to give: 20 runs were, on Dec 30, 2026.
   outcome:

@@ -721,6 +721,19 @@ class Run(Case):
         asked = set(re.search(r"needs: \[(.*?)\]", jobs["outcome"]).group(1).split(", ")) - {"owed"}
         self.assertEqual((may_be_absent, says, asked), (macs, macs, macs))
 
+    # MEASURES (function): a Mac job that GitHub has not started is taken back by us, before GitHub fails the run for it
+    # IF RED (2): hold the merge; CentMemo's run was red with every job that ran green, and the owner is emailed for each
+    # SEEN RED: .github/workflows/reusable-shots.yml: `sleep 780` -> `sleep 900`
+    # SEEN RED: .github/workflows/reusable-shots.yml: `group: "shots-${{ github.run_id }}-${{ matrix.job }}"` -> `group: "shots-${{ github.run_id }}"`
+    def test_a_mac_job_that_never_starts_is_taken_back_in_time(self):
+        text = (PLUGIN.parent / ".github/workflows/reusable-shots.yml").read_text()
+        jobs = dict(re.findall(r"(?ms)^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)", text.split("\njobs:\n")[1]))
+        group = {name: (re.search(r'concurrency: \{ group: "(.*?)"', body) or ["", ""])[1] for name, body in jobs.items()}
+        here = {name: re.findall(r"name: shots-here-(.*)", body) for name, body in jobs.items()}
+        self.assertLess(int(re.search(r"sleep (\d+)", jobs["waited"])[1]), 14 * 60)
+        for name in (name for name, body in jobs.items() if "runs-on: xcode" in body):
+            self.assertEqual(group["withdraw"].replace("${{ matrix.job }}", here[name][0]), group[name])
+
     # MEASURES (function): pictures the bench iPhone owes are counted, so that GitHub builds the app it opens
     # IF RED (2): hold the merge; the bench would wait for a build nobody makes, and say nothing
     # SEEN RED: fleet-plugin/scripts/shots.py: `print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if` -> `print(0 if`

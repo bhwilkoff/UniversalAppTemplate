@@ -95,9 +95,11 @@ to six Linux machines for each lane, which come at once.
 Each Mac starts with a kind of device of its own and stays with it while anything is owed there. On one Mac the first
 simulator took 3 minutes to start, and a second one after it took 16.
 
-**A missing Mac is not a failure.** The Mac jobs may be absent (`continue-on-error`). Each that ends leaves its result,
-and the last job, `outcome`, reads them (`shots.py came`): one that came and failed turns the run red. One that never came, or was
-lost, leaves the run green with a notice, and `shots.py status --why` gives it as the reason its pictures are still owed.
+**A missing Mac is not a failure.** GitHub gives up on a job 15 minutes after it asked for a Mac, and the run is then red,
+whatever `continue-on-error` says. So after 13 minutes the workflow takes back each Mac job that has not started (`withdraw`): the run
+ends `cancelled`, not failed, and the Macs that came go on. Each Mac that ends leaves its result, and `outcome` reads them
+(`shots.py came`): one that came and failed turns the run red. `shots.py status --why` gives a missing Mac as the reason
+its pictures are still owed.
 
 **Two looks at a screen.** The first photographs it as soon as two frames match, and its words are read while the
 next screen opens. One that lacks its words, or still moves, gets a second, patient look, which waits up to 25 seconds.
