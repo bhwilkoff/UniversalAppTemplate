@@ -342,7 +342,7 @@ class RealDevices(Case):
         class Phone:
             def __enter__(self):
                 opened.append(self)
-                return self
+                raise RuntimeError("the lane was opened, so a picture would be taken")
 
         app = mock.Mock(folder=self.tmp / "set", pairs=[])
         app.git.return_value = "abc"
