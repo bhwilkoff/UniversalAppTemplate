@@ -23,6 +23,7 @@ import collections
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -124,12 +125,20 @@ class App:
 
 def earlier(app, base, max_minutes=18, make_lane=None):
     """The screens this commit changed, as `base` draws them, taken here into the app's `before` set, so that a merge compares
-    two pictures one system drew. The routes and the stand-in server are this commit's."""
+    two pictures one system drew. The routes and the stand-in server are this commit's. A changed screen whose picture now
+    was drawn on another system (a published one, which the run above had no reason to take again) is taken again too."""
     at = app.git("merge-base", base, "HEAD")
     if not at:
         raise RuntimeError(f"git knows no commit that {base} and this one share")
     was = {(p["surface"], p["shape"]): p["look"] for p in roster.survey(roster.source(app.root, at))}
     changed = {(p["surface"], p["shape"]) for p in app.pairs if was.get((p["surface"], p["shape"]), p["look"]) != p["look"]}
+    now, here = store.Set(app.folder), f" on {platform.system()}"
+    elsewhere = [row for row in (now.get(*screen) for screen in changed) if row and row.get("file") and here not in row.get("source", "")]
+    for row in elsewhere:
+        row.pop("file")                                         # owed again, and filed anew even if it looks the same
+    if elsewhere:
+        now.save()
+        run(app, "web", max_minutes=max_minutes, make_lane=make_lane)
     with tempfile.TemporaryDirectory(prefix="shots-before-") as folder:
         tree = Path(folder) / app.root.name
         app.git("worktree", "add", "-q", "--detach", str(tree), at)
