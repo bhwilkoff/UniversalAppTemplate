@@ -154,12 +154,17 @@ keys are for the TV.
 - Words come from `uiautomator`, only from the capture build's own nodes. A screen that never rests (video) is
   read from the picture, on the Mac only.
 
-## Real devices are not photographed
+## What a real device may photograph
 
-A screenshot of a phone, tablet, or TV holds whatever is on it: the share sheet and the people it suggests, pickers,
-account choosers, notifications, the keyboard's words, permission questions, the home screen, another app. A published
-picture showed an owner's contacts, and Do Not Disturb does not cover most of that list. So `shots.py run` takes a picture
-only from a lane that says it is `sealed`, meaning the whole screen is made for the run: GitHub's simulators, emulators,
-and Mac, or the headless browser. A lane that says nothing is refused before it touches a device, and publishing drops a
-real device's picture taken after the rule. The bench lanes take nothing until one can prove its frame holds only the app
-(for example, the capture build drawing its own window to a file, which cannot include what the system draws).
+A published bench picture showed an owner's contacts in the system share sheet. The owner's own information may show;
+other people's may not. So a bench lane takes only the app's own screens, from the capture build and its invented data:
+
+- A screen whose name says it can show someone else (share, picker, contact, message, mail, notification, account,
+  profile, feed, chat, import, photo, and the like) is left to GitHub's simulators. A route's `"real": true` or `false`
+  decides over the name: true for a sheet the app draws itself, false for a screen with other people's content.
+- A picture with a word only the system writes, or a name that is nowhere in the app's code and invented data, is refused.
+- On Android the window in front must be the app's, with no keyboard and no other app's window.
+- Publishing drops a real device's picture that was not screened.
+
+iOS gives no way to ask what else is on the screen, so there the name, the words, and the route are the whole check. A
+lane that is neither a bench lane nor made for the run (the owner's Mac) takes nothing.

@@ -165,6 +165,21 @@ def lane_of(shape):
     return next((name for name, shapes in LANES.items() if shape in shapes), None)
 
 
+def this_code(app):
+    """For a pull: a picture of the screen as this checkout draws it counts over a newer one of another branch's."""
+    keys = {store.pair_id(p["surface"], p["shape"]): app.key(p) for p in app.pairs}
+    return lambda name, row: row.get("key") == keys.get(name)
+
+
+def merged_code(app):
+    """For a publish: a picture of the default branch's code counts over a newer one of a branch that is not merged."""
+    said = app.git("ls-remote", "origin", "HEAD").split()
+    app.git("fetch", "-q", "origin", "HEAD")
+    return lambda name, row: bool(said) and subprocess.run(
+        ["git", "-C", str(app.root), "merge-base", "--is-ancestor", row.get("commit") or "-", said[0]],
+        capture_output=True, timeout=60).returncode == 0
+
+
 def standing(app, set_):
     """[(pair, state, why it is not current)] for every pair of the roster."""
     out = []
@@ -254,6 +269,9 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
     if not todo:
         set_.save()
         print(f"{app.name}: nothing is owed on the {lane} lane.")
+        for pair, state, why in standing(app, set_):
+            if state == "stale" and pair["shape"] in LANES[lane]:
+                print(f"not retaken  {pair['surface']}, {pair['shape']}: {why}")
         return 0, 0
     commit = app.git("rev-parse", "HEAD")
     broke = set_.manifest.get("lanes", {}).get(lane, {})
@@ -275,10 +293,20 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
     began = time.time()
     try:
         opened = make_lane(app.root, app.config)
-        if not getattr(opened, "sealed", False):         # before the lane touches a device, installs, or looks
+        sealed = getattr(opened, "sealed", False)        # before the lane touches a device, installs, or looks
+        real = not sealed and getattr(opened, "real", False)
+        if not sealed and not real:
             held = RuntimeError(verify.NOT_SEALED)
             held.away = True                             # no screen's try is used up, and the lane is not broken
             raise held
+        if real:
+            left = [p for p in todo if verify.shows_others(p["surface"], routes.route(app.config, p["surface"], p["shape"]))]
+            for p in left:
+                print(f"left to GitHub's simulators  {p['surface']}, {p['shape']}: it can show other people")
+            todo = [p for p in todo if p not in left]
+            if not todo:
+                set_.save()
+                return 0, 0
         taker = opened.__enter__()
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
@@ -333,6 +361,7 @@ def capture(app, set_, taker, todo, commit, end, tally):
     are judged alike, so the quick one keeps nothing the patient one would refuse."""
     from PIL import Image
     private, public, never = verify.private_words(), app.public(), app.config.get("never_says", [])
+    bench = not getattr(taker, "sealed", False) and getattr(taker, "real", False)
     route = lambda pair: routes.route(app.config, pair["surface"], pair["shape"])
 
     def judged(pair, picture, words, errors):
@@ -342,7 +371,9 @@ def capture(app, set_, taker, todo, commit, end, tally):
                   if r["shape"] == shape and r["surface"] != surface and r.get("file") and alike(r["surface"]) != alike(surface)]
         reason = verify.judge(picture, words, shape=shape, expect=route(pair)["expect"], never_says=never, private=private,
                               public=public, others=others, errors=errors)
-        if reason == "private":
+        if not reason and bench:
+            reason = verify.stranger(words, public)
+        if reason == "private" or (reason and bench):       # nothing refused from a real device is set aside to look at
             Path(picture).unlink(missing_ok=True)
         return reason
 
@@ -370,6 +401,8 @@ def capture(app, set_, taker, todo, commit, end, tally):
         else:
             set_.keep(surface, shape, webp, key=key, commit=commit, source=taker.source + (", still moving" if moving else ""),
                       build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture))
+        if bench:
+            set_.get(surface, shape)["screened"] = verify.SCREENING
         tally["kept"] += 1
         print(f"kept     {surface} | {shape} [{took:.0f}s]", flush=True)
         set_.save()
@@ -491,9 +524,21 @@ def control(app, taker, todo, lane):
                            "Nothing was kept. Make each `expect` name something only its own screen says")
 
 
+def behind(app):
+    """What to say when this checkout does not hold the code the pictures are taken from: each picture is compared with HEAD."""
+    said = app.git("ls-remote", "origin", "HEAD").split()
+    if not said or subprocess.run(["git", "-C", str(app.root), "merge-base", "--is-ancestor", said[0], "HEAD"],
+                                  capture_output=True, timeout=60).returncode == 0:
+        return ""
+    return (f"This checkout is at {app.git('rev-parse', '--short', 'HEAD')}, without origin's {said[0][:9]}. Pictures are compared "
+            "with this checkout's code, so newer ones can show as stale. Pull first.")
+
+
 def status(app, why=False):
     set_ = store.Set(app.folder)
     rows = standing(app, set_)
+    if behind(app):
+        print(behind(app))
     by = collections.defaultdict(collections.Counter)
     for pair, state, _ in rows:
         by[pair["shape"]][state] += 1
@@ -567,7 +612,7 @@ def publish(app):
     has = [(p["surface"], p["shape"]) for p in app.pairs]
     set_.prune(has)
     set_.save()
-    made = store.publish(app.folder, app.url, private=verify.private_words(), public=app.public(), pairs=has,
+    made = store.publish(app.folder, app.url, private=verify.private_words(), public=app.public(), pairs=has, rank=merged_code(app),
                          message=f"Current screens of {app.name}", index=lambda: index(app, store.Set(app.folder)))
     print(f"Published {made[:10]} to the screens branch of {app.name}.")
 
@@ -668,7 +713,7 @@ def main(argv=None):
                 raise RuntimeError(f"there is no picture of {a.screen}")
             print("\n".join(map(str, paths)))
         elif a.command == "pull":
-            head = store.pull(app.folder, app.url)
+            head = store.pull(app.folder, app.url, this_code(app))
             print(f"Read {head[:10]}." if head else "Nothing is published yet.")
         elif a.command == "publish":
             publish(app)

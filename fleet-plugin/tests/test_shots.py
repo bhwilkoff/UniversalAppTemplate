@@ -339,7 +339,7 @@ class Bench(Case):
 class RealDevices(Case):
     # MEASURES (function): no lane photographs a screen a person could be using, and one that says nothing about itself is refused
     # IF RED (3): stop all capture; a picture of the owner's contacts or notifications could be published
-    # SEEN RED: fleet-plugin/scripts/shots.py: `        if not getattr(opened, "sealed", False):` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        if not sealed and not real:` -> `        if False:`
     def test_only_a_sealed_lane_takes_a_picture(self):
         opened = []
 
@@ -360,12 +360,28 @@ class RealDevices(Case):
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "self-hosted"}):   # the owner's Mac
             self.assertFalse(apple.MacLane(self.tmp, config).sealed)
             self.assertFalse(apple.DeviceLane(self.tmp, config).sealed)
+            self.assertFalse(getattr(apple.MacLane(self.tmp, config), "real", False))
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):                                             # a bench phone
             self.assertFalse(android.Lane(self.tmp, config, "android").sealed)
+            self.assertTrue(android.Lane(self.tmp, config, "android").real)
+
+    # MEASURES (function): a bench device leaves every screen that can show another person, and refuses a picture that does
+    # IF RED (3): stop bench capture; someone else's name or message could be published
+    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `    return not said if said is not None else bool(OTHERS.search(surface))` -> `    return False`
+    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `        if " ".join(name.split()).lower() not in known:` -> `        if False:`
+    def test_a_bench_device_takes_only_what_cannot_show_someone_else(self):
+        shots = [verify.shows_others(name, {"how": {}}) for name in ("ShareMemoSheet", "ContactPickerView", "LedgerView")]
+        self.assertEqual(shots, [True, True, False])
+        self.assertFalse(verify.shows_others("ShareMemoSheet", {"how": {"real": True}}))
+        public = 'Text("Your Week") let shop = "Corner Market"'
+        self.assertIsNone(verify.stranger("Your Week\nCorner Market", public))
+        self.assertIn("name", verify.stranger("Your Week\nMaria Gonzalez", public))
+        self.assertIn("system", verify.stranger("AirDrop", public))
 
     # MEASURES (function): a real device's picture taken after the rule never reaches the public branch, whoever took it
     # IF RED (3): stop publishing
     # SEEN RED: fleet-plugin/scripts/shots/store.py: `                del mine.manifest["pairs"][name]` -> `                pass`
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `                    and row.get("screened") != verify.SCREENING):` -> `                    ):`
     @unittest.skipUnless(Image, "Pillow is not installed")
     def test_a_real_devices_new_picture_is_not_published(self):
         self.assertEqual([verify.real_device(s) for s in ("iPhone 12, bench", "Pixel 8, Android 16", "Pixel 8, Android 16, still moving",
@@ -380,11 +396,62 @@ class RealDevices(Case):
         for shape, source in (("iPhone", "iPhone 12, bench"), ("iPad", "GitHub, iPad simulator, iOS 27.2")):
             mine.keep("Home", shape, shot, key="k", commit="c", source=source, build="a.shots", size=(100, 200), words="Hi", hashed="0",
                       now=verify.REAL_SINCE + 1)
+        mine.keep("Ledger", "iPhone", shot, key="k", commit="c", source="iPhone 12, bench", build="a.shots", size=(100, 200),
+                  words="Hi", hashed="0", now=verify.REAL_SINCE + 1)
+        mine.get("Ledger", "iPhone")["screened"] = verify.SCREENING
         mine.save()
         store.publish(folder, str(remote), private=[])
         listed = subprocess.run(["git", "-C", str(remote), "ls-tree", "-r", "--name-only", "screens"], capture_output=True, text=True).stdout
         self.assertIn("ipad", listed)
-        self.assertNotIn("iphone", listed)
+        self.assertNotRegex(listed, r"Home-\w+/iphone")
+        self.assertRegex(listed, r"Ledger-\w+/iphone")
+
+
+class Stale(Case):
+    # MEASURES (function): a change to tools/shots.json that changes no screen's route leaves every picture current, and a checkout
+    #   behind origin says so before it calls pictures stale
+    # IF RED (2): hold the merge; every picture of an app would be taken again, or reported old when it is not
+    # SEEN RED: fleet-plugin/scripts/shots.py: `json.dumps(self.config.get("fixture", {}), sort_keys=True) + (` -> `json.dumps(self.config, sort_keys=True) + (`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `capture_output=True, timeout=60).returncode == 0:` -> `capture_output=True, timeout=60).returncode != 0:`
+    def test_saying_what_an_app_ships_changes_no_picture(self):
+        app = Run.app(self, CONFIG)
+        before = cli.App(app.root)
+        keys = [before.key(p) for p in before.pairs]
+        where = app.root / "tools" / "shots.json"
+        said = json.loads(where.read_text())
+        said["platforms"] = {"ships": {"web": "its page"}, "not_shipped": {"Android": "there is none"}}
+        where.write_text(json.dumps(said))
+        for args in (["add", "-A"], ["commit", "-qm", "say what ships"]):
+            subprocess.run(["git", "-C", str(app.root), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null",
+                            *args], check=True)
+        after = cli.App(app.root)
+        self.assertEqual([after.key(p) for p in after.pairs], keys)
+        # origin gets a commit this checkout does not have.
+        remote, other = self.tmp / "origin.git", self.tmp / "other"
+        subprocess.run(["git", "clone", "-q", "--bare", str(app.root), str(remote)], check=True, env=self.env)
+        subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True, env=self.env)
+        subprocess.run(["git", "-C", str(other), "commit", "-qm", "newer", "--allow-empty"], check=True, env=self.env)
+        subprocess.run(["git", "-C", str(other), "push", "-q", "origin", "HEAD"], check=True, env=self.env)
+        after.git("remote", "set-url", "origin", str(remote))
+        self.assertIn("Pull first", cli.behind(after))
+        after.git("pull", "-q", "origin", other.joinpath(".git/HEAD").read_text().split("/")[-1].strip())
+        self.assertEqual(cli.behind(after), "")
+
+
+class Shared(Case):
+    # MEASURES (function): a picture a branch run left in the shared set does not hide the published picture of this code
+    # IF RED (2): hold the merge; every screen of an app reads as stale after a pull, and a publish could put a branch's pictures up
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `(rank(name, theirs), seen_at(theirs)) > (rank(name, mine), seen_at(mine))` -> `seen_at(theirs) > seen_at(mine)`
+    def test_the_published_picture_of_this_code_beats_a_newer_one_of_another_branch(self):
+        def one(folder, key, when):
+            made = store.Set(self.tmp / folder)
+            made.keep("Home", "iPhone", picture(self.tmp / f"{folder}.webp", key, (100, 200)), key=key, commit=key, source="s",
+                      build="a.shots", size=(100, 200), words=key, hashed="0", now=when)
+            return made
+
+        published, here = one("published", "main", 100), one("here", "branch", 200)
+        here.merge(published, lambda name, row: row["key"] == "main")
+        self.assertEqual(here.get("Home", "iPhone")["key"], "main")
 
 
 class Words(Case):

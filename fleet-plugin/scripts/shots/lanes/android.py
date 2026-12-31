@@ -237,6 +237,24 @@ class Lane:
     def sealed(self):
         return self.emulator and verify.github_hosted()
 
+    @property
+    def real(self):
+        return not self.emulator
+
+    def only_ours(self):
+        """On a bench device: raise when the window in front is not the capture build's, the keyboard is up (it suggests the
+        person's words), or another app has a window on the screen."""
+        focus = self.shell("dumpsys window | grep -E 'mCurrentFocus'")
+        if f" {self.build}/" not in focus:
+            raise RuntimeError("something else was in front of the app")
+        if "mInputShown=true" in self.shell("dumpsys input_method | grep mInputShown"):
+            raise RuntimeError("the keyboard was up")
+        if "dumped to" in self.shell("uiautomator dump /sdcard/shots-ui.xml", timeout=60):
+            xml = self.adb("exec-out", "cat", "/sdcard/shots-ui.xml", binary=True).stdout
+            others = {n.get("package") for n in ElementTree.fromstring(xml).iter("node")} - {self.build, "com.android.systemui", None, ""}
+            if others:
+                raise RuntimeError(f"{', '.join(sorted(others))} was on the screen")
+
     def adb(self, *args, **kw):
         return run(adb_path(), "-s", self.serial, *args, **kw)
 
@@ -470,6 +488,8 @@ class Lane:
             shutil.copyfile(after, before)
         if not self.front():
             raise RuntimeError("not in front")
+        if self.real:
+            self.only_ours()
         kept = self.out / "picture.png"
         shutil.copyfile(after, kept)
         return kept, words, [], not still
