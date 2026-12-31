@@ -1,9 +1,12 @@
 """mac-runner's rules: who may reach the owner's Mac, and what a job may do there."""
 import io
+import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
@@ -264,6 +267,32 @@ class ARunningJobSurvives(unittest.TestCase):
             self.assertTrue(m.needs_start({"pid": 1}, False))
         with mock.patch.object(m, "alive", return_value=False):
             self.assertTrue(m.needs_start({}, True))
+
+
+class NothingAJobStartedOutlivesIt(unittest.TestCase):
+    # MEASURES (function): a cancelled job leaves no xcodebuild or xctest running on the owner's Mac
+    # IF RED (2): hold the release; each cancelled test job would leave processes behind
+    # SEEN RED: fleet-plugin/scripts/mac/mac_runner.py: `    for sig, wait in ((signal.SIGINT, grace), (signal.SIGKILL, 10)):` -> `    for sig, wait in ((signal.SIGINT, grace), (signal.SIGKILL, 10)) if process.poll() is None else ():`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py -k test_a_child_left_by_an_ended_runner
+    def test_a_child_left_by_an_ended_runner_is_stopped(self):
+        runner = subprocess.Popen(["/bin/sh", "-c", "sleep 60 >/dev/null 2>&1 & echo $!"],
+                                  stdout=subprocess.PIPE, text=True, start_new_session=True)
+        with runner.stdout:
+            child = int(runner.stdout.readline())
+        runner.wait(10)                                      # as a canceled job's runner ends
+        m.stop_group(runner, grace=0.5)
+
+        def alive():
+            state = subprocess.run(["ps", "-o", "stat=", "-p", str(child)], capture_output=True, text=True).stdout
+            return bool(state.strip()) and not state.startswith("Z")
+        for _ in range(50):
+            if not alive():
+                break
+            time.sleep(0.1)
+        left = alive()
+        if left:
+            os.kill(child, signal.SIGKILL)
+        self.assertFalse(left)
 
 
 class WhenTheMacIsNeeded(unittest.TestCase):

@@ -1244,3 +1244,15 @@ screen review. Normal tests and builds still run."
 drew it, and a merge compares only pictures one system drew. The first merges compared pictures published from a Mac with
 the branch's taken on Linux, and the missing glyphs read as faults the change brought. `shots.py before --base REF` takes
 the earlier screens where the later ones are taken, and the `shots.yml` branch job does both.
+
+## 080 - A job's processes end with it, and its tests stay out of the keychain (2026-12-31)
+
+**Decision.** `mac-runner` stops the job's whole process group when the job ends, not only when its runner is still
+alive. A test that runs on the Mac keeps its secrets in memory, never in the Keychain.
+
+**Why**: cancelled CentMemo jobs left `xcodebuild` and `xctest` running for hours. The runner had exited, so the group
+was never signaled. Each was stopped in `SecItemAdd`: a job's `HOME` holds no login keychain, so macOS asked the owner
+in a dialog that nobody answered.
+
+**How to apply**: an app whose tests reach `SecItem` puts a store in front of it that the test target swaps for memory.
+No job creates, unlocks, or changes a keychain.
