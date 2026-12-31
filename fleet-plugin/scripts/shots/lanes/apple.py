@@ -1,5 +1,5 @@
 """The native Apple lanes: a capture build of the app, opened screen by screen on GitHub's simulators, GitHub's Mac, or a
-bench iPhone.
+bench iPhone or Apple TV.
 
 A capture build is another app. Its id ends in `.shots`, it has no entitlement that reaches a person's data, and it must not
 hold any of the addresses in `app.apple.never_built` (the real server). All three are read off the built product before it is
@@ -32,7 +32,7 @@ LOSES = 2       # simulators thrown away in a row before the machine is given up
 HINGE = (27, 3)  # the first iOS runtime whose Duo simulator takes a hinge angle (XCUIHinge, Xcode 27.3)
 SNAP = 8        # the first, quick look at a screen gives up here, and leaves a slow one for the patient look
 PRODUCTS = {"sim": ("generic/platform=iOS Simulator", "Debug-iphonesimulator"), "mac": ("generic/platform=macOS", "Debug"),
-            "ios": ("generic/platform=iOS", "Debug-iphoneos")}
+            "ios": ("generic/platform=iOS", "Debug-iphoneos"), "tvos": ("generic/platform=tvOS", "Debug-appletvos")}
 # Entitlements that would let a capture build read what a person's own app keeps.
 REACHES = ("com.apple.security.application-groups", "com.apple.developer.icloud", "com.apple.developer.ubiquity",
            "com.apple.developer.financekit", "com.apple.developer.applesignin")
@@ -77,7 +77,7 @@ def family(shape):
 def door(config, surface, how, shape):
     """The launch environment that opens a screen."""
     apple = config.get("app", {}).get("apple", {})
-    env = {"APP_MUTE": "1", "APP_APPEARANCE": "light", "APP_SKIP_ONBOARD": "1", **apple.get("env", {}), **how.get("door", {})}
+    env = {"APP_MUTE": "1", "APP_APPEARANCE": "dark" if shape == "Apple TV" else "light", "APP_SKIP_ONBOARD": "1", **apple.get("env", {}), **how.get("door", {})}
     now = config.get("fixture", {}).get("now")
     if now:
         env["APP_NOW"] = now
@@ -142,7 +142,7 @@ def build(root, config, kind):
     named = [a for a in apps if a.stem == apple.get("product", apple["scheme"])]
     if not named:
         raise RuntimeError(f"no {apple['scheme']}.app was built")
-    if kind != "mac":
+    if kind in ("sim", "ios"):
         full_screen(named[0])
     return named[0]
 
@@ -531,6 +531,7 @@ class DeviceLane(Native):
     kind = "ios"
     sealed = False      # a phone's screenshot holds whatever is on the phone,
     real = True         # so it takes only the app's own screens (shots/verify.py)
+    platform = "ios"
 
     def __init__(self, root, config, device="iphone"):
         super().__init__(root, config)
@@ -542,14 +543,13 @@ class DeviceLane(Native):
         import bench
         import devlease
         self.ad = apple_device
-        entry = bench.require(self.device, platforms=("ios",))     # an owner's personal device is refused here
+        entry = bench.require(self.device, platforms=(self.platform,))     # an owner's personal device is refused here
         if entry.get("role") != "test":
             raise RuntimeError(f"{self.device} is not a test device, so no capture build goes on it")
         self.udid = entry["udid"]
         self.lease = devlease.hold([bench.lease_name(entry)], task="screen pictures", wait=0)
         self.lease.__enter__()
-        if getattr(self.ad, "locked", lambda _: False)(self.udid):
-            raise RuntimeError(f"{self.device} is locked")
+        self.ready(entry)
         self.signed = self.sign()
         done = self.ad.devicectl("device", "install", "app", "--device", self.udid, str(self.signed), timeout=240)
         if done.returncode:
@@ -560,6 +560,10 @@ class DeviceLane(Native):
         if not closed:
             raise RuntimeError(f"an app named {self.executable} could not be closed: {said}")
         self.source = f"{entry.get('model') or self.device}, bench"
+
+    def ready(self, entry):
+        if getattr(self.ad, "locked", lambda _: False)(self.udid):
+            raise RuntimeError(f"{self.device} is locked")
 
     def close(self):
         with contextlib.suppress(Exception):
@@ -590,6 +594,13 @@ class DeviceLane(Native):
         proven(copy, self.config)
         return copy
 
+    blanks = 0
+
+    def blank(self):
+        """A device that gives no picture says nothing about the screen. LOSES in a row, and it is left."""
+        self.blanks += 1
+        raise (Worn if self.blanks > LOSES else Stuck)("the device gave no picture")
+
     @contextlib.contextmanager
     def showing(self, surface, how, shape):
         with self.timed("opening screens"):
@@ -599,7 +610,8 @@ class DeviceLane(Native):
             with self.timed("taking frames"):
                 self.ad.capture(self.udid, str(path))
             if not Path(path).is_file():
-                raise RuntimeError("the device gave no picture")
+                self.blank()
+            self.blanks = 0
             if shape.endswith("sideways"):
                 upright(path)
 
@@ -638,4 +650,59 @@ def wildcard(udid):
     raise RuntimeError("no development profile for any id includes this device")
 
 
-LANES = {"sim": SimLane, "mac": MacLane, "ios": DeviceLane}
+class TvLane(DeviceLane):
+    """A bench Apple TV (`SHOTS_TV`, or `atv`), under its lease. It is a household television: one that is playing something is
+    left alone, one that was off is turned off again, and the capture build is removed."""
+
+    kind = platform = "tvos"
+
+    def __init__(self, root, config, device=None):
+        super().__init__(root, config, device or os.environ.get("SHOTS_TV", "atv"))
+        self.found = self.atv = None
+
+    def ready(self, entry):
+        self.atv = self.ad.ATV(entry)
+        state = self.atv.power_state()
+        if state is None:
+            raise RuntimeError(f"{self.device} does not say whether it is on, so it is left alone")
+        if state == "on" and watching(self.atv):
+            raise RuntimeError(f"someone may be watching {self.device}")
+        self.found = state
+        if state == "off" and not self.atv.wake():
+            raise RuntimeError(f"{self.device} did not wake")
+
+    def open(self):
+        try:
+            super().open()
+        except RuntimeError as err:
+            err.away = True         # the television, not a screen or the build: nothing is used up
+            raise
+
+    def launch(self, env):
+        if self.atv.power_state() != "on":
+            raise Worn(f"{self.device} is no longer on: someone turned it off, so it takes no more")
+        return super().launch(env)
+
+    def close(self):
+        try:
+            if getattr(self, "executable", None):
+                print(f"{self.device}: {self.ad.terminate_verified(self.udid, self.executable)[1]}")
+                gone = self.ad.devicectl("device", "uninstall", "app", "--device", self.udid, self.build, timeout=120)
+                print(f"{self.device}: the capture build " + ("was NOT removed" if gone.returncode else "was removed"))
+            if self.found == "off":
+                print(f"{self.device}: power now {self.atv.turn_off_verified()[1]}")
+        finally:
+            if getattr(self, "lease", None):
+                self.lease.__exit__(None, None, None)
+
+
+def watching(atv):
+    """Whether the television is playing or paused on something. One that cannot be asked counts as watched."""
+    with contextlib.suppress(OSError, subprocess.SubprocessError, AttributeError):
+        said = atv._run("playing", timeout=30).stdout
+        if "Device state:" in said:
+            return "Device state: Idle" not in said
+    return True
+
+
+LANES = {"sim": SimLane, "mac": MacLane, "ios": DeviceLane, "tvos": TvLane}

@@ -6,7 +6,7 @@ there is no second list.
 
 **Built now:** the web at 375 and 1440 wide and TV web (pages, views, and dialogs), and Apple's native
 screens: iPhone, iPad, and iPhone Duo in GitHub's simulators, the Mac app on GitHub's Mac, and a bench
-iPhone; Android phones, tablets, and TVs (below); and Roku on a bench player (below). Apple TV, watches, Windows,
+iPhone; Android phones, tablets, and TVs (below); and Apple TV and Roku on a bench one (below). Watches, Windows,
 and the audit are not built: their screens are listed in an app's `owed` or `cannot`, and `status` says so.
 
 ## Use it
@@ -145,6 +145,19 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
   checkout of that commit `shots.py add --from DIR/shots-native-iPad --from ...` files them beside the published set,
   where `merge.py` finds them. A Mac that GitHub never starts is taken back after 13 minutes, and
   `gh run rerun RUN --failed` asks again.
+
+## Apple TV
+
+`shots.py run --lane tvos` takes them on a bench Apple TV (`atv`, or `SHOTS_TV`) from the capture build GitHub made
+(artifact `shots-tvos`): `gh run download RUN -n shots-tvos`, `ditto -x -k capture-tv.zip DIR`, then `SHOTS_APP=DIR/App.app`.
+This Mac signs it with a tvOS wildcard development profile that lists the television (App Store Connect,
+`TVOS_APP_DEVELOPMENT` on the `*` id; the iOS wildcard profile does not cover tvOS). The app needs `tools/bench.py`,
+`tools/apple_device.py`, `tools/app_config.py`, and `tools/devlease.py`.
+
+A television is in somebody's house. The lane takes its lease, leaves one alone that is playing something or does not say
+whether it is on, stops when someone turns it off, and at the end closes and removes the capture build and turns off a set
+it woke. Screens are asked for in dark. It is a real device, so the rules under "What a real device may photograph" hold:
+a screen the app draws itself, with invented data, says `"real": true` in its `tvos` route.
 
 ## Android
 

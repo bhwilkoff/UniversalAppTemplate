@@ -418,6 +418,58 @@ class RealDevices(Case):
         self.assertRegex(listed, r"Ledger-\w+/iphone")
 
 
+class Television(Case):
+    """A bench Apple TV is in somebody's house: what the lane may wake, and what it turns off again."""
+
+    def lane(self, state, said="Device state: Idle"):
+        lane = apple.TvLane(self.tmp, {"app": {"apple": {"id": "a.money"}}}, "atv")
+        tv = mock.Mock()
+        tv.power_state.return_value = state
+        tv._run.return_value = mock.Mock(stdout=said)
+        tv.wake.return_value = True
+        tv.turn_off_verified.return_value = (True, "off")
+        lane.ad = mock.Mock(ATV=mock.Mock(return_value=tv))
+        lane.ad.devicectl.return_value = mock.Mock(returncode=0)
+        lane.ad.terminate_verified.return_value = (True, "not running")
+        lane.udid = "u"
+        return lane, tv
+
+    # MEASURES (function): a household television that is playing, paused, or does not answer is not woken, installed on, or photographed
+    # IF RED (1): stop the lane; a picture run would interrupt someone's show
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `if state == "on" and watching(self.atv):` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_one_that_is_watched_or_silent_is_left_alone
+    def test_one_that_is_watched_or_silent_is_left_alone(self):
+        for state, said in (("on", "Device state: Playing"), ("on", "Device state: Paused"), ("on", ""), (None, "")):
+            lane, tv = self.lane(state, said)
+            with self.assertRaises(RuntimeError, msg=(state, said)):
+                lane.ready({})
+            tv.wake.assert_not_called()
+
+    # MEASURES (function): after a run the television is off if it was off, stays on if it was on, and keeps no capture app
+    # IF RED (1): stop the lane; it would leave a television on or switch off one in use
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `if self.found == "off":` -> `if True:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_only_one_it_woke_is_turned_off_and_the_build_is_removed
+    def test_only_one_it_woke_is_turned_off_and_the_build_is_removed(self):
+        for state, off in (("off", 1), ("on", 0)):
+            lane, tv = self.lane(state)
+            lane.ready({})
+            lane.executable = "Money"
+            with contextlib.redirect_stdout(io.StringIO()):
+                lane.close()
+            self.assertEqual(tv.turn_off_verified.call_count, off, state)
+            self.assertIn("uninstall", lane.ad.devicectl.call_args.args)
+
+    # MEASURES (function): a television someone turns off during a run is not woken again or opened into
+    # IF RED (1): stop the lane; it would fight the person holding the remote
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `if self.atv.power_state() != "on":` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_one_turned_off_in_the_middle_takes_no_more
+    def test_one_turned_off_in_the_middle_takes_no_more(self):
+        lane, tv = self.lane("off")
+        lane.ready({})
+        with mock.patch.object(apple.DeviceLane, "launch"), self.assertRaises(apple.Worn):
+            lane.launch({})
+
+
 class Stale(Case):
     # MEASURES (function): a change to tools/shots.json that changes no screen's route leaves every picture current, and a checkout
     #   behind origin says so before it calls pictures stale

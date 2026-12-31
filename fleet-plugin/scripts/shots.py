@@ -5,7 +5,7 @@
     shots.py check [--base REF]             every screen of the roster has a route, or exit 1
     shots.py before --base REF              the screens this commit changed, as REF drew them, taken on this system
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
-    shots.py run --lane web|sim|mac|ios|android|androidtv [--only NAME] [--max-minutes 20] [--again]
+    shots.py run --lane web|sim|mac|ios|tvos|android|androidtv [--only NAME] [--max-minutes 20] [--again]
                  [--since REF] [--kind iPad]     only the screens this branch changed, of one kind
     shots.py kinds --since REF              the Apple devices a branch's screens need, as a list for a job's matrix
     shots.py add --from DIR [--from DIR]    file a branch run's downloaded pictures with this computer's set
@@ -13,7 +13,7 @@
     shots.py work --worker 2/4 [--lane L]   one of them, on one list: its share, then the others'. Publishes. No lane: sim and mac
     shots.py came --asked N --said DIR      after the Mac jobs: exit 1 when one that came failed; one that never came is only noted
     shots.py due --lane L                   how many pictures a run of the lane would take now
-    shots.py build --lane sim|mac|ios       the capture build a lane opens, proven; prints where it is (on GitHub)
+    shots.py build --lane sim|mac|ios|tvos      the capture build a lane opens, proven; prints where it is (on GitHub)
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
     shots.py status [--why]                 current, stale, refused, and never, for each device
     shots.py sheet SCREEN                   the contact sheet of one screen
@@ -55,7 +55,8 @@ SHARE, HELP = 40, 10        # screens a worker takes from its own part, and from
 LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web"),
          "sim": ("iPhone", "iPhone sideways", "iPad", "iPad sideways", "Duo closed", "Duo open"),
          "mac": ("Mac",),
-         "ios": ("iPhone", "iPhone sideways")}
+         "ios": ("iPhone", "iPhone sideways"),
+         "tvos": ("Apple TV",)}
 LANES.update(android.SHAPES)
 LANES.update(roku.SHAPES)
 
@@ -380,7 +381,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
         taker = opened.__enter__()
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
-        if lane != "ios" and not getattr(err, "away", False):
+        if lane not in ("ios", "tvos") and not getattr(err, "away", False):
             count = broke.get("count", 0) + 1 if broke.get("commit") == commit else 1
             set_.manifest.setdefault("lanes", {})[lane] = {"count": count, "time": time.time(), "commit": commit,
                                                            "reason": verify.flat(str(err))[:300]}
