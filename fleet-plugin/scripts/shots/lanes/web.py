@@ -132,6 +132,8 @@ def address(base, config, surface, how, shape):
 class Lane:
     """One browser for a run. `take` returns (the PNG's path, its words, script errors, whether it kept moving)."""
 
+    sealed = True       # a headless browser draws the page and nothing else
+
     def __init__(self, root, config):
         self.root, self.config = Path(root), config
         self.web = config.get("app", {}).get("web", {})

@@ -213,6 +213,13 @@ def publish(folder, url, *, private, public="", message="Current screens", tries
         if pairs is not None:
             mine.prune(pairs)
             mine.save()
+        from shots import verify
+        for name, row in list(mine.manifest["pairs"].items()):
+            # An engine from before the rule may still have taken one. It leaves the set and the branch.
+            if row.get("file") and verify.real_device(row.get("source") or "") and row.get("time", 0) >= verify.REAL_SINCE:
+                print(f"dropped  {name}: {verify.NOT_SEALED}")
+                del mine.manifest["pairs"][name]
+                mine.save()
         for name, row in mine.manifest["pairs"].items():
             why = row.get("file") and refuse(row, private, public)
             if why:

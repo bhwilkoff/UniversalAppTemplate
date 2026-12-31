@@ -211,6 +211,10 @@ class Lane:
         self.source, self.serial, self.key, self.was, self.shape = "", None, None, None, None
         self.lease = self.ocr = None
 
+    @property
+    def sealed(self):
+        return self.emulator and verify.github_hosted()
+
     def adb(self, *args, **kw):
         return run(adb_path(), "-s", self.serial, *args, **kw)
 

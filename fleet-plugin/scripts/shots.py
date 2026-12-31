@@ -246,6 +246,10 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
     began = time.time()
     try:
         opened = make_lane(app.root, app.config)
+        if not getattr(opened, "sealed", False):         # before the lane touches a device, installs, or looks
+            held = RuntimeError(verify.NOT_SEALED)
+            held.away = True                             # no screen's try is used up, and the lane is not broken
+            raise held
         taker = opened.__enter__()
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.

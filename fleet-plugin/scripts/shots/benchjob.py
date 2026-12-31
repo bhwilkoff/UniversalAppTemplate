@@ -1,4 +1,5 @@
-"""`shots.py bench`: take what a bench iPhone owes, by itself. It runs only from 9 AM to 9 PM Mountain while the Mac runner
+"""`shots.py bench`: take what a bench iPhone owes, by itself. HELD: real devices are not photographed (shots/verify.py,
+NOT_SEALED), so this takes nothing until a lane can prove a frame holds only the app. It runs only from 9 AM to 9 PM Mountain while the Mac runner
 is on and the Mac has room, and it leaves within seconds when any of those is not so. A device leased elsewhere is a skip.
 
 ~/.humanshaped/shots/bench.json: {"apps": ["owner/repo"], "device": "iphone"}. When the owner allows a night, add

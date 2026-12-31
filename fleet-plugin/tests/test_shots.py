@@ -17,6 +17,7 @@ sys.path.insert(0, str(PLUGIN / "scripts" / "mac"))
 import roster  # noqa: E402
 import shots as command  # noqa: E402,F401  the package
 from shots import benchjob, routes, store, verify  # noqa: E402
+from shots.lanes import android  # noqa: E402
 from shots.lanes import apple  # noqa: E402
 import importlib.util  # noqa: E402
 
@@ -331,6 +332,56 @@ class Bench(Case):
         self.assertFalse(shot.exists())
 
 
+class RealDevices(Case):
+    # MEASURES (function): no lane photographs a screen a person could be using, and one that says nothing about itself is refused
+    # IF RED (3): stop all capture; a picture of the owner's contacts or notifications could be published
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        if not getattr(opened, "sealed", False):` -> `        if False:`
+    def test_only_a_sealed_lane_takes_a_picture(self):
+        opened = []
+
+        class Phone:
+            def __enter__(self):
+                opened.append(self)
+                raise RuntimeError("the lane was opened, so a picture would be taken")
+
+        app = mock.Mock(folder=self.tmp / "set", pairs=[])
+        app.git.return_value = "abc"
+        owed = [{"surface": "A", "shape": "iPhone"}]
+        with mock.patch.object(cli, "owed", return_value=owed), mock.patch.object(cli, "with_pillow"), \
+                mock.patch.dict(sys.modules, {"PIL": mock.MagicMock()}):
+            with self.assertRaisesRegex(RuntimeError, "not photographed"):
+                cli.run(app, "ios", make_lane=lambda root, config: Phone())
+        self.assertEqual(opened, [])
+        config = {"app": {"apple": {"id": "a.b"}, "android": {"id": "a.b"}}}
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "self-hosted"}):   # the owner's Mac
+            self.assertFalse(apple.MacLane(self.tmp, config).sealed)
+            self.assertFalse(apple.DeviceLane(self.tmp, config).sealed)
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):                                             # a bench phone
+            self.assertFalse(android.Lane(self.tmp, config, "android").sealed)
+
+    # MEASURES (function): a real device's picture taken after the rule never reaches the public branch, whoever took it
+    # IF RED (3): stop publishing
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `                del mine.manifest["pairs"][name]` -> `                pass`
+    def test_a_real_devices_new_picture_is_not_published(self):
+        self.assertEqual([verify.real_device(s) for s in ("iPhone 12, bench", "Pixel 8, Android 16", "Pixel 8, Android 16, still moving",
+                                                          "GitHub, Android emulator, Android 16", "GitHub, iPhone 17 Pro simulator, iOS 27.2",
+                                                          "GitHub's Mac, macOS 27.0", "headless Chrome 147 on Darwin")],
+                         [True, True, True, False, False, False, False])
+        remote = self.tmp / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+        folder = self.tmp / "set"
+        mine = store.Set(folder)
+        shot = picture(self.tmp / "p.webp", "Hi", (100, 200))
+        for shape, source in (("iPhone", "iPhone 12, bench"), ("iPad", "GitHub, iPad simulator, iOS 27.2")):
+            mine.keep("Home", shape, shot, key="k", commit="c", source=source, build="a.shots", size=(100, 200), words="Hi", hashed="0",
+                      now=verify.REAL_SINCE + 1)
+        mine.save()
+        store.publish(folder, str(remote), private=[])
+        listed = subprocess.run(["git", "-C", str(remote), "ls-tree", "-r", "--name-only", "screens"], capture_output=True, text=True).stdout
+        self.assertIn("ipad", listed)
+        self.assertNotIn("iphone", listed)
+
+
 class OptOut(Case):
     # MEASURES (function): a screen a TV does not offer is left out there, though the web route would reach it
     # IF RED (2): hold the merge; screens that cannot be shown would be asked for and refused every run
@@ -345,6 +396,7 @@ class Fake:
     """A lane that always shows Home, as a door that does nothing does."""
 
     source = "a fake"
+    sealed = True
 
     def __init__(self, root, config):
         self.n, self.folder = 0, Path(tempfile.mkdtemp())

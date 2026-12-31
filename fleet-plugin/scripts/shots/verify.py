@@ -1,6 +1,7 @@
 """Is a picture the right screen, and safe to keep? No model decides. The first thing wrong is the reason."""
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -89,3 +90,23 @@ def judge(picture, words, *, shape, expect, never_says=(), private=(), public=""
         if theirs == words and hashed and bin(mine ^ int(hashed, 16)).count("1") <= 2:
             return f"same as {surface}"
     return None
+
+
+# A photograph of a real device's screen holds whatever is on it: the system's share sheet and its list of real people, a
+# picker, a notification, the keyboard's suggestions, a permission question, the home screen, another app. A published picture
+# showed an owner's contacts. Nothing read off the pixels proves a frame is only the app, so a lane takes a picture only when
+# it says it is `sealed`: the whole screen is made for this run (GitHub's machines, or a headless browser). Saying nothing is no.
+NOT_SEALED = ("real devices are not photographed: a frame cannot be proven to hold only the app. Screens come from GitHub's "
+              "simulators and emulators, and from the browser")
+REAL_SINCE = 1798686000      # December 30, 2026, about 8 PM Mountain: a picture of a real device taken after this is dropped
+
+
+def github_hosted():
+    """A machine GitHub made for this job. The owner's Mac also runs jobs, so GITHUB_ACTIONS alone does not say this."""
+    return os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+
+
+def real_device(source):
+    """Whether a picture's recorded source is a device a person could be using."""
+    source = source.split(", still moving")[0]
+    return source.endswith(", bench") or (", Android " in source and not source.startswith("GitHub"))
