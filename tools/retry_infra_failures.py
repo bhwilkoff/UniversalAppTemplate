@@ -85,6 +85,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -125,8 +126,18 @@ def gh(*args: str) -> str:
     return proc.stdout
 
 
+# GitHub answering 500 or 502 for a moment is not this run failing. Only reads come through here, so asking again is safe.
+READ_TRIES = 4
+
+
 def gh_json(*args: str):
-    return json.loads(gh(*args) or "null")
+    for attempt in range(1, READ_TRIES + 1):
+        try:
+            return json.loads(gh(*args) or "null")
+        except RuntimeError as error:
+            if attempt == READ_TRIES or not re.search(r"HTTP 5\d\d", str(error)):
+                raise
+            time.sleep(5 * attempt)
 
 
 def actions_outage() -> str | None:
