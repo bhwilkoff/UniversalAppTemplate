@@ -6,7 +6,7 @@ there is no second list.
 
 **Built now:** the web at 375 and 1440 wide and TV web (pages, views, and dialogs), and Apple's native
 screens: iPhone, iPad, and iPhone Duo in GitHub's simulators, the Mac app on GitHub's Mac, and a bench
-iPhone; Android phones, tablets, and TVs (below); and Apple TV and Roku on a bench one (below). Watches, Windows,
+iPhone; Android phones, tablets, and TVs (below); Apple TV and Roku on a bench one (below); and Windows (below). Watches
 and the audit are not built: their screens are listed in an app's `owed` or `cannot`, and `status` says so.
 
 ## Use it
@@ -214,6 +214,28 @@ links while it runs (`roInput`). The video plane is always black in a Roku scree
 channel draws over it. A real device's picture leaves names that are not in the app's code to a simulator, and there is no
 Roku simulator: `no_people` says why the channel can show nobody else, and only then are its names kept. Never write it for
 a channel with a sign-in.
+
+## Windows
+
+`shots.py run --lane windows`, from `app.windows` in `tools/shots.json`:
+
+```json
+{"project": "windows/App/App.csproj", "exe": "App.exe", "id": "App.shots", "props": ["-p:Shots=true"],
+ "env": {"APP_SKIP_ONBOARD": "1"}, "never_built": ["the-real-server-host"], "fixtures": ["windows/App.Core/ShotsData.cs"]}
+```
+
+A route is `{"windows": {"door": {"APP_TAB": "library"}, "do": ["press:Join"], "window": "Projector"}, "expect": "Your shelf"}`:
+each door an environment variable, each `do` a control pressed by the start of its name, `window` for a screen with a window of
+its own. `shots/windows.ps1` photographs that window alone (`PrintWindow`) and reads its words through UI Automation.
+
+- The capture build is the app published with `props`. Under it, the app keeps its data in a folder named `id` (it ends in
+  `.shots`), holds no address of its real server, and answers every request from invented data. The lane reads the build and
+  refuses one that holds a `never_built` word or does not name that folder.
+- **On GitHub** a workflow calls `reusable-shots-windows.yml`; the machine is made for the job.
+- **On a PC of the bench**, from the Mac: `WIN_HOST` and `WIN_KEY`, or `ssh` and `key` on `windows` in
+  `~/.device-bench.json`. It is a person's PC, so it is leased, screened like any real device, and left as it was found: the
+  lane's process, scheduled task, folder, and capture data are removed. It works while the PC is locked. The PC needs no .NET;
+  the Mac publishes the build, or `SHOTS_WINDOWS_BUILD` names one already published.
 
 ## What a real device may photograph
 

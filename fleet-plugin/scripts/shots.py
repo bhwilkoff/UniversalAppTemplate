@@ -5,7 +5,7 @@
     shots.py check [--base REF]             every screen of the roster has a route, or exit 1
     shots.py before --base REF              the screens this commit changed, as REF drew them, taken on this system
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
-    shots.py run --lane web|sim|mac|ios|tvos|android|androidtv [--only NAME] [--max-minutes 20] [--again]
+    shots.py run --lane web|sim|mac|ios|tvos|android|androidtv|roku|windows [--only NAME] [--max-minutes 20] [--again]
                  [--since REF] [--kind iPad]     only the screens this branch changed, of one kind
     shots.py kinds --since REF              the Apple devices a branch's screens need, as a list for a job's matrix
     shots.py add --from DIR [--from DIR]    file a branch run's downloaded pictures with this computer's set
@@ -46,7 +46,7 @@ sys.path.insert(0, str(HERE))
 import roster  # noqa: E402
 import skill_routes  # noqa: E402
 from shots import ENGINE, routes, store, verify  # noqa: E402
-from shots.lanes import android, roku  # noqa: E402
+from shots.lanes import android, roku, windows  # noqa: E402
 
 PILLOW = "pillow==12.3.0"
 MACS = 4            # GitHub gives an account five at once, and one it has not started yet holds a place too: leave one for the rest
@@ -60,6 +60,7 @@ LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web"),
          "tvos": ("Apple TV",)}
 LANES.update(android.SHAPES)
 LANES.update(roku.SHAPES)
+LANES.update(windows.SHAPES)
 
 
 def venv():
@@ -122,13 +123,16 @@ class App:
         native = self.config.get("app", {}).get("apple", {}).get("fixtures", [])
         made = json.dumps(self.config.get("fixture", {}), sort_keys=True) + "".join(self.git("show", f"HEAD:{f}") for f in native)
         self.native = hashlib.sha256(made.encode()).hexdigest()[:8]
+        pc = self.config.get("app", {}).get("windows", {}).get("fixtures", [])
+        made = json.dumps(self.config.get("fixture", {}), sort_keys=True) + "".join(self.git("show", f"HEAD:{f}") for f in pc)
+        self.windows = hashlib.sha256(made.encode()).hexdigest()[:8]
 
     def git(self, *args):
         return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, timeout=60).stdout.strip()
 
     def key(self, pair):
         found = routes.route(self.config, pair["surface"], pair["shape"])
-        version = self.native if routes.platform(pair["shape"]) == "apple" else self.fixture
+        version = {"apple": self.native, "windows": self.windows}.get(routes.platform(pair["shape"]), self.fixture)
         return f"{pair['look']}.{routes.mark(found) if found else '-'}.{version}.{ENGINE}"
 
     def public(self):
@@ -356,6 +360,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             make_lane = android.LANES[lane]
         elif lane in roku.LANES:
             make_lane = roku.LANES[lane]
+        elif lane in windows.LANES:
+            make_lane = windows.LANES[lane]
         else:
             from shots.lanes import apple
             make_lane = apple.LANES[lane]
@@ -436,6 +442,7 @@ def capture(app, set_, taker, todo, commit, end, tally):
     are judged alike, so the quick one keeps nothing the patient one would refuse."""
     from PIL import Image
     private, public, never = verify.private_words(), app.public(), app.config.get("never_says", [])
+    public += "\n" + getattr(taker, "public", "")            # what else of the app's own committed words a lane's pictures may show
     bench = not getattr(taker, "sealed", False) and getattr(taker, "real", False)
     strangers = bench and not getattr(taker, "no_people", "")
     route = lambda pair: routes.route(app.config, pair["surface"], pair["shape"])
@@ -801,10 +808,13 @@ def main(argv=None):
             if a.lane not in LANES:
                 raise RuntimeError(f"name a lane: {', '.join(LANES)}")
             if a.command == "due":
-                needs = "android" if a.lane in android.SHAPES else "roku" if a.lane in roku.SHAPES else "apple"
+                needs = "windows" if a.lane in windows.SHAPES else "android" if a.lane in android.SHAPES else "roku" if a.lane in roku.SHAPES else "apple"
                 print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if needs in app.config.get("app", {}) or a.lane == "web" else 0)
                 return 0
-            if a.lane in android.SHAPES:
+            if a.lane in windows.SHAPES:
+                made = windows.build(app.root, app.config)
+                windows.proven(made, app.config)
+            elif a.lane in android.SHAPES:
                 made = android.build(app.root, app.config)
                 android.proven(made, app.config)
             else:

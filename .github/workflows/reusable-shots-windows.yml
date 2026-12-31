@@ -1,0 +1,63 @@
+name: Reusable Windows screen pictures
+
+# An app's Windows pictures (docs/SCREEN-CAPTURE.md), taken on a GitHub Windows machine made for the job. It takes what the code
+# changed and publishes the app's `screens` branch. `reusable-shots.yml` checks a pull request's routes; this one does not.
+# The engine is this repository's fleet-plugin/, at the same commit as this file.
+#
+#   jobs:
+#     windows:
+#       uses: bhwilkoff/UniversalAppTemplate/.github/workflows/reusable-shots-windows.yml@v1
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  windows:
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/.shots-set
+      PYTHONUTF8: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: fleet-plugin
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Set up
+        run: |
+          python .engine/fleet-plugin/scripts/shots.py setup
+          # The set is pushed from a repository of its own, so the token is given to git by the environment.
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          {
+            echo "GIT_CONFIG_COUNT=1"
+            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
+          } >> "$GITHUB_ENV"
+      # The set's own Python is called by name: Windows cannot hand a run over to another program and keep its exit code.
+      - name: Read the published set
+        run: '"$SHOTS_HOME/venv/Scripts/python.exe" .engine/fleet-plugin/scripts/shots.py pull'
+      - name: Take what changed
+        run: '"$SHOTS_HOME/venv/Scripts/python.exe" .engine/fleet-plugin/scripts/shots.py run --lane windows --max-minutes 18'
+      - name: Publish
+        run: '"$SHOTS_HOME/venv/Scripts/python.exe" .engine/fleet-plugin/scripts/shots.py publish'
