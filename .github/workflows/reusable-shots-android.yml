@@ -29,7 +29,7 @@ jobs:
       contents: read
     outputs:
       count: ${{ steps.ask.outputs.count }}
-      lanes: ${{ steps.ask.outputs.lanes }}
+      jobs: ${{ steps.ask.outputs.jobs }}
     env:
       SHOTS_HOME: ${{ github.workspace }}/.shots-set
     steps:
@@ -52,10 +52,10 @@ jobs:
           tv=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane androidtv)
           echo "phone and tablet pictures owed: $phone, TV pictures owed: $tv"
           echo "count=$((phone + tv))" >> "$GITHUB_OUTPUT"
-          lanes=""
-          if [ "$phone" != 0 ]; then lanes='"android"'; fi
-          if [ "$tv" != 0 ]; then lanes="${lanes:+$lanes,}\"androidtv\""; fi
-          echo "lanes=[$lanes]" >> "$GITHUB_OUTPUT"
+          jobs=$(for lane in android androidtv; do
+            python3 .engine/fleet-plugin/scripts/shots.py workers --lane "$lane" | jq -c --arg lane "$lane" '.[] | {lane: $lane, worker: .}'
+          done | jq -cs .)
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
 
   apk:
     needs: owed
@@ -95,6 +95,7 @@ jobs:
           path: ${{ runner.temp }}/shots-apk/capture.apk
           retention-days: 14
 
+  # Several emulators on one list (`shots.py work`): each takes its part, publishes, and goes on with what the others left.
   emulator:
     needs: [owed, apk]
     if: >-
@@ -105,7 +106,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: ${{ fromJSON(needs.owed.outputs.lanes) }}
+        include: ${{ fromJSON(needs.owed.outputs.jobs) }}
     permissions:
       contents: write
     env:
@@ -149,7 +150,7 @@ jobs:
           profile: ${{ matrix.lane == 'androidtv' && 'tv_1080p' || 'pixel_6' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: SHOTS_APP="$RUNNER_TEMP/shots-apk/capture.apk" python3 .engine/fleet-plugin/scripts/shots.py run --lane ${{ matrix.lane }} --max-minutes 40
+          script: SHOTS_APP="$RUNNER_TEMP/shots-apk/capture.apk" python3 .engine/fleet-plugin/scripts/shots.py work --lane ${{ matrix.lane }} --worker ${{ matrix.worker }} --max-minutes 40
       - name: Publish
         if: ${{ !cancelled() }}
         run: python3 .engine/fleet-plugin/scripts/shots.py publish

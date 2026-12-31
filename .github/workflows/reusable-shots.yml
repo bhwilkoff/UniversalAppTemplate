@@ -147,9 +147,9 @@ jobs:
     permissions:
       contents: read
     outputs:
-      native: ${{ steps.ask.outputs.native }}
-      shards: ${{ steps.ask.outputs.shards }}
-      mac: ${{ steps.ask.outputs.mac }}
+      workers: ${{ steps.ask.outputs.workers }}
+      sim: ${{ steps.ask.outputs.sim }}
+      bench: ${{ steps.ask.outputs.bench }}
     env:
       SHOTS_HOME: ${{ github.workspace }}/.shots-set
     steps:
@@ -170,20 +170,26 @@ jobs:
           python3 .engine/fleet-plugin/scripts/shots.py pull
           sim=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane sim)
           mac=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane mac)
-          echo "simulator pictures owed: $sim, Mac pictures owed: $mac"
-          echo "native=$((sim + mac))" >> "$GITHUB_OUTPUT"
-          echo "shards=$(python3 .engine/fleet-plugin/scripts/shots.py shards --lane sim)" >> "$GITHUB_OUTPUT"
-          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          bench=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane ios)
+          workers=$(python3 .engine/fleet-plugin/scripts/shots.py workers)
+          echo "simulator pictures owed: $sim, Mac pictures owed: $mac, Macs asked for: $workers"
+          { echo "sim=$sim"; echo "bench=$bench"; echo "workers=$workers"; } >> "$GITHUB_OUTPUT"
 
-
-  # One capture build, shared by every simulator job, and the same for a real iPhone, unsigned: the bench job signs it.
-  build:
+  # Several Macs on one list (`shots.py work`). GitHub never starts about half of the Mac jobs it is given, and lets each wait 15
+  # minutes first (57% of 172 in the last days of 2026), so no job waits for another, none has pictures only it can take, and one
+  # that does come takes what the others left. Each publishes as it goes, so one that is stopped loses little.
+  native:
     needs: owed
-    if: ${{ !cancelled() && needs.owed.outputs.native != '' && needs.owed.outputs.native != '0' }}
+    if: ${{ !cancelled() && needs.owed.outputs.workers != '' && needs.owed.outputs.workers != '[]' }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    continue-on-error: true         # a Mac that never comes is nobody's fault; `outcome` fails the run for one that came and failed
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: ${{ fromJSON(needs.owed.outputs.workers) }}
     permissions:
-      contents: read
+      contents: write
     env:
       SHOTS_HOME: ${{ github.workspace }}/.shots-set
       GH_TOKEN: ${{ github.token }}
@@ -217,22 +223,83 @@ jobs:
             echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
             echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
           } >> "$GITHUB_ENV"
-          python3 .engine/fleet-plugin/scripts/shots.py pull
+      # The first Mac to come builds the app, and one that comes later finds it here. Two that come together both build.
+      - uses: actions/cache/restore@v6
+        id: made
+        if: runner.environment == 'github-hosted' && needs.owed.outputs.sim != '0'
+        with:
+          path: build/shots-sim-app
+          key: shots-sim-${{ github.sha }}
       - name: The capture build for the simulators
-        if: runner.environment == 'github-hosted'
-        timeout-minutes: 20
+        if: runner.environment == 'github-hosted' && needs.owed.outputs.sim != '0' && steps.made.outputs.cache-hit != 'true'
+        timeout-minutes: 25
         run: |
           app=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane sim | tail -1)
-          mkdir -p build/shots-sim-app && ditto -c -k --keepParent "$app" build/shots-sim-app/capture.zip
+          mkdir -p build/shots-sim-app && ditto "$app" "build/shots-sim-app/$(basename "$app")"
+      - uses: actions/cache/save@v6
+        if: runner.environment == 'github-hosted' && needs.owed.outputs.sim != '0' && steps.made.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: build/shots-sim-app
+          key: shots-sim-${{ github.sha }}
+      - name: Take what is owed
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 60
+        env:
+          WORKER: ${{ matrix.worker }}
+        run: |
+          app=$(find "$PWD/build/shots-sim-app" -maxdepth 1 -name '*.app' 2>/dev/null | head -1)
+          SHOTS_APP_SIM="$app" python3 .engine/fleet-plugin/scripts/shots.py work --worker "$WORKER" --max-minutes 50
+      - name: Publish
+        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
+        run: python3 .engine/fleet-plugin/scripts/shots.py publish
+      # Read by `outcome`. A machine that never comes, or is lost, leaves nothing.
+      - name: Say how it went
+        if: always()
+        env:
+          HOW: ${{ job.status }}
+        run: mkdir -p "$RUNNER_TEMP/said" && echo "$HOW" > "$RUNNER_TEMP/said/mac-${{ strategy.job-index }}"
       - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-said-mac-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/said/mac-${{ strategy.job-index }}
+          retention-days: 3
+          overwrite: true
+
+  # The same code for a real iPhone, unsigned: the bench job (shots/benchjob.py) signs it and takes pictures on the owner's Mac.
+  bench:
+    needs: owed
+    if: ${{ !cancelled() && needs.owed.outputs.bench != '' && needs.owed.outputs.bench != '0' }}
+    runs-on: xcode-27
+    continue-on-error: true
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/.shots-set
+    steps:
+      - uses: actions/checkout@v7
+        if: runner.environment == 'github-hosted'
+      - uses: actions/checkout@v7
         if: runner.environment == 'github-hosted'
         with:
-          name: shots-sim
-          path: build/shots-sim-app/capture.zip
-          retention-days: 3
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: |
+            fleet-plugin
+            .github/actions
+          persist-credentials: false
+      - uses: ./.engine/.github/actions/select-xcode
+        if: runner.environment == 'github-hosted'
+      - uses: actions/setup-python@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
       - name: The capture build for the bench
         if: runner.environment == 'github-hosted'
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: |
           app=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane ios | tail -1)
           mkdir -p build/bench && ditto -c -k --keepParent "$app" build/bench/capture.zip
@@ -242,78 +309,28 @@ jobs:
           name: shots-ios
           path: build/bench/capture.zip
           retention-days: 14
-
-  # A job for each device, side by side (GitHub runs five Mac jobs at once). Each publishes its own pictures.
-  sim:
-    needs: [owed, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.owed.outputs.shards != '[]' }}
-    runs-on: xcode-27
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        include: ${{ fromJSON(needs.owed.outputs.shards) }}
-    permissions:
-      contents: write
-    env:
-      SHOTS_HOME: ${{ github.workspace }}/.shots-set
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7
-        if: runner.environment == 'github-hosted'
-      - uses: actions/checkout@v7
-        if: runner.environment == 'github-hosted'
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .engine
-          sparse-checkout: |
-            fleet-plugin
-            .github/actions
-          persist-credentials: false
-      - uses: ./.engine/.github/actions/select-xcode
-        if: runner.environment == 'github-hosted'
-      - uses: actions/setup-python@v7
-        if: runner.environment == 'github-hosted'
-        with:
-          python-version: '3.12'
-      - name: Set up
-        if: runner.environment == 'github-hosted'
-        run: |
-          python3 .engine/fleet-plugin/scripts/shots.py setup
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)
-          echo "::add-mask::$auth"
-          {
-            echo "GIT_CONFIG_COUNT=1"
-            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
-            echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
-          } >> "$GITHUB_ENV"
-          python3 .engine/fleet-plugin/scripts/shots.py pull
-      - uses: actions/download-artifact@v8
-        if: runner.environment == 'github-hosted'
-        with:
-          name: shots-sim
-          path: build/shots-sim-app
-      - name: One device, in a simulator
-        if: runner.environment == 'github-hosted'
-        timeout-minutes: 60
+      # Read by `outcome`. A machine that never comes, or is lost, leaves nothing.
+      - name: Say how it went
+        if: always()
         env:
-          SHAPE: ${{ matrix.shape }}
-          PART: ${{ matrix.part }}
-        run: |
-          (cd build/shots-sim-app && ditto -x -k capture.zip .)
-          SHOTS_APP=$(ls -d "$PWD"/build/shots-sim-app/*.app | head -1) \
-            python3 .engine/fleet-plugin/scripts/shots.py run --lane sim --shape "$SHAPE" --part "$PART" --max-minutes 50
-      - name: Publish
-        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
-        run: python3 .engine/fleet-plugin/scripts/shots.py publish
+          HOW: ${{ job.status }}
+        run: mkdir -p "$RUNNER_TEMP/said" && echo "$HOW" > "$RUNNER_TEMP/said/bench"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-said-bench
+          path: ${{ runner.temp }}/said/bench
+          retention-days: 3
+          overwrite: true
 
-  mac:
-    needs: owed
-    if: ${{ !cancelled() && needs.owed.outputs.mac != '' && needs.owed.outputs.mac != '0' }}
-    runs-on: xcode-27
-    timeout-minutes: 75
+  # A run is red when something is broken, never because GitHub had no Mac to give: 20 runs were, on Dec 30, 2026.
+  outcome:
+    needs: [owed, native, bench]
+    if: >-
+      ${{ !cancelled() && needs.owed.result == 'success'
+      && (needs.owed.outputs.workers != '[]' || needs.owed.outputs.bench != '0') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     permissions:
       contents: write
     env:
@@ -321,39 +338,37 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-        if: runner.environment == 'github-hosted'
       - uses: actions/checkout@v7
-        if: runner.environment == 'github-hosted'
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .engine
-          sparse-checkout: |
-            fleet-plugin
-            .github/actions
+          sparse-checkout: fleet-plugin
           persist-credentials: false
-      - uses: ./.engine/.github/actions/select-xcode
-        if: runner.environment == 'github-hosted'
       - uses: actions/setup-python@v7
-        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
       - name: Set up
-        if: runner.environment == 'github-hosted'
         run: |
           python3 .engine/fleet-plugin/scripts/shots.py setup
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64)
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           {
             echo "GIT_CONFIG_COUNT=1"
             echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
             echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
           } >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: shots-said-*
+          path: ${{ runner.temp }}/said
+          merge-multiple: true
+      - name: Which Macs came, and did any fail
+        env:
+          WORKERS: ${{ needs.owed.outputs.workers }}
+          BENCH: ${{ needs.owed.outputs.bench }}
+        run: |
+          asked=$(jq length <<< "${WORKERS:-[]}")
+          if [ "${BENCH:-0}" != 0 ]; then asked=$((asked + 1)); fi
           python3 .engine/fleet-plugin/scripts/shots.py pull
-      - name: The Mac app
-        if: runner.environment == 'github-hosted'
-        timeout-minutes: 55
-        run: python3 .engine/fleet-plugin/scripts/shots.py run --lane mac --max-minutes 40
-      - name: Publish
-        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
-        run: python3 .engine/fleet-plugin/scripts/shots.py publish
+          python3 .engine/fleet-plugin/scripts/shots.py came --asked "$asked" --said "$RUNNER_TEMP/said"

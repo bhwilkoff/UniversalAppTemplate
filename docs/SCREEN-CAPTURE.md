@@ -78,14 +78,32 @@ The capture build is another app. It is built with `APP_ID_SUFFIX=.shots` and th
 
 `never_built` is required. A file named in `fixtures` changes every native picture's key.
 
-**Who takes them.** `reusable-shots.yml` takes what is owed on a push and once a day, in Mac jobs that
-start only when something is owed: one builds the capture build, one job for each device (more for a device
-that owes over 20 screens) opens it in a simulator, up to four side by side, and one takes the Mac's. Each
-publishes its own, and each line of the log ends with the seconds it took. The open
-iPhone Duo has no lane: GitHub's simulator cannot move its hinge, so those pairs say so. The app's own `shots.yml` says `simulator` outside a comment
-(`env: NATIVE_PICTURES: simulator`), so `mac-runner` never takes that job on the owner's Mac. A lane that
-will not open (no simulator, a build error) uses up no screen's try; after 3 times on one commit it is left
-until the code changes.
+**Who takes them.** `reusable-shots.yml` takes what is owed on a push and once a day, on Macs asked for
+only when something is owed. `mac-runner` never takes these jobs on the owner's Mac: the app's own `shots.yml`
+says `simulator` outside a comment (`env: NATIVE_PICTURES: simulator`). The open iPhone Duo has no lane:
+GitHub's simulator cannot move its hinge, so those pairs say so. A lane that will not open (no simulator, a build error) uses up no screen's try; after 3 times on one
+commit it is left until the code changes.
+
+**Many machines, one list.** GitHub never starts about half of the Mac jobs it is given, and each waits 15 minutes
+first. So a Mac job here never waits for another Mac job, and none has pictures only it can take. `shots.py work
+--worker 2/5` takes its own part of the list, publishes, reads what the others published, and goes on with what they
+left, from the far end. Keep it so: a job for each device loses that device whenever its Mac does not come. At
+most four Macs are asked for: GitHub gives an account five at once, and one it has not started holds a place too, so a
+fifth would leave every other app's build waiting. Android emulators share a list the same way (`--lane android`), on up
+to six Linux machines for each lane, which come at once.
+
+**A missing Mac is not a failure.** The Mac jobs may be absent (`continue-on-error`). Each that ends leaves its result,
+and the last job, `outcome`, reads them (`shots.py came`): one that came and failed turns the run red. One that never came, or was
+lost, leaves the run green with a notice, and `shots.py status --why` gives it as the reason its pictures are still owed.
+
+**Two looks at a screen.** The first photographs it as soon as two frames match, and its words are read while the
+next screen opens. One that lacks its words, or still moves, gets a second, patient look, which waits up to 25 seconds.
+Both are judged by the same rules. A run ends by saying where its time went and how many screens an hour it took;
+read that line before changing anything for speed.
+
+**A quiet Mac.** Spotlight and the hang reporter are among what keeps GitHub's Mac busy when a simulator starts. The lanes switch both off
+there (`quiet`), and never on the owner's Mac. A simulator that stops answering is replaced, and its screens stay owed.
+Two in a row end that machine's part.
 
 **The bench.** `shots.py bench --install` asks every 30 minutes, from 9 AM to 9 PM Mountain, only while
 `mac-runner` is on and the Mac has room. It retakes iPhone pictures that came from a simulator, on the
