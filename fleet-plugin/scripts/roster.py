@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shots_only  # noqa: E402
 import skill_routes  # noqa: E402
 
 ELSEWHERE = re.compile(r"(?:^|/)(?:[^/]*tests?|[^/]*previews?|node_modules|build|fixtures)/|(?:^|/)src/shots/|"
@@ -530,6 +531,9 @@ def source(root, ref="HEAD"):
         length = int(done[at:end].split()[2])
         out[path] = done[end + 1:end + 1 + length].decode(errors="replace")
         at = end + 2 + length
+    # What only the screenshot copy compiles is no screen of the app, and no change to one (Decision 079).
+    if any(path.endswith(".swift") and "SHOTS" in text for path, text in out.items()) and shots_only.proof(str(root), ref)[0]:
+        out = {path: shots_only.shipped(text) if path.endswith(".swift") else text for path, text in out.items()}
     return out
 
 

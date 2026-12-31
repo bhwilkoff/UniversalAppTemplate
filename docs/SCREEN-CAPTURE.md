@@ -88,6 +88,8 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
 - Three failed tries for one version of a screen, an hour and then a day apart, and it is reported, not tried
   again until the code, the route, or the fixture changes.
 - On GitHub, `reusable-shots.yml` checks a pull request and takes pictures on a push and once a day.
+- Code only the capture build compiles skips screen review (Decision 079): `#if SHOTS` blocks and `src/shots/`. Guard the
+  hook itself, the call as well as what it calls; an `#else` that ships anything is reviewed.
 - A merge reviews the branch's pictures (Decision 078). When this Mac has no room to take them, `gh workflow run shots.yml
   --ref BRANCH` takes them on GitHub and keeps them as the `shots-web` artifact; `gh run download` it into `$SHOTS_HOME`.
   Nothing is published from a branch.

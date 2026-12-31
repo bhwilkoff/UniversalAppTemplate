@@ -28,6 +28,7 @@ import common  # noqa: E402
 import compare  # noqa: E402
 import purpose  # noqa: E402
 import screens  # noqa: E402
+import shots_only  # noqa: E402
 import skill_routes  # noqa: E402
 
 PASSED = {"success", "neutral", "skipped"}
@@ -173,7 +174,30 @@ def screen_files(repo, pr, router, changed):
     found = screens.files_of(router, [(f["filename"], f.get("patch") or "", f.get("additions", 0) + f.get("deletions", 0))
                                       for f in changed], whole)
     where = skill_routes.Where(router)
-    return {path: skill for path, skill in found.items() if where(skill)}
+    found = {path: skill for path, skill in found.items() if where(skill)}
+    only = screenshot_copy(repo, pr, [f["filename"] for f in changed if f["filename"] in found and not f.get("previous_filename")])
+    if only:
+        print(f"In the screenshot copy alone, so not reviewed as screens: {screens.names(sorted(only), 8)}.")
+    return {path: skill for path, skill in found.items() if path not in only}
+
+
+def screenshot_copy(repo, pr, paths, root="."):
+    """The changed files the build configuration proves are only in the app's screenshot copy (Decision 079)."""
+    if not paths or repo.lower() not in origin(root):
+        return set()
+    try:
+        base, head = forked(repo, pr), pr["head"]["sha"]
+    except RuntimeError:
+        return set()
+    for sha in (base, head):
+        if subprocess.run(["git", "-C", root, "cat-file", "-e", sha], capture_output=True, timeout=30).returncode:
+            subprocess.run(["git", "-C", root, "fetch", "-q", "origin", sha], capture_output=True, timeout=90)
+    return shots_only.hidden(root, base, head, paths)
+
+
+def origin(root):
+    done = subprocess.run(["git", "-C", root, "remote", "get-url", "origin"], capture_output=True, text=True, timeout=30)
+    return done.stdout.strip().lower().removesuffix(".git")
 
 
 def own_changes(repo, commits):

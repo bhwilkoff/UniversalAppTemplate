@@ -1223,3 +1223,19 @@ full newcomer reading, faults from before the change included: 112 pairs of a sc
   picture, and no finding is open: none on a current picture, and none on the fix list for a screen that has not changed and
   passed since. The last version is the commit in its ship record, or the one that first had the version before this one.
 - A screen with nothing to tap says `Controls: none` in its section, and readers who see a control there still hold it.
+
+## 079 - Code that exists only in an app's screenshot copy skips screen review
+
+**Decision**, the owner's choice of December 30, 2026, asked whether adding screenshot hooks should wait on pictures and
+grading: "Skip it (Recommended)". The option read: "Only code proven to exist just in the screenshot copy of an app skips
+screen review. Normal tests and builds still run."
+
+**How to apply** (`fleet-plugin/scripts/shots_only.py`; the proof is the build configuration, never the author's word):
+
+- Swift: a changed file is left out when what a build without `SHOTS` compiles is the same before and after. That holds
+  only while every committed build setting or command that says `SHOTS` also says `APP_ID_SUFFIX=.shots`, before and after.
+- Android: a file in `src/shots/`, where its module declares `shots` and no build file wires that folder into another
+  build or publishes a `Shots` build.
+- A screen's mark is taken from the same shipped code, so a hook moves no mark.
+- Everything else is reviewed as before: an `#else` that adds code, even code that does nothing, a changed access level,
+  a web hook, a renamed file, and anything that cannot be read for certain.
