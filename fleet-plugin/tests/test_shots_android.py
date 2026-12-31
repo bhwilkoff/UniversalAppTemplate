@@ -147,6 +147,22 @@ class Capture(unittest.TestCase):
                 cli.run(app, "android", make_lane=away)
         self.assertEqual(cli.store.Set(app.folder).manifest.get("lanes", {}), {})
 
+    # MEASURES (function): the capture build of a Firebase app builds, and holds none of the real project's values
+    # IF RED (2): fix it; the build fails on GitHub, or the screenshot copy writes to the real backend
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        data["client"] = [client]` -> `        pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_firebase_is_invented
+    def test_firebase_is_invented(self):
+        (self.tmp / "app").mkdir(parents=True, exist_ok=True)
+        file = self.tmp / "app" / "google-services.json"
+        client = {"client_info": {"mobilesdk_app_id": "real-app", "android_client_info": {"package_name": "com.a.b"}},
+                  "api_key": [{"current_key": "real-key"}], "oauth_client": [{"client_id": "real-oauth", "client_type": 3}]}
+        file.write_text(json.dumps({"project_info": {"project_id": "real-project"}, "client": [client, client]}))
+        android.invented_services(self.tmp, "com.a.b.shots")
+        text = file.read_text()
+        self.assertNotIn("real-", text)
+        clients = json.loads(text)["client"]
+        self.assertEqual([c["client_info"]["android_client_info"]["package_name"] for c in clients], ["com.a.b.shots"])
+
 
 if __name__ == "__main__":
     unittest.main()
