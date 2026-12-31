@@ -15,6 +15,7 @@
     shots.py due --lane L                   how many pictures a run of the lane would take now
     shots.py build --lane sim|mac|ios|tvos      the capture build a lane opens, proven; prints where it is (on GitHub)
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
+    shots.py looked SCREEN                  a television's picture was looked at and shows only the app: it may be published
     shots.py status [--why]                 current, stale, refused, and never, for each device
     shots.py sheet SCREEN                   the contact sheet of one screen
     shots.py pull | publish                 the set, from and to the app's `screens` branch
@@ -445,8 +446,12 @@ def capture(app, set_, taker, todo, commit, end, tally):
                   if r["shape"] == shape and r["surface"] != surface and r.get("file") and alike(r["surface"]) != alike(surface)]
         reason = verify.judge(picture, words, shape=shape, expect=route(pair)["expect"], never_says=never, private=private,
                               public=public, others=others, errors=errors)
-        if not reason and strangers:
+        if bench and verify.DIALOG.search(words):
+            reason, taker.dialog = "a system dialog is on the screen", True
+        elif not reason and strangers:
             reason = verify.stranger(words, public)
+        if reason and bench:        # the reason is published, and a real screen's words can name what is in the house
+            reason = reason.partition(", it says")[0]
         if reason == "private" or (reason and strangers):       # nothing refused from a real device is set aside to look at
             Path(picture).unlink(missing_ok=True)
         return reason
@@ -475,7 +480,7 @@ def capture(app, set_, taker, todo, commit, end, tally):
         else:
             set_.keep(surface, shape, webp, key=key, commit=commit, source=taker.source + (", still moving" if moving else ""),
                       build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture))
-        if bench:
+        if bench and not getattr(taker, "unseen", False):
             set_.get(surface, shape)["screened"] = verify.SCREENING
         tally["kept"] += 1
         print(f"kept     {surface} | {shape} [{took:.0f}s]", flush=True)
@@ -699,6 +704,16 @@ def came(app, asked, said):
     return 1 if failed else 0
 
 
+def looked(app, surface, shape):
+    """Somebody looked at a television's picture and it shows only the app. Nothing else publishes it."""
+    set_ = store.Set(app.folder)
+    row = set_.get(surface, shape or "Apple TV")
+    if not row or not row.get("file"):
+        raise RuntimeError(f"there is no picture of {surface} to have looked at")
+    row["screened"] = verify.SCREENING
+    set_.save()
+
+
 def publish(app):
     set_ = store.Set(app.folder)
     if not any(r.get("file") for r in set_.manifest["pairs"].values()):
@@ -714,7 +729,7 @@ def publish(app):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
-                                            "publish", "bench", "kinds", "add"])
+                                            "publish", "bench", "kinds", "add", "looked"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -822,6 +837,8 @@ def main(argv=None):
         elif a.command == "pull":
             head = store.pull(app.folder, app.url, this_code(app))
             print(f"Read {head[:10]}." if head else "Nothing is published yet.")
+        elif a.command == "looked":
+            looked(app, a.screen, a.shape)
         elif a.command == "publish":
             publish(app)
         return 0

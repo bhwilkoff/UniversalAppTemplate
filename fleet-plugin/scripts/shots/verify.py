@@ -99,6 +99,7 @@ def judge(picture, words, *, shape, expect, never_says=(), private=(), public=""
 NOT_SEALED = "this lane is not photographed: it is neither a machine made for the run nor a bench device"
 OTHERS = re.compile(r"share|picker|choos|contact|message|mail|notif|account|people|person|friend|member|roster|student|invit|"
                     r"sign.?in|log.?in|import|attach|photo|librar|profile|feed|inbox|chat|comment|follow|repl(?:y|ies)", re.I)
+DIALOG = re.compile(r"don.?t allow", re.I)       # a permission dialog, which stays over whatever is opened next
 SYSTEM_WORDS = ("airdrop", "add to contacts", "edit actions", "suggestions", "recents")     # only the system writes these
 NAME = re.compile(r"\b[A-Z][a-z]+(?:[ \t]+[A-Z]\.?)?[ \t]+[A-Z][a-z]+\b")
 REAL_SINCE = 1798686000      # December 30, 2026, about 8 PM Mountain: a real device's picture from then on must be screened
@@ -116,6 +117,8 @@ def stranger(words, public):
     """Why a real device's picture may hold someone else, or None: a word only the system writes, or a name that is nowhere in
     the app's code and invented data. A misread refuses, which only leaves the screen to GitHub's simulators."""
     known = " ".join(public.split()).lower()
+    if DIALOG.search(words):
+        return "a system dialog is on the screen"
     for word in SYSTEM_WORDS:
         if word in words.lower() and word not in known:
             return "it shows what the system draws"

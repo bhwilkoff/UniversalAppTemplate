@@ -655,6 +655,8 @@ class TvLane(DeviceLane):
     left alone, one that was off is turned off again, and the capture build is removed."""
 
     kind = platform = "tvos"
+    unseen = True       # nothing says which app is in front of a television, so a person looks before a picture is published
+    dialog = False
 
     def __init__(self, root, config, device=None):
         super().__init__(root, config, device or os.environ.get("SHOTS_TV", "atv"))
@@ -679,6 +681,8 @@ class TvLane(DeviceLane):
             raise
 
     def launch(self, env):
+        if self.dialog:
+            raise Worn(f"a system dialog is on {self.device}, and it takes no more until the capture build is removed")
         if self.atv.power_state() != "on":
             raise Worn(f"{self.device} is no longer on: someone turned it off, so it takes no more")
         return super().launch(env)

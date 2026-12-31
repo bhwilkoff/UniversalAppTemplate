@@ -470,6 +470,15 @@ class Television(Case):
             lane.launch({})
 
 
+    # MEASURES (function): a picture with a permission dialog over the app is never kept from a real screen
+    # IF RED (1): stop the lane; a system dialog would be published as the app's screen
+    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `DIALOG = re.compile(r"don.?t allow", re.I)` -> `DIALOG = re.compile(r"no dialog", re.I)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_a_permission_dialog_is_refused
+    def test_a_permission_dialog_is_refused(self):
+        said = "Saturday matinee Play Allow Archive Watch to access your microphone? Don\u2019t Allow Allow"
+        self.assertEqual(verify.stranger(said, "Saturday matinee Play"), "a system dialog is on the screen")
+
+
 class Stale(Case):
     # MEASURES (function): a change to tools/shots.json that changes no screen's route leaves every picture current, and a checkout
     #   behind origin says so before it calls pictures stale

@@ -159,6 +159,11 @@ whether it is on, stops when someone turns it off, and at the end closes and rem
 it woke. Screens are asked for in dark. It is a real device, so the rules under "What a real device may photograph" hold:
 a screen the app draws itself, with invented data, says `"real": true` in its `tvos` route.
 
+**Look at every television picture before it is published.** Nothing on tvOS says which app is in front, and on the first
+run (Dec 31, 2026) two kept pictures were the home screen and seven had a microphone dialog over the right words. A picture
+of a television is published only after `shots.py looked SCREEN`; `publish` drops the rest. A dialog's words now refuse the
+picture and end the run. A screen that asks for a permission in the capture build is a fault in the capture build.
+
 ## Android
 
 `shots.py run --lane android` (phone, sideways, and the same phone made a tablet) and `--lane androidtv`, from
