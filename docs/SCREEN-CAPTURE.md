@@ -73,6 +73,8 @@ The capture build is another app. It is built with `APP_ID_SUFFIX=.shots` and th
 - the project appends `$(APP_ID_SUFFIX)` to every bundle id;
 - under `SHOTS` the app holds no address of its real server, answers every request from invented data,
   reads and writes no keychain, and honors `APP_NOW`, `APP_LANDSCAPE`, `APP_SIGNED_OUT`, and `APP_SHOW`;
+- the engine writes `UIRequiresFullScreen` into the built iPhone and iPad app, or an iPad never turns sideways (the build
+  setting for it reaches only a project that generates its Info.plist);
 - the engine reads the built product first, and refuses it when its id does not end in `.shots`, when it
   holds a word of `never_built`, or when it is signed with an entitlement that reaches a person's data.
 

@@ -127,8 +127,7 @@ def build(root, config, kind):
     extra = ["ARCHS=arm64", "ONLY_ACTIVE_ARCH=NO"] if kind == "sim" else []
     command = ["xcodebuild", "build", "-project", apple["project"], "-scheme", apple["scheme"], "-destination", destination,
                "-derivedDataPath", str(derived), "-configuration", "Debug", "APP_ID_SUFFIX=.shots",
-               "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SHOTS", "CODE_SIGN_ENTITLEMENTS=", "CODE_SIGNING_ALLOWED=NO",
-               "INFOPLIST_KEY_UIRequiresFullScreen=YES", *extra]
+               "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SHOTS", "CODE_SIGN_ENTITLEMENTS=", "CODE_SIGNING_ALLOWED=NO", *extra]
     with open(log, "w") as out:
         done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.STDOUT, timeout=2400)
     if done.returncode:
@@ -138,7 +137,18 @@ def build(root, config, kind):
     named = [a for a in apps if a.stem == apple.get("product", apple["scheme"])]
     if not named:
         raise RuntimeError(f"no {apple['scheme']}.app was built")
+    if kind != "mac":
+        full_screen(named[0])
     return named[0]
+
+
+def full_screen(app):
+    """An iPad app that shares the screen is never turned when it asks. Written into the built app, because the
+    `INFOPLIST_KEY_` build setting reaches only a project that generates its Info.plist (GENERATE_INFOPLIST_FILE)."""
+    path = Path(app) / "Info.plist"
+    data = plistlib.loads(path.read_bytes())
+    data["UIRequiresFullScreen"] = True
+    path.write_bytes(plistlib.dumps(data, fmt=plistlib.FMT_BINARY))
 
 
 class Reader:
