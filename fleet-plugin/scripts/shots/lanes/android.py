@@ -144,6 +144,27 @@ def fetch(root, into):
     raise Away("GitHub has no capture APK for this code yet")
 
 
+def invented_services(folder, ident):
+    """Firebase's config for the capture build: the app's own shape, its id, and invented values.
+    The real file names no `.shots` id, so the build fails; and the copy must not reach the real project."""
+    for path in Path(folder, "app").rglob("google-services.json"):
+        data = json.loads(path.read_text())
+        made = {"project_number": "0" * 12, "project_id": "shots-invented", "storage_bucket": "shots-invented.appspot.com",
+                "firebase_url": "https://shots-invented-default-rtdb.firebaseio.com"}
+        data["project_info"] = {key: made.get(key, "invented") for key in data["project_info"]}
+        client = data["client"][0]
+        client["client_info"] = {"mobilesdk_app_id": "1:" + "0" * 12 + ":android:" + "0" * 16,
+                                 "android_client_info": {"package_name": ident}}
+        client["api_key"] = [{"current_key": "AIza" + "0" * 35}]
+        others = client.get("services", {}).get("appinvite_service", {}).get("other_platform_oauth_client", [])
+        for oauth in client.get("oauth_client", []) + others:
+            oauth["client_id"] = "0" * 12 + "-invented.apps.googleusercontent.com"
+            if "android_info" in oauth:
+                oauth["android_info"] = {"package_name": ident, "certificate_hash": "0" * 40}
+        data["client"] = [client]
+        path.write_text(json.dumps(data))
+
+
 def build(root, config, into=None):
     """The capture APK of HEAD: SHOTS_APP when a job made it, else built on GitHub, else fetched from GitHub."""
     if os.environ.get("SHOTS_APP"):
@@ -158,6 +179,7 @@ def build(root, config, into=None):
         script = Path(tempfile.mkdtemp()) / "shots.gradle"
         script.write_text(INIT)
         task, extra = "assembleDebug", ["--init-script", str(script)]
+    invented_services(folder, capture_id(config))      # GitHub's checkout only; thrown away after
     log = Path(root) / "build" / "shots-apk.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     began = time.time()
