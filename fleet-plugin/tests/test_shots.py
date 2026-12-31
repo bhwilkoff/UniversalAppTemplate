@@ -439,6 +439,7 @@ class Run(Case):
     # IF RED (2): hold the merge; a branch's pictures would have none from the same system to stand beside
     # SEEN RED: fleet-plugin/scripts/shots.py: `old.pairs = [p for p in old.pairs if (p["surface"], p["shape"]) in changed]` -> `old.pairs = []`
     # SEEN RED: fleet-plugin/scripts/shots.py: `        row.pop("file")` -> `        pass`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `    with_pillow()       # it may start this command again` -> `    pass                # it may start this command again`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_the_base_is_pictured
     def test_the_base_is_pictured_for_the_screens_a_commit_changed(self):
         app = self.app(CONFIG)
@@ -449,6 +450,10 @@ class Run(Case):
             drawn = store.Set(app.folder)
             drawn.get("view home", "web, 375 wide")["source"] = "a picture published from elsewhere"
             drawn.save()
+            # A CI runner's first Python has no Pillow, and the command starts again: nothing may be dropped before that.
+            with mock.patch.object(cli, "with_pillow", side_effect=SystemExit), self.assertRaises(SystemExit):
+                cli.earlier(cli.App(app.root), "HEAD~1", make_lane=Fake)
+            self.assertIn("file", store.Set(app.folder).get("view home", "web, 375 wide"))
             cli.earlier(cli.App(app.root), "HEAD~1", make_lane=Fake)
         self.assertNotIn("elsewhere", store.Set(app.folder).get("view home", "web, 375 wide")["source"])
         rows = store.Set(app.folder / "before").manifest["pairs"]

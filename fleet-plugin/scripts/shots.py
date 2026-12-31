@@ -127,6 +127,7 @@ def earlier(app, base, max_minutes=18, make_lane=None):
     """The screens this commit changed, as `base` draws them, taken here into the app's `before` set, so that a merge compares
     two pictures one system drew. The routes and the stand-in server are this commit's. A changed screen whose picture now
     was drawn on another system (a published one, which the run above had no reason to take again) is taken again too."""
+    with_pillow()       # it may start this command again under another Python, so it comes before anything is changed
     at = app.git("merge-base", base, "HEAD")
     if not at:
         raise RuntimeError(f"git knows no commit that {base} and this one share")
