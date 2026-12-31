@@ -187,6 +187,10 @@ class SimLane(Native):
 
     kind = "sim"
 
+    @property
+    def sealed(self):
+        return verify.github_hosted()
+
     def open(self):
         if not os.environ.get("GITHUB_ACTIONS"):
             raise RuntimeError("simulators run on GitHub only, never on the owner's Mac")
@@ -266,6 +270,10 @@ class MacLane(Native):
 
     kind = "mac"
 
+    @property
+    def sealed(self):
+        return verify.github_hosted()
+
     def open(self):
         if not os.environ.get("GITHUB_ACTIONS"):
             raise RuntimeError("the Mac pictures are taken on GitHub, so no window opens on the owner's screen")
@@ -310,6 +318,7 @@ class DeviceLane(Native):
     the app's own tools/bench.py, tools/apple_device.py, and tools/devlease.py."""
 
     kind = "ios"
+    sealed = False      # a phone's screenshot holds whatever is on the phone
 
     def __init__(self, root, config, device="iphone"):
         super().__init__(root, config)

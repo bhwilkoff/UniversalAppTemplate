@@ -135,3 +135,13 @@ keys are for the TV.
 - On GitHub the daily run, or one started by hand, takes what is still owed in Linux emulators.
 - Words come from `uiautomator`, only from the capture build's own nodes. A screen that never rests (video) is
   read from the picture, on the Mac only.
+
+## Real devices are not photographed
+
+A screenshot of a phone, tablet, or TV holds whatever is on it: the share sheet and the people it suggests, pickers,
+account choosers, notifications, the keyboard's words, permission questions, the home screen, another app. A published
+picture showed an owner's contacts, and Do Not Disturb does not cover most of that list. So `shots.py run` takes a picture
+only from a lane that says it is `sealed`, meaning the whole screen is made for the run: GitHub's simulators, emulators,
+and Mac, or the headless browser. A lane that says nothing is refused before it touches a device, and publishing drops a
+real device's picture taken after the rule. The bench lanes take nothing until one can prove its frame holds only the app
+(for example, the capture build drawing its own window to a file, which cannot include what the system draws).
