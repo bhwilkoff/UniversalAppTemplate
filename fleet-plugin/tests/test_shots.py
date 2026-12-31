@@ -521,7 +521,7 @@ class Workers(unittest.TestCase):
 
     # MEASURES (function): when GitHub starts one Mac of three, that one still takes every owed screen, each once
     # IF RED (2): hold the merge; a device's screens would wait a day for a Mac that never came
-    # SEEN RED: fleet-plugin/scripts/shots.py: `return others[0][-HELP:] if others else []` -> `return []`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `if parts[other])[-HELP:]` -> `if parts[other])[:0]`
     def test_a_worker_alone_takes_what_the_others_never_did(self):
         took = []
         while todo := cli.share(self.app, None, "sim", "2/3", now=took[-1][1] if took else None):
@@ -540,16 +540,29 @@ class Workers(unittest.TestCase):
         self.done = set(self.names(self.app.pairs))
         self.assertEqual(cli.workers(self.app, None), [])
 
-    # MEASURES (function): two workers that both came start on different screens, and one that helps starts at the far end
+    # MEASURES (function): two workers on one device take different screens, and one that helps starts at the far end
     # IF RED (2): hold the merge; two Macs would spend their minutes on the same screens
-    # SEEN RED: fleet-plugin/scripts/shots.py: `return others[0][-HELP:] if others else []` -> `return others[0][:HELP] if others else []`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `if parts[other])[-HELP:]` -> `if parts[other])[:HELP]`
     def test_workers_side_by_side_do_not_take_the_same_screens(self):
-        first, second = (self.names(cli.share(self.app, None, "sim", f"{k}/2")) for k in (1, 2))
+        first, second = (self.names(cli.share(self.app, None, "sim", f"{k}/2", now="iPhone")) for k in (1, 2))
         self.assertFalse(set(first) & set(second))
-        self.done = {n for n in self.names(self.app.pairs) if n[1] != "iPhone"}        # the second has none of its own left
-        own, helping = (self.names(cli.share(self.app, None, "sim", f"{k}/2")) for k in (1, 2))
+        self.done = set(second)                                 # the second has none of its own left
+        own, helping = (self.names(cli.share(self.app, None, "sim", f"{k}/2", now="iPhone")) for k in (1, 2))
         self.assertEqual(len(helping), cli.HELP)
         self.assertFalse(set(own[:len(own) - cli.HELP]) & set(helping))
+
+    # MEASURES (function): three Macs start on three devices, and each finishes its device before it starts another
+    # IF RED (2): hold the merge; a Mac would spend 16 minutes starting a second simulator that another Mac has running
+    # SEEN RED: fleet-plugin/scripts/shots.py: `(now, kinds[(k - 1) % len(kinds)])` -> `(kinds[0],)`
+    def test_a_worker_stays_with_one_device(self):
+        starts = [{shape for _, shape in self.names(cli.share(self.app, None, "sim", f"{k}/3"))} for k in (1, 2, 3)]
+        self.assertEqual(sorted(map(sorted, starts)), [["Duo closed"], ["iPad"], ["iPhone"]])
+        took = []
+        while todo := cli.share(self.app, None, "sim", "2/3", now=cli.device(took[-1][1]) if took else None):
+            took += self.names(todo)
+            self.done.update(took)
+        turns = [a[1] for a, b in zip(took, took[1:] + [("", "")]) if a[1] != b[1]]
+        self.assertEqual(len(turns), 3)
 
 
 @unittest.skipUnless(Image, "Pillow is not installed")
@@ -782,8 +795,11 @@ class Run(Case):
         app = self.app(CONFIG)
         app.pairs.sort(key=lambda p: p["surface"] != "view about")
         with mock.patch.object(cli, "owed", side_effect=lambda app, *_, **__: list(app.pairs)):
-            kept, _ = cli.run(app, "web", make_lane=Crashes)
-        self.assertGreater(kept, 0)
+            try:
+                kept, _ = cli.run(app, "web", make_lane=Crashes)
+            except RuntimeError as err:
+                kept = str(err)
+        self.assertEqual(kept, 2)
 
     # MEASURES (function): a sheet that shows the screen it lies on does not stop the whole run
     # IF RED (2): hold the merge; which screen came first would decide whether a run keeps anything
