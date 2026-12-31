@@ -41,9 +41,13 @@ public class Win {
     }
     function Words($h) {
         $said = New-Object System.Collections.Generic.List[string]
+        $win = [System.Windows.Automation.AutomationElement]::FromHandle($h).Current.BoundingRectangle
         foreach ($e in (Elements $h)) {
             $c = $e.Current
             if ($c.IsOffscreen) { continue }
+            # What is scrolled out of the window is not in the picture, though Avalonia calls it on screen.
+            $at = $c.BoundingRectangle
+            if (-not $at.IsEmpty -and ($at.Top -ge $win.Bottom -or $at.Bottom -le $win.Top)) { continue }
             $texts = @($c.Name)
             $v = $null
             if ($e.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$v)) { $texts += $v.Current.Value }
