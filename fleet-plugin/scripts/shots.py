@@ -222,22 +222,29 @@ def workers(app, set_, lane=None):
     return [f"{k}/{n}" for k in range(1, n + 1)]
 
 
-def share(app, set_, lane, worker, tried=(), now=None):
+def share(app, set_, lane, worker, tried=(), now=None, used=()):
     """The next screens for one of several workers on one list, so that a worker GitHub never started loses nothing.
 
-    Starting a second simulator on one Mac took 16 minutes, and the first took 3, so each worker starts with a kind of device of
-    its own and stays with it (`now`, the one that is started) while anything is owed there. Workers on one device each take their
-    own part of its list, then the end of another's. The parts are cut from the whole list, which is the same for every worker."""
+    Starting a second simulator on one Mac took 16 minutes, and the first took 3, so each worker stays with its device (`now`,
+    the one that is started) while anything is owed there. An iPad simulator does not start at all on a Mac that has already run
+    another device (`used`), so a fresh Mac takes the iPad first and a used one leaves it. The last of several workers, which
+    starts with the Mac app, takes another device when there is one, so that an iPad that starts nowhere holds nothing else back.
+    Workers on one device each take their own part of its list, then the end of another's. The parts are cut from the whole list,
+    which is the same for every worker."""
+    used = set(used) | ({now} if now else set())
     k, n = (int(x) for x in worker.split("/"))
     every = [p for p in app.pairs if p["shape"] in LANES[lane]]
     left = collections.defaultdict(list)
     for pair in owed(app, set_, lane):
         if (pair["surface"], pair["shape"]) not in tried:
             left[device(pair["shape"])].append(pair)
+    if (used and now != "iPad") or (not used and k == n > 1 and len(left) > 1):
+        left.pop("iPad", None)
     if not left:
         return []
     kinds = list(dict.fromkeys(device(shape) for shape in LANES[lane] if any(p["shape"] == shape for p in every)))
-    kind = next((d for d in (now, kinds[(k - 1) % len(kinds)]) if left.get(d)), None) or max(left, key=lambda d: len(left[d]))
+    first, own = now if used else "iPad", kinds[(k - 1) % len(kinds)]
+    kind = next((d for d in (first, own) if left.get(d)), None) or max(left, key=lambda d: len(left[d]))
     line = sorted((p for p in every if device(p["shape"]) == kind), key=lambda p: LANES[lane].index(p["shape"]))
     part = {(p["surface"], p["shape"]): i * n // len(line) + 1 for i, p in enumerate(line)}
     parts = collections.defaultdict(list)
@@ -264,22 +271,34 @@ def owed(app, set_, lane, only=None, again=False, shape_only=None):
     return sorted(out, key=lambda p: LANES[lane].index(p["shape"]))        # one device after another: starting one takes minutes
 
 
+def leaves_ipad(app, set_, lane, tried=()):
+    """Say so when a used Mac stops with iPad pictures still owed: they are a fresh Mac's."""
+    count = sum(device(p["shape"]) == "iPad" and (p["surface"], p["shape"]) not in tried for p in owed(app, set_, lane))
+    if count:
+        print(f"left for a fresh Mac  {count} iPad pictures: an iPad simulator does not start on a Mac that has run another device", flush=True)
+    return count
+
+
 def tallied(kept, refused, lane, seconds):
     """A refused picture is work still owed, so the rate counts only the kept ones."""
     return f"{kept} kept, {refused} refused on the {lane} lane, {kept * 3600 / seconds:.0f} kept an hour."
 
 
-def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape_only=None, worker=None, send=None):
+def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape_only=None, worker=None, send=None, used=None):
     """Take what is owed. Returns (kept, refused). A `worker` takes its share of it, calls `send` to publish that and read what
-    the others published, and goes on until nothing is owed."""
+    the others published, and goes on until nothing is owed it can take. `used` holds the devices this machine has run, over
+    all its lanes."""
     with_pillow()
     if lane not in LANES:
         raise RuntimeError(f"the {lane} lane is not built yet. Built: {', '.join(LANES)}")
     set_ = store.Set(app.folder)
     set_.prune([(p["surface"], p["shape"]) for p in app.pairs])
-    todo = share(app, set_, lane, worker) if worker else owed(app, set_, lane, only, again, shape_only)
+    used = set() if used is None else used
+    todo = share(app, set_, lane, worker, used=used) if worker else owed(app, set_, lane, only, again, shape_only)
     if not todo:
         set_.save()
+        if worker and leaves_ipad(app, set_, lane):
+            return 0, 0
         print(f"{app.name}: nothing is owed on the {lane} lane.")
         for pair, state, why in standing(app, set_):
             if state == "stale" and pair["shape"] in LANES[lane]:
@@ -333,7 +352,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
         print(f"the {lane} lane opened in {time.time() - began:.0f}s")
         control(app, taker, todo, lane)
         while todo:
-            for _, screens in itertools.groupby(todo, key=lambda p: device(p["shape"])):
+            for kind, screens in itertools.groupby(todo, key=lambda p: device(p["shape"])):
+                used.add(kind)
                 capture(app, set_, taker, list(screens), commit, end, tally)
             tried.update((p["surface"], p["shape"]) for p in todo)
             if time.time() > end:
@@ -343,7 +363,9 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
                 break
             send()
             set_ = store.Set(app.folder)
-            todo = share(app, set_, lane, worker, tried, device(todo[-1]["shape"]))
+            todo = share(app, set_, lane, worker, tried, device(todo[-1]["shape"]), used)
+            if not todo:
+                leaves_ipad(app, set_, lane, tried)
     finally:
         opened.__exit__(None, None, None)
         spent = getattr(taker, "spent", {})
@@ -482,10 +504,10 @@ def capture(app, set_, taker, todo, commit, end, tally):
 
 
 def work(app, worker, max_minutes, only=None):
-    """One GitHub machine's part of a lane. With none named, a Mac's part of the simulator and Mac pictures: the last worker
-    starts with the Mac app, and the others end with it."""
+    """One GitHub machine's part of a lane. With none named, a Mac's part of the simulator and Mac pictures: the last of
+    several workers starts with the Mac app, and the others end with it."""
     k, n = (int(x) for x in worker.split("/"))
-    end, total, wrong = time.time() + max_minutes * 60, collections.Counter(), []
+    end, total, wrong, used = time.time() + max_minutes * 60, collections.Counter(), [], set()
 
     def send():
         try:
@@ -496,10 +518,10 @@ def work(app, worker, max_minutes, only=None):
             print(f"not published now: {err}")
             store.pull(app.folder, app.url)
 
-    for lane in [only] if only else ["mac", "sim"] if k == n else ["sim", "mac"]:
+    for lane in [only] if only else ["mac", "sim"] if k == n > 1 else ["sim", "mac"]:
         store.pull(app.folder, app.url)
         try:
-            kept, refused = run(app, lane, max_minutes=max(1, (end - time.time()) / 60), worker=worker, send=send)
+            kept, refused = run(app, lane, max_minutes=max(1, (end - time.time()) / 60), worker=worker, send=send, used=used)
             total.update(kept=kept, refused=refused)
         except (RuntimeError, OSError, subprocess.SubprocessError) as err:
             if not getattr(err, "over", False):         # a worn-out machine is GitHub's, and what it left is still owed

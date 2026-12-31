@@ -92,8 +92,10 @@ most four Macs are asked for: GitHub gives an account five at once, and one it h
 fifth would leave every other app's build waiting. Android emulators share a list the same way (`--lane android`), on up
 to six Linux machines for each lane, which come at once.
 
-Each Mac starts with a kind of device of its own and stays with it while anything is owed there. On one Mac the first
-simulator took 3 minutes to start, and a second one after it took 16.
+Each Mac stays with its device while anything is owed there: on one Mac the first simulator took 3 minutes to start, and a
+second one after it took 16. An iPad simulator does not start at all on a Mac that has run another device (four Macs of two apps,
+17 to 21 minutes each, Dec 30, 2026), so every fresh Mac takes the iPad first and a used one stops with the iPad still owed.
+The last Mac asked for starts with the Mac app and the other devices, so an iPad that starts nowhere holds nothing else back.
 
 **A missing Mac is not a failure.** GitHub gives up on a job 15 minutes after it asked for a Mac, and the run is then red,
 whatever `continue-on-error` says. So after 13 minutes the workflow takes back each Mac job that has not started (`withdraw`): the run
