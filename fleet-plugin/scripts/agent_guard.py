@@ -6,7 +6,9 @@ PreToolUse on Agent denies a launch when
   2. it is a fork (which always inherits) from a session not on Sonnet or Haiku;
   3. it would be one more Fable, or Opus, than this machine allows at once;
   4. it comes from inside a Fable agent;
-  5. this Mac is short of memory, swap, disk, or processor time (mac/devlease.py).
+  5. this Mac is short of memory, swap, disk, or processor time (mac/devlease.py);
+  6. it names a model other than the one a fleet agent's definition fixes;
+  7. it would run Opus on anything but fleet:designer or fleet:debugger.
 
 The same script, on SubagentStart, SubagentStop, PostToolUse, PostToolUseFailure,
 and PermissionDenied, keeps the count in ~/.humanshaped/fleet/agents/. SubagentStart
@@ -30,10 +32,12 @@ BOUND_TTL = 3 * 3600        # an agent whose stop was never heard
 STOPPED_TTL = 24 * 3600     # kept so a resumed agent is counted again
 # Built-in agents whose model Claude Code itself fixes (sub-agents reference).
 BUILTIN = {"statusline-setup": "sonnet", "claude-code-guide": "haiku", "web-fetch": "haiku"}
-FIX = ("Name the model on the launch (model: sonnet for building, opus for design or a "
-       "twice-failed bug, fable for one hard task, haiku for logs), or use a fixed-model agent: "
-       "fleet:builder, fleet:device, fleet:reviewer, fleet:designer, fleet:debugger, "
-       "fleet:deep, fleet:logs.")
+# The owner's rule: Opus designs, and takes a bug that survived two fixes. Everything else runs on less.
+OPUS_AGENTS = ("fleet:designer", "fleet:debugger")
+FIX = ("Name the model on the launch (model: sonnet for building, fable for one hard task, haiku for "
+       "logs; Opus is only fleet:designer for design and fleet:debugger for a twice-failed bug), or use "
+       "a fixed-model agent: fleet:builder, fleet:device, fleet:reviewer, fleet:test-judge, "
+       "fleet:designer, fleet:debugger, fleet:deep, fleet:logs.")
 
 
 def family(model: str | None) -> str | None:
@@ -186,12 +190,19 @@ def check(data: dict) -> None:
                         f"{model or 'an unknown model'}. {FIX}")
     else:
         model = ti.get("model")
+        fixed = definition_model(agent_type, data.get("cwd") or "")
         if not model or model == "inherit":
-            model = definition_model(agent_type, data.get("cwd") or "")
+            model = fixed
         if not model:
             return deny(f"the launch of {agent_type} names no model. {FIX}")
         if not named_model(model):
             return deny(f"'{model}' does not say which model runs. {FIX}")
+        if agent_type.startswith("fleet:") and fixed and family(model) != family(fixed):
+            return deny(f"{agent_type} runs on {fixed}, and this launch names {model}. Leave the model "
+                        "off, or launch the agent that is made for the job.")
+        if family(model) == "opus" and agent_type not in OPUS_AGENTS:
+            return deny(f"Opus is for design (fleet:designer) and a bug that survived two fixes "
+                        f"(fleet:debugger), not for {agent_type}. {FIX}")
 
     lease = common.devlease()
     short = lease.mac_busy(work="agent")

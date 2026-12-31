@@ -161,8 +161,33 @@ class Launch(Case):
     def test_names_that_say_no_model_are_denied(self):
         for model in ("best", "default", "opusplan", "claude-latest"):
             self.assertIn("does not say which model", self.launch(model=model) or "", model)
-        for model in ("sonnet", "opus", "haiku", "claude-sonnet-5-6", "claude-opus-5-6[1m]"):
+        for model in ("sonnet", "haiku", "claude-sonnet-5-6"):
             self.assertIsNone(self.launch(model=model, tool_use_id=model), model)
+        for model in ("opus", "claude-opus-5-6[1m]"):
+            self.assertIsNone(self.launch("fleet:designer", model, tool_use_id=model), model)
+
+    # MEASURES (feature): a fleet agent moved off its fixed model is refused, so a test judge is not billed as Opus
+    # IF RED (2): fix before merging; the owner's choice of model for each job would not hold
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `family(model) != family(fixed)` -> `False`
+    def test_a_fleet_agent_is_not_moved_to_another_model(self):
+        for agent, model in (("fleet:test-judge", "opus"), ("fleet:test-judge", "haiku"), ("fleet:builder", "fable"),
+                             ("fleet:designer", "sonnet"), ("fleet:logs", "sonnet")):
+            self.assertIn("runs on", self.launch(agent, model) or "", f"{agent} on {model}")
+        self.assertIsNone(self.launch("fleet:test-judge", "sonnet"), "naming the fixed model is fine")
+        self.assertIsNone(self.launch("fleet:builder", "claude-sonnet-5-6", tool_use_id="full"))
+
+    # MEASURES (feature): Opus is refused for any agent but the designer and the debugger, built-in and own agents too
+    # IF RED (2): fix before merging; building and searching would run on the costly model
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `agent_type not in OPUS_AGENTS` -> `False`
+    def test_opus_is_only_the_designer_and_the_debugger(self):
+        folder = self.tmp / ".claude" / "agents"
+        folder.mkdir(parents=True)
+        (folder / "a.md").write_text("---\nname: mine\nmodel: opus\n---\nx\n")
+        for agent, model in (("general-purpose", "opus"), (None, "opus"), ("Explore", "claude-opus-5-6"),
+                             ("Plan", "opus"), ("claude", "opus"), ("mine", None)):
+            self.assertIn("Opus is for design", self.launch(agent, model) or "", f"{agent} on {model}")
+        self.assertIsNone(self.launch("fleet:designer", tool_use_id="d"))
+        self.assertIsNone(self.launch("fleet:debugger", tool_use_id="e"))
 
     def test_a_fable_session_is_the_one_fable_task(self):
         self.assertIn("Fable session", self.launch("fleet:deep", session_model="claude-fable-5-2"))

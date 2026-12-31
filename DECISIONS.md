@@ -1256,3 +1256,15 @@ in a dialog that nobody answered.
 
 **How to apply**: an app whose tests reach `SecItem` puts a store in front of it that the test target swaps for memory.
 No job creates, unlocks, or changes a keychain.
+
+## 081 - The guard holds each model to its job (2026-12-31)
+
+**Decision.** A fleet agent runs on the model its definition fixes. Opus runs only as `fleet:designer` or
+`fleet:debugger`, whatever else asks for it, an app's own agent included. `fleet:designer` judges and writes the plan:
+it edits Markdown only and does not push or merge.
+
+**Why**: in one day designers edited code, waited on CI, and merged, and about ten `fleet:test-judge` runs were moved to
+Opus though the definition says Sonnet. The guard only checked that a model was named.
+
+**How to apply**: leave the model off a fleet agent. Ask `fleet:designer` for a plan and give the plan to
+`fleet:builder`. Forks need no Opus rule: a fork from anything but Sonnet or Haiku is already refused.
