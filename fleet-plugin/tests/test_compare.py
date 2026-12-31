@@ -15,6 +15,7 @@ from helpers import PLUGIN
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
 import compare  # noqa: E402
+from shots import store  # noqa: E402
 import grid  # noqa: E402
 import layout  # noqa: E402
 import purpose  # noqa: E402
@@ -178,6 +179,36 @@ class Change(test_grid.Grid):
         base = self.change()
         self.picture()
         self.assertIsNone(self.held(base, Reader([fault("The title is faint", "yes")])))
+
+    def drawn(self, folder, system, text, ref="HEAD"):
+        """File a set's picture of the screen as the code at a commit has it, drawn on a system."""
+        kept = store.Set(folder)
+        looks = {(p["surface"], p["shape"]): p["look"] for p in grid.survey(self.app, ref)}
+        for device, size in PHONES.items():
+            path = png(self.tmp / f"{system}-{text}-{device}.png", *size, text.encode() + device.encode())
+            kept.keep("PartPane", device, path, key=f"{looks['PartPane', device]}.a.b.1", commit="c", source=f"headless Chrome 1 on {system}",
+                      build="web:local", size=size, words="w", hashed="h")
+        kept.save()
+
+    # MEASURES (function): a picture one system drew is never compared with one another system drew, and the base taken where the branch was is
+    # IF RED (3): stop the release; missing fonts would read as faults the change brought, and hold merges for what nobody changed
+    # SEEN RED: fleet-plugin/scripts/compare.py: `(by is ANY or source[key].system == by)` -> `True`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_compare.py -k test_two_systems
+    def test_two_systems_pictures_are_not_compared(self):
+        base = self.sha()
+        with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "sets")}):
+            branch = self.tmp / "branch"                    # the published set, drawn on a Mac
+            self.drawn(branch, "Darwin", "old")
+            for args in (["init", "-q", "-b", "screens"], ["add", "-A"], ["commit", "-qm", "s"], ["push", "-q", str(self.bare), "screens"]):
+                subprocess.run(["git", *args], cwd=branch, check=True, capture_output=True)
+            self.change()
+            self.drawn(store.home() / "sing", "Linux", "new")
+            reader = Reader([fault("The title is faint", "yes")])
+            self.assertIn("different systems", self.held(base, reader) or "")
+            self.assertEqual(reader.asked, [])
+            self.drawn(store.home() / "sing" / "before", "Linux", "old", base)
+            self.assertIsNone(self.held(base, reader))
+            self.assertTrue(reader.asked)
 
     # MEASURES (function): older findings are added to the fix list once, and the list is written to the base branch
     # IF RED (3): stop the release; an old problem would be let through and then forgotten

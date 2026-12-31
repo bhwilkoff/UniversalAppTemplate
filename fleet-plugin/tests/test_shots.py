@@ -383,6 +383,19 @@ class Run(Case):
         with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "shots")}):
             return cli.App(repo)
 
+    # MEASURES (function): the screens a commit changed are taken as the base drew them, into their own set, and no others
+    # IF RED (2): hold the merge; a branch's pictures would have none from the same system to stand beside
+    # SEEN RED: fleet-plugin/scripts/shots.py: `old.pairs = [p for p in old.pairs if (p["surface"], p["shape"]) in changed]` -> `old.pairs = []`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_the_base_is_pictured
+    def test_the_base_is_pictured_for_the_screens_a_commit_changed(self):
+        app = self.app(CONFIG)
+        (app.root / "index.html").write_text(SITE["index.html"].replace("<body>", "<body>\n"))
+        subprocess.run(["git", "-C", str(app.root), "commit", "-qam", "d"], check=True, env=self.env, timeout=30)
+        with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "shots")}):
+            cli.earlier(cli.App(app.root), "HEAD~1", make_lane=Fake)
+        rows = store.Set(app.folder / "before").manifest["pairs"]
+        self.assertEqual({r["surface"] for r in rows.values() if r.get("file")}, {"view home"})
+
     # MEASURES (feature): a run files each screen that shows its own words and says why another was refused
     # IF RED (3): stop; nothing could be trusted
     # SEEN RED: fleet-plugin/scripts/shots.py: `            if reason:` -> `            if not words:`

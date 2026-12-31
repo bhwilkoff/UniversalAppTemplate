@@ -3,6 +3,7 @@
 
     shots.py setup                          the Python it needs, and the private words it refuses
     shots.py check [--base REF]             every screen of the roster has a route, or exit 1
+    shots.py before --base REF              the screens this commit changed, as REF drew them, taken on this system
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
     shots.py run --lane web|sim|mac|ios [--only NAME] [--max-minutes 20] [--again]
     shots.py due --lane L                   how many pictures a run of the lane would take now
@@ -26,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -116,6 +118,27 @@ class App:
 
     def public(self):
         return "\n".join(self.files.values())
+
+
+def earlier(app, base, max_minutes=18, make_lane=None):
+    """The screens this commit changed, as `base` draws them, taken here into the app's `before` set, so that a merge compares
+    two pictures one system drew. The routes and the stand-in server are this commit's."""
+    at = app.git("merge-base", base, "HEAD")
+    if not at:
+        raise RuntimeError(f"git knows no commit that {base} and this one share")
+    was = {(p["surface"], p["shape"]): p["look"] for p in roster.survey(roster.source(app.root, at))}
+    changed = {(p["surface"], p["shape"]) for p in app.pairs if was.get((p["surface"], p["shape"]), p["look"]) != p["look"]}
+    with tempfile.TemporaryDirectory(prefix="shots-before-") as folder:
+        tree = Path(folder) / app.root.name
+        app.git("worktree", "add", "-q", "--detach", str(tree), at)
+        try:
+            shutil.copytree(app.root / "tools", tree / "tools", dirs_exist_ok=True)
+            old = App(tree)
+            old.folder = app.folder / "before"
+            old.pairs = [p for p in old.pairs if (p["surface"], p["shape"]) in changed]
+            return run(old, "web", max_minutes=max_minutes, make_lane=make_lane) if old.pairs else (0, 0)
+        finally:
+            app.git("worktree", "remove", "--force", str(tree))
 
 
 def lane_of(shape):
@@ -352,7 +375,7 @@ def publish(app):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "shards", "status", "sheet", "pull", "publish", "bench"])
+    parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "before", "shards", "status", "sheet", "pull", "publish", "bench"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -412,6 +435,8 @@ def main(argv=None):
             kept, refused = run(app, a.lane or "web", a.only, a.again, a.max_minutes, shape_only=a.shape, part=a.part)
             if not kept and refused >= 3:       # the browser started and made no picture at all: the engine or the app is broken
                 return 1
+        elif a.command == "before":
+            earlier(app, a.base or "origin/HEAD", a.max_minutes)
         elif a.command == "shards":
             print(json.dumps(shards(app, store.Set(app.folder), a.lane or "sim"), separators=(",", ":")))
         elif a.command == "status":
