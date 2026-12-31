@@ -194,9 +194,9 @@ class Capture(unittest.TestCase):
     def test_why_there_were_no_words(self):
         lane = android.Lane(self.tmp, CONFIG, "android")
         lane.shell = lambda command, **kw: "mCurrentFocus=Window{1 u0 Application Not Responding: com.android.systemui}"
-        with self.assertRaises(android.Sick) as sick:
+        with self.assertRaises(RuntimeError) as sick:
             lane.nothing("")
-        self.assertTrue(sick.exception.over)
+        self.assertTrue(getattr(sick.exception, "over", False), sick.exception)
         lane.shell = lambda command, **kw: "mCurrentFocus=Window{1 u0 com.google.launcher/.Home}"
         with self.assertRaisesRegex(RuntimeError, "not in front, this was: .*launcher"):
             lane.nothing("")
