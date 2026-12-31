@@ -366,6 +366,7 @@ class RealDevices(Case):
     # MEASURES (function): a real device's picture taken after the rule never reaches the public branch, whoever took it
     # IF RED (3): stop publishing
     # SEEN RED: fleet-plugin/scripts/shots/store.py: `                del mine.manifest["pairs"][name]` -> `                pass`
+    @unittest.skipUnless(Image, "Pillow is not installed")
     def test_a_real_devices_new_picture_is_not_published(self):
         self.assertEqual([verify.real_device(s) for s in ("iPhone 12, bench", "Pixel 8, Android 16", "Pixel 8, Android 16, still moving",
                                                           "GitHub, Android emulator, Android 16", "GitHub, iPhone 17 Pro simulator, iOS 27.2",
