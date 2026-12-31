@@ -769,7 +769,7 @@ class Run(Case):
         self.assertEqual(len(started), apple.LOSES)
 
     def duo(self, runtime="27.3"):
-        lane = apple.SimLane(self.tmp, {})
+        lane = apple.SimLane(self.tmp, {"app": {"apple": {"id": "a.app"}}})
         lane.sims, lane.lost, lane.opened, lane.hinged, lane.out, lane.spent = {}, 0, set(), set(), self.tmp, {}
         if runtime == "27.3":
             lane.hinged.add("u")
