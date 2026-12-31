@@ -29,6 +29,7 @@ SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPho
 WAIT, STILL, GAP, STRIP = 25, 8, 0.7, 0.07
 BOOT = 270      # seconds to start one: 71 to 227 were measured on GitHub's Mac, and one that takes longer has hung
 LOSES = 2       # simulators thrown away in a row before the machine is given up
+HINGE = (27, 3)  # the first iOS runtime whose Duo simulator takes a hinge angle (XCUIHinge, Xcode 27.3)
 SNAP = 8        # the first, quick look at a screen gives up here, and leaves a slow one for the patient look
 PRODUCTS = {"sim": ("generic/platform=iOS Simulator", "Debug-iphonesimulator"), "mac": ("generic/platform=macOS", "Debug"),
             "ios": ("generic/platform=iOS", "Debug-iphoneos")}
@@ -63,6 +64,10 @@ def quiet():
                 ["launchctl", "bootout", "system/com.apple.spindump"]):
         with contextlib.suppress(subprocess.TimeoutExpired, OSError):
             run("sudo", "-n", *cmd, check=False, timeout=30)
+
+
+def version(runtime):
+    return tuple(int(x) for x in runtime["version"].split("."))
 
 
 def family(shape):
@@ -323,11 +328,31 @@ class SimLane(Native):
     def open(self):
         if not os.environ.get("GITHUB_ACTIONS"):
             raise RuntimeError("simulators run on GitHub only, never on the owner's Mac")
-        self.sims, self.lost, self.woken = {}, 0, set()
+        self.sims, self.lost, self.woken, self.opened, self.hinged = {}, 0, set(), set(), set()
         self.simctl = run("xcrun", "-f", "simctl").stdout.strip()      # asking xcrun again for every frame is a third of a frame
+        self.list_runtimes()
+
+    def list_runtimes(self):
         runtimes = json.loads(run("xcrun", "simctl", "list", "runtimes", "-j").stdout)["runtimes"]
         self.runtimes = sorted((r for r in runtimes if r["isAvailable"] and r["platform"] == "iOS"),
-                               key=lambda r: [int(x) for x in r["version"].split(".")], reverse=True)
+                               key=lambda r: version(r), reverse=True)
+
+    def pick(self, name):
+        """(the newest runtime that takes this device, the device type), or (None, None)"""
+        return next(((r, d["identifier"]) for r in self.runtimes for d in r["supportedDeviceTypes"] if d["name"] == name), (None, None))
+
+    def fetch_hinge_runtime(self, name):
+        """GitHub's image lacks the runtime whose Duo opens (Dec 31, 2026: 9 GB, about two minutes). Without it the closed
+        Duo is still taken, on what the image has."""
+        runtime = self.pick(name)[0]
+        if runtime and version(runtime) >= HINGE:
+            return
+        with self.timed("getting the runtime a Duo opens on"):
+            try:
+                run("xcodebuild", "-downloadPlatform", "iOS", timeout=1200)
+            except (RuntimeError, subprocess.TimeoutExpired) as err:
+                print(f"the iOS runtime did not download, so no open Duo here: {err}", flush=True)
+            self.list_runtimes()
 
     def close(self):
         for udid, _ in getattr(self, "sims", {}).values():
@@ -359,7 +384,9 @@ class SimLane(Native):
         return done
 
     def started(self, name):
-        runtime, kind = next(((r, d["identifier"]) for r in self.runtimes for d in r["supportedDeviceTypes"] if d["name"] == name), (None, None))
+        if "Duo" in name:
+            self.fetch_hinge_runtime(name)
+        runtime, kind = self.pick(name)
         if not kind:
             raise RuntimeError(f"GitHub's image has no {name} simulator")
         for attempt in (1, 2):                  # one fresh simulator when the first boots badly
@@ -379,14 +406,35 @@ class SimLane(Native):
                 if attempt == 2:
                     raise
         said = f"GitHub, {name} simulator, {runtime['name']}"
+        if version(runtime) >= HINGE:
+            self.hinged.add(udid)
         self.sims[name] = (udid, said)
         self.source = said
         return udid
 
     def arrange(self, udid, shape):
         """Turn the device into the shape. Returns the arguments that pick the display to photograph. The Duo has two,
-        and a screenshot that names neither fails: 1 is the outer one, which is what a closed Duo shows."""
-        return ["--display=1"] if shape.startswith("Duo") else []
+        and a screenshot that names neither fails: 1 is the outer one, which is what a closed Duo shows, and 3 is the
+        inner one. A simulator starts closed and stays as the last test left it."""
+        if not shape.startswith("Duo"):
+            return []
+        wanted = shape == "Duo open"
+        if wanted != (udid in self.opened):
+            self.hinge(udid, "open" if wanted else "closed")
+            self.opened ^= {udid}
+        return ["--display=3" if wanted else "--display=1"]
+
+    def hinge(self, udid, pose):
+        """Only XCUITest can move the hinge, so a test of our own (shots/hinge) is run, and the pictures follow it."""
+        if udid not in self.hinged:
+            raise RuntimeError(f"this simulator's runtime is older than iOS {HINGE[0]}.{HINGE[1]}, and its Duo does not open")
+        with self.timed("moving the hinge"):
+            done = run("xcodebuild", "test", "-project", HERE / "hinge" / "Hinge.xcodeproj", "-scheme", "Hinge", "-destination",
+                       f"id={udid}", "-derivedDataPath", self.out / "hinge", "CODE_SIGNING_ALLOWED=NO", timeout=900, check=False,
+                       env={**os.environ, "TEST_RUNNER_HINGE": pose})
+        if done.returncode:
+            said = [line for line in (done.stdout + done.stderr).splitlines() if "error:" in line]
+            raise RuntimeError(f"the Duo did not go {pose}: {' | '.join(said[:4]) or (done.stderr or done.stdout)[-300:]}")
 
     @contextlib.contextmanager
     def showing(self, surface, how, shape):

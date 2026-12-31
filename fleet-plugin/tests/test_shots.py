@@ -768,6 +768,55 @@ class Run(Case):
                 cli.capture(app, set_, lane, pairs, "c", time.time() + 60, tally)
         self.assertEqual(len(started), apple.LOSES)
 
+    def duo(self, runtime="27.3"):
+        lane = apple.SimLane(self.tmp, {"app": {"apple": {"id": "a.app"}}})
+        lane.sims, lane.lost, lane.opened, lane.hinged, lane.out, lane.spent = {}, 0, set(), set(), self.tmp, {}
+        if runtime == "27.3":
+            lane.hinged.add("u")
+        return lane
+
+    # MEASURES (function): the open Duo is photographed from its inner display, after its hinge is opened once, and the
+    # hinge is closed again before a closed picture
+    # IF RED (2): hold the merge; an open-Duo picture would be a black screen, or a closed one a black screen after it
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `return ["--display=3" if wanted else "--display=1"]` -> `return ["--display=1"]`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `            self.opened ^= {udid}` -> `            pass`
+    def test_the_duo_is_posed_and_its_lit_display_photographed(self):
+        lane, ran = self.duo(), []
+
+        def answer(*cmd, env=None, **kw):
+            ran.append(env["TEST_RUNNER_HINGE"])
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with mock.patch.object(apple, "run", answer):
+            shown = [lane.arrange("u", shape)[0] for shape in ("Duo closed", "Duo open", "Duo open", "Duo closed")]
+        self.assertEqual((shown, ran), (["--display=1", "--display=3", "--display=3", "--display=1"], ["open", "closed"]))
+        self.assertEqual(cli.lane_of("Duo open"), "sim")
+
+    # MEASURES (function): a Duo whose runtime cannot open it, or whose hinge test fails, gives no picture and says why
+    # IF RED (2): hold the merge; the dark inner display would be filed as the screen
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `raise RuntimeError(f"the Duo did not go` -> `print(f"the Duo did not go`
+    def test_a_duo_that_does_not_open_says_why(self):
+        with self.assertRaisesRegex(RuntimeError, "older than iOS 27.3"):
+            self.duo("27.2").arrange("u", "Duo open")
+        lane = self.duo()
+        refused = subprocess.CompletedProcess([], 65, "Open.swift:12: error: unsupported on this device", "")
+        with mock.patch.object(apple, "run", lambda *a, **kw: refused), self.assertRaisesRegex(RuntimeError, "unsupported on this device"):
+            lane.arrange("u", "Duo open")
+        self.assertEqual(lane.opened, set())
+
+    # MEASURES (function): the runtime a Duo opens on is downloaded when the machine lacks it, and only then
+    # IF RED (2): hold the merge; no open-Duo picture could be taken on GitHub's image
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `if runtime and version(runtime) >= HINGE:` -> `if runtime:`
+    def test_the_runtime_a_duo_opens_on_is_fetched(self):
+        lane, ran = self.duo(), []
+        have = lambda v: {"version": v, "supportedDeviceTypes": [{"name": "iPhone Duo", "identifier": "duo"}]}
+        lane.runtimes = [have("27.2")]
+        lane.list_runtimes = lambda: lane.runtimes.insert(0, have("27.3"))
+        with mock.patch.object(apple, "run", lambda *cmd, **kw: ran.append(cmd[1])):
+            lane.fetch_hinge_runtime("iPhone Duo")
+            lane.fetch_hinge_runtime("iPhone Duo")
+        self.assertEqual((ran, lane.pick("iPhone Duo")[0]["version"]), (["-downloadPlatform"], "27.3"))
+
     def came(self, asked, app=None, **said):
         app = app or self.app(CONFIG)
         app.pairs = [{"surface": "PhoneOnly", "shape": "iPhone", "look": "x"}]
