@@ -11,12 +11,14 @@ import contextlib
 import json
 import os
 import plistlib
+import queue
 import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -25,6 +27,8 @@ from shots import verify
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
 WAIT, STILL, GAP, STRIP = 25, 8, 0.7, 0.07
+LOSES = 2       # simulators thrown away in a row before the machine is given up
+SNAP = 8        # the first, quick look at a screen gives up here, and leaves a slow one for the patient look
 PRODUCTS = {"sim": ("generic/platform=iOS Simulator", "Debug-iphonesimulator"), "mac": ("generic/platform=macOS", "Debug"),
             "ios": ("generic/platform=iOS", "Debug-iphoneos")}
 # Entitlements that would let a capture build read what a person's own app keeps.
@@ -32,11 +36,32 @@ REACHES = ("com.apple.security.application-groups", "com.apple.developer.icloud"
            "com.apple.developer.financekit", "com.apple.developer.applesignin")
 
 
+class Stuck(RuntimeError):
+    """The machine stopped answering, which says nothing about the screen: its try is not used up, and it stays owed."""
+    stuck, over = True, False       # over: this machine will take no more pictures
+
+
+class Worn(Stuck):
+    over = True
+
+
 def run(*cmd, timeout=120, check=True, **kw):
     done = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, **kw)
     if check and done.returncode:
         raise RuntimeError(f"{Path(str(cmd[0])).name} {cmd[1] if len(cmd) > 1 else ''} failed: {(done.stderr or done.stdout).strip()[-400:]}")
     return done
+
+
+def quiet():
+    """Stop Spotlight and the hang reporter on GitHub's own Mac: a new simulator keeps both busy, and the Mac has 3 processors.
+    The first app took over 75 seconds to open on one Mac with them, and 3 on one without. That is one Mac each, not proof.
+    The owner's Mac runs GitHub's jobs too, and there `GITHUB_ACTIONS` is also set: only a machine GitHub hosts is changed."""
+    if not verify.github_hosted():
+        return
+    for cmd in (["mdutil", "-a", "-i", "off"], ["launchctl", "bootout", "system/com.apple.metadata.mds"],
+                ["launchctl", "bootout", "system/com.apple.spindump"]):
+        with contextlib.suppress(subprocess.TimeoutExpired, OSError):
+            run("sudo", "-n", *cmd, check=False, timeout=30)
 
 
 def family(shape):
@@ -85,9 +110,10 @@ def proven(bundle, config):
 
 
 def build(root, config, kind):
-    """The capture build of HEAD for a lane, from SHOTS_APP when a job already made it."""
-    if os.environ.get("SHOTS_APP"):
-        return Path(os.environ["SHOTS_APP"])
+    """The capture build of HEAD for a lane, from SHOTS_APP (or SHOTS_APP_SIM, for that lane only) when a job already made it."""
+    made = os.environ.get(f"SHOTS_APP_{kind.upper()}") or os.environ.get("SHOTS_APP")
+    if made:
+        return Path(made)
     if not os.environ.get("GITHUB_ACTIONS"):
         raise RuntimeError("capture builds are made on GitHub; on this Mac give SHOTS_APP the app a job made")
     apple = config["app"]["apple"]
@@ -114,8 +140,64 @@ def build(root, config, kind):
     return named[0]
 
 
+class Reader:
+    """One `ocr serve` for a whole run. Starting a reader for each picture, and trying each way of reading again, cost more
+    than the reading did. One that dies or stops answering is replaced, and only that picture has no words."""
+
+    def __init__(self, binary, wait=90):
+        self.binary, self.wait, self.process, self.said, self.lock = binary, wait, None, "", threading.Lock()
+
+    def start(self):
+        self.process = subprocess.Popen([str(self.binary), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        self.lines = queue.Queue()
+        threading.Thread(target=self.listen, args=(self.process.stdout, self.lines), daemon=True).start()
+
+    @staticmethod
+    def listen(out, lines):
+        for line in out:
+            lines.put(line)
+        lines.put(None)
+
+    def __call__(self, picture):
+        with self.lock:
+            if not self.process or self.process.poll() is not None:
+                self.start()
+            words, end = [], time.time() + self.wait
+            try:
+                self.process.stdin.write(f"{picture}\n")
+                while True:
+                    line = self.lines.get(timeout=max(0.1, end - time.time()))
+                    if line is None:
+                        raise RuntimeError("the reader of words closed")
+                    if line.startswith("\x04"):
+                        break
+                    words.append(line)
+            except (OSError, queue.Empty) as err:
+                # Its late answer must not be taken for the next picture's.
+                self.stop()
+                raise RuntimeError(f"the reader of words did not answer in {self.wait}s") from err
+            how, _, said = line[1:].strip().partition(" ")
+            if how != "ok":
+                raise RuntimeError(f"the words could not be read: {said}")
+            if said and said != self.said:          # once for each way it fell back
+                self.said = said
+                print(said, flush=True)
+            return "".join(words)
+
+    def stop(self):
+        if self.process:
+            self.process.kill()
+            self.process.wait(timeout=10)
+            for pipe in (self.process.stdin, self.process.stdout):
+                with contextlib.suppress(OSError, ValueError):
+                    pipe.close()
+        self.process = None
+
+
 class Native:
-    """What the Apple lanes share: the helpers built from Swift, and waiting for a screen to be drawn."""
+    """What the Apple lanes share: the helpers built from Swift, and waiting for a screen to be drawn. A lane says how a
+    screen is shown (`showing`), and photographs it in one of two ways: `take` waits for its words, and `snap` does not."""
 
     kind = ""
 
@@ -123,13 +205,17 @@ class Native:
         self.root, self.config = Path(root), config
         self.build = capture_id(config)
         self.source = ""
+        self.spent, self.shot = {}, 0
 
     def __enter__(self):
         self.out = Path(tempfile.mkdtemp(prefix=f"shots-{self.kind}-"))
         try:
-            self.ocr = self.tool("ocr")
-            self.app = build(self.root, self.config, self.kind)
-            proven(self.app, self.config)
+            quiet()
+            with self.timed("compiling the reader"):
+                self.reader = Reader(self.tool("ocr"))
+            with self.timed("building the app"):
+                self.app = build(self.root, self.config, self.kind)
+                proven(self.app, self.config)
             self.open()
         except BaseException:
             self.__exit__(None, None, None)
@@ -139,6 +225,8 @@ class Native:
     def __exit__(self, *exc):
         with contextlib.suppress(Exception):
             self.close()
+        with contextlib.suppress(Exception):
+            self.reader.stop()
         shutil.rmtree(self.out, ignore_errors=True)
 
     def open(self):
@@ -152,14 +240,43 @@ class Native:
         run("swiftc", "-O", HERE / f"{name}.swift", "-o", binary, timeout=300)
         return binary
 
+    @contextlib.contextmanager
+    def timed(self, what):
+        """Where a run's seconds go; the run prints the sums."""
+        began = time.time()
+        try:
+            yield
+        finally:
+            self.spent[what] = self.spent.get(what, 0) + time.time() - began
+
     def read(self, picture):
-        quick = ["fast"] if getattr(self, "said", "").startswith("ocr read with fast") else []
-        read = run(self.ocr, picture, *quick, timeout=180)
-        said = getattr(self, "said", "")
-        if read.stderr.strip() and read.stderr.strip() != said:          # once for each way it fell back
-            self.said = read.stderr.strip()
-            print(self.said)
-        return read.stdout
+        with self.timed("reading words"):
+            return self.reader(picture)
+
+    def take(self, surface, how, shape, expect):
+        with self.showing(surface, how, shape) as (frame, alive):
+            picture, words, moving = self.settle(frame, expect)
+            alive(picture)
+        return picture, words, [], moving
+
+    def snap(self, surface, how, shape):
+        """The screen as soon as it is drawn and still, its words not read yet. -> (path, moving). Whoever reads it judges it;
+        one that was still too early lacks its words, and is taken again by `take`, which waits for them."""
+        with self.showing(surface, how, shape) as (frame, alive):
+            self.shot += 1
+            now, before = (self.out / f"snap-{self.shot}-{n}.png" for n in "ab")
+            frame(before)
+            end = time.time() + SNAP
+            while True:
+                time.sleep(GAP)
+                frame(now)
+                still = verify.same(before, now, top=STRIP) >= verify.SETTLED
+                if (still and not verify.blind(now)) or time.time() > end:
+                    break
+                now, before = before, now
+            alive(now)
+            before.unlink(missing_ok=True)
+        return now, not still
 
     def settle(self, frame, expect):
         """Frames until two match and the screen's words are on it, for WAIT seconds at most. -> (path, words, moving)"""
@@ -183,7 +300,8 @@ class Native:
 
 
 class SimLane(Native):
-    """GitHub's simulators. One is made for each kind of device when it is first asked for, and deleted at the end."""
+    """GitHub's simulators. One is made for each kind of device when it is first asked for, and the one before it is deleted:
+    a runner has 7 GB, and two booted devices slow each other."""
 
     kind = "sim"
 
@@ -194,20 +312,42 @@ class SimLane(Native):
     def open(self):
         if not os.environ.get("GITHUB_ACTIONS"):
             raise RuntimeError("simulators run on GitHub only, never on the owner's Mac")
-        self.sims = {}
+        self.sims, self.lost, self.woken = {}, 0, set()
+        self.simctl = run("xcrun", "-f", "simctl").stdout.strip()      # asking xcrun again for every frame is a third of a frame
         runtimes = json.loads(run("xcrun", "simctl", "list", "runtimes", "-j").stdout)["runtimes"]
         self.runtimes = sorted((r for r in runtimes if r["isAvailable"] and r["platform"] == "iOS"),
                                key=lambda r: [int(x) for x in r["version"].split(".")], reverse=True)
 
     def close(self):
         for udid, _ in getattr(self, "sims", {}).values():
-            run("xcrun", "simctl", "delete", udid, check=False, timeout=180)
+            with contextlib.suppress(subprocess.TimeoutExpired):        # the machine is thrown away after the job
+                run("xcrun", "simctl", "delete", udid, check=False, timeout=60)
+        self.sims = {}
 
     def sim(self, name):
         if name in self.sims:
             udid, said = self.sims[name]
             self.source = said
             return udid
+        self.close()
+        if self.lost >= LOSES:
+            raise Worn(f"{self.lost} simulators in a row stopped answering, so this machine takes no more")
+        with self.timed("starting simulators"):
+            return self.started(name)
+
+    def ask(self, *args, timeout, **kw):
+        """simctl, about the simulator that is running. One that does not answer in time is thrown away, and the next screen gets a
+        new one. Waiting on it cost four minutes a screen, for as long as the job ran."""
+        try:
+            done = run(self.simctl, *args, timeout=timeout, **kw)
+        except subprocess.TimeoutExpired:
+            self.lost += 1
+            print(f"the simulator did not answer `{args[0]}` in {timeout}s, and is thrown away", flush=True)
+            self.close()
+            raise Stuck(f"the simulator did not answer `{args[0]}` in {timeout}s")
+        return done
+
+    def started(self, name):
         runtime, kind = next(((r, d["identifier"]) for r in self.runtimes for d in r["supportedDeviceTypes"] if d["name"] == name), (None, None))
         if not kind:
             raise RuntimeError(f"GitHub's image has no {name} simulator")
@@ -220,8 +360,11 @@ class SimLane(Native):
                         "--batteryLevel", "100", check=False, timeout=60)
                 run("xcrun", "simctl", "install", udid, self.app, timeout=300)
                 break
-            except (RuntimeError, subprocess.TimeoutExpired):
-                run("xcrun", "simctl", "delete", udid, check=False, timeout=180)
+            except (RuntimeError, subprocess.TimeoutExpired) as err:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    run("xcrun", "simctl", "delete", udid, check=False, timeout=180)
+                if attempt == 2 and isinstance(err, subprocess.TimeoutExpired):
+                    raise Worn(f"two {name} simulators did not start in time, so this machine takes no more") from err
                 if attempt == 2:
                     raise
         said = f"GitHub, {name} simulator, {runtime['name']}"
@@ -234,25 +377,30 @@ class SimLane(Native):
         and a screenshot that names neither fails: 1 is the outer one, which is what a closed Duo shows."""
         return ["--display=1"] if shape.startswith("Duo") else []
 
-    def take(self, surface, how, shape, expect):
+    @contextlib.contextmanager
+    def showing(self, surface, how, shape):
         udid = self.sim(self.config["app"]["apple"].get("sims", {}).get(family(shape), SIMS[family(shape)]))
         display = self.arrange(udid, shape)
         env = {**os.environ, **{f"SIMCTL_CHILD_{k}": v for k, v in door(self.config, surface, how, shape).items()}}
-        said = run("xcrun", "simctl", "launch", "--terminate-running-process", udid, self.build, env=env, timeout=120).stdout
+        with self.timed("opening screens"):         # a simulator that has just started is slow to open its first app
+            said = self.ask("launch", "--terminate-running-process", udid, self.build, env=env, timeout=150 if udid in self.woken else 300).stdout
         pid = int(said.strip().split()[-1])
 
         def frame(path):
-            run("xcrun", "simctl", "io", udid, "screenshot", *display, path, timeout=60)
+            with self.timed("taking frames"):
+                self.ask("io", udid, "screenshot", *display, path, timeout=60)
+            self.lost = 0           # only a picture shows that it works: one that opens apps and never draws would be replaced for ever
+            self.woken.add(udid)
             if shape.endswith("sideways"):
                 upright(path)
 
-        picture, words, moving = self.settle(frame, expect)
-        try:
-            os.kill(pid, 0)
-        except OSError:
-            raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
-        run("xcrun", "simctl", "terminate", udid, self.build, check=False, timeout=60)
-        return picture, words, [], moving
+        def alive(_):
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
+
+        yield frame, alive          # the next launch closes this one
 
 
 def upright(path, turn=90):
@@ -283,7 +431,8 @@ class MacLane(Native):
         product = run("sw_vers", "-productVersion").stdout.strip()
         self.source = f"GitHub's Mac, macOS {product}"
 
-    def take(self, surface, how, shape, expect):
+    @contextlib.contextmanager
+    def showing(self, surface, how, shape):
         env = door(self.config, surface, how, shape)
         process = subprocess.Popen([str(self.binary)], env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         front = ["front"] if env.get("APP_OPEN_SETTINGS") == "1" else []
@@ -298,13 +447,15 @@ class MacLane(Native):
                 raise RuntimeError("the app showed no window")
 
             def frame(path):
-                run("screencapture", "-x", "-o", f"-l{window()}", path, timeout=60)
+                with self.timed("taking frames"):
+                    run("screencapture", "-x", "-o", f"-l{window()}", path, timeout=60)
+
+            def alive(_):
+                if process.poll() is not None:
+                    raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
 
             time.sleep(2)
-            picture, words, moving = self.settle(frame, expect)
-            if process.poll() is not None:
-                raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
-            return picture, words, [], moving
+            yield frame, alive
         finally:
             process.send_signal(signal.SIGTERM)
             with contextlib.suppress(subprocess.TimeoutExpired):
@@ -379,22 +530,26 @@ class DeviceLane(Native):
         proven(copy, self.config)
         return copy
 
-    def take(self, surface, how, shape, expect):
-        pid = self.launch(door(self.config, surface, how, shape))
+    @contextlib.contextmanager
+    def showing(self, surface, how, shape):
+        with self.timed("opening screens"):
+            pid = self.launch(door(self.config, surface, how, shape))
 
         def frame(path):
-            self.ad.capture(self.udid, str(path))
+            with self.timed("taking frames"):
+                self.ad.capture(self.udid, str(path))
             if not Path(path).is_file():
                 raise RuntimeError("the device gave no picture")
             if shape.endswith("sideways"):
                 upright(path)
 
-        picture, words, moving = self.settle(frame, expect)
-        # By the number this launch was given: the person's own app has the same name and must not count.
-        if pid not in (self.ad.app_pids(self.udid, self.executable) or []):
-            Path(picture).unlink(missing_ok=True)       # whatever is on the phone now is not ours to keep
-            raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
-        return picture, words, [], moving
+        def alive(picture):
+            # By the number this launch was given: the person's own app has the same name and must not count.
+            if pid not in (self.ad.app_pids(self.udid, self.executable) or []):
+                Path(picture).unlink(missing_ok=True)       # whatever is on the phone now is not ours to keep
+                raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
+
+        yield frame, alive
 
     def launch(self, env):
         """Open the capture build, by its own id. -> its process number"""
