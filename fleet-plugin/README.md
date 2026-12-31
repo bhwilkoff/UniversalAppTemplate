@@ -79,7 +79,7 @@ mac-runner off --now    # stop the running one and run it again on GitHub
 
 **Updating never stops a job.** `mac-runner on` leaves a live background program running; it picks up the new setup and code between jobs.
 
-**Tests are off unless asked for**, and then only with `-destination platform=macOS`. With `--tests` a macOS test run opens the app (or its test host) on your screen, where it can take focus and play sound. `xcodebuild` has no option to run it in the background, and UI tests drive the real screen.
+**Tests are off unless asked for**, and then only with `-destination platform=macOS`. With `--tests` a macOS test run opens the app (or its test host) on your screen, where it can take focus and play sound. `xcodebuild` has no option to run it in the background, and UI tests drive the real screen. A job has its own `HOME`, which holds no login keychain: a test that calls the Keychain raises a dialog on your screen and never returns. Tests keep their secrets in memory.
 
 **What runs here:** unsigned compile jobs that opt in: `local: true` on `reusable-apple-runner.yml`, or a single device build through `reusable-apple-check.yml`. **What never does:** simulators, tests (they open the app), signing and store builds, anything that reads a secret, and software installs. The job's `PATH` refuses `simctl`, a simulator or named-device destination, `xcodebuild test`, `open`, `security`, `sudo`, and changing Homebrew. A script that calls a program by its full path gets past that, so the rule for what may opt in is the first protection.
 

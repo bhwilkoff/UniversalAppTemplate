@@ -666,18 +666,22 @@ def job_environment():
             "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "credential.helper", "GIT_CONFIG_VALUE_0": "", "MAC_RUNNER_ROOT": str(ROOT)}
 
 
-def stop_group(process):
-    for sig, wait in ((signal.SIGINT, 20), (signal.SIGKILL, 10)):
-        if process.poll() is not None:
-            break
+def stop_group(process, grace=20):
+    """Stop the job's runner and everything it started. The runner ending does not end its
+    children: cancelled jobs left xcodebuild and xctest running on this Mac for hours."""
+    for sig, wait in ((signal.SIGINT, grace), (signal.SIGKILL, 10)):
         try:
             os.killpg(process.pid, sig)
-        except ProcessLookupError:
-            break
-        try:
-            process.wait(wait)
-        except subprocess.TimeoutExpired:
-            pass
+        except (ProcessLookupError, PermissionError):    # macOS says the second of only zombies
+            return
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            process.poll()                               # a dead runner is reaped, not counted
+            try:
+                os.killpg(process.pid, 0)
+            except (ProcessLookupError, PermissionError):
+                return
+            time.sleep(0.1)
 
 
 def serve(github, owner, repo, info, label, asked, archive, runs=()):
