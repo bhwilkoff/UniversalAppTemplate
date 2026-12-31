@@ -206,6 +206,26 @@ class Capture(unittest.TestCase):
             picture, *_ = lane.take("Settings", {}, "Android phone", "Appearance")
         self.assertEqual(picture.read_text(), "settings")
 
+    # MEASURES (function): the capture build, and no other app, is told no to the network, notices, camera, and microphone
+    # IF RED (3): stop Android capture; a prompt would cover the screens, or the build would look around the home
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            self.shell(f"pm set-permission-flags {self.build}` -> `            str(f"pm set-permission-flags {self.build}`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            self.shell(f"pm revoke {self.build}` -> `            str(f"pm revoke {self.build}`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_the_capture_build_is_told_no
+    def test_the_capture_build_is_told_no(self):
+        lane = android.Lane(self.tmp, CONFIG, "androidtv")
+        asked = []
+
+        def shell(command, **kw):
+            asked.append(command)
+            return f"package:{lane.build}" if command.startswith("pm list") else ""
+
+        lane.shell, lane.adb, lane.emulator, lane.apk = shell, mock.Mock(), True, "a.apk"
+        lane.open()
+        for name in ("ACCESS_LOCAL_NETWORK", "NEARBY_WIFI_DEVICES", "POST_NOTIFICATIONS", "CAMERA", "RECORD_AUDIO"):
+            self.assertIn(f"pm revoke com.sam.sing.shots android.permission.{name} 2>&1", asked)
+            self.assertIn(f"pm set-permission-flags com.sam.sing.shots android.permission.{name} user-set user-fixed 2>&1", asked)
+        self.assertEqual({c.split()[2] for c in asked if c.startswith(("pm revoke", "pm set-permission"))}, {"com.sam.sing.shots"})
+
     # MEASURES (function): a sick emulator uses up no screen's tries, and a blank screen says what was in front
     # IF RED (2): fix it; three bad emulators would stop a screen from ever being photographed
     # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            raise Sick(f"the emulator showed an error box: {focus[-90:]}")` -> `            pass`

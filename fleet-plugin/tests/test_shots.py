@@ -5,6 +5,7 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from helpers import PLUGIN, Case
+from test_shots_roku import commit
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
 sys.path.insert(0, str(PLUGIN / "scripts" / "mac"))
@@ -472,11 +474,115 @@ class Television(Case):
 
     # MEASURES (function): a picture with a permission dialog over the app is never kept from a real screen
     # IF RED (1): stop the lane; a system dialog would be published as the app's screen
-    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `DIALOG = re.compile(r"don.?t allow", re.I)` -> `DIALOG = re.compile(r"no dialog", re.I)`
+    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `DIALOG = re.compile(r"don.?t allow|` -> `DIALOG = re.compile(r"no dialog|`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_a_permission_dialog_is_refused
     def test_a_permission_dialog_is_refused(self):
         said = "Saturday matinee Play Allow Archive Watch to access your microphone? Don\u2019t Allow Allow"
         self.assertEqual(verify.stranger(said, "Saturday matinee Play"), "a system dialog is on the screen")
+
+
+class ReadOffARealScreen(Case):
+    """What a real screen said, or showed, that must not leave the Mac."""
+
+    # MEASURES (function): the words read off a refused screen are not on the public branch, new ones or ones already stored
+    # IF RED (3): stop publishing; family members' names go out in the manifest
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `            entry["reason"] = verify.publishable(entry.get("reason", ""))` -> `            pass`
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `        reason = verify.publishable(reason)` -> `        pass`
+    def test_what_a_refused_screen_said_is_not_published(self):
+        remote = self.tmp / "remote.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True, timeout=30)
+        set_ = store.Set(self.tmp / "set")
+        set_.failed("ActivitySheet", "iPhone", "k", "wrong screen, it says: Aunt Marguerite AirDrop")
+        self.assertEqual(set_.get("ActivitySheet", "iPhone")["try"]["reason"], "wrong screen")
+        # as an older engine left them
+        set_.get("ActivitySheet", "iPhone")["try"]["reason"] = "wrong screen, it says: Aunt Marguerite AirDrop"
+        set_.failed("Home", "Android phone", "k", "blank")
+        set_.get("Home", "Android phone")["try"]["reason"] = "it did not open: com.family.locator was on the screen"
+        set_.save()
+        store.publish(self.tmp / "set", str(remote), private=[])
+        said = subprocess.run(["git", "-C", str(remote), "show", "screens:manifest.json"], capture_output=True, text=True, timeout=30).stdout
+        self.assertIn("wrong screen", said)
+        self.assertNotIn("Marguerite", said)
+        self.assertNotIn("family", said)
+
+    # MEASURES (function): a bench device never opens a system share sheet, whatever the screen is named
+    # IF RED (3): stop bench capture; the sheet shows the people and devices around the phone
+    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `r"activity.?(?:sheet|view)|` -> `r"`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `                    or verify.system_sheet(p, app.files)]` -> `                    ]`
+    def test_a_system_sheet_is_left_to_simulators(self):
+        self.assertTrue(verify.shows_others("ActivitySheet", {"how": {}}))
+        self.assertFalse(verify.shows_others("SetupActivity", {"how": {}}))
+        code = ("struct Sender: UIViewControllerRepresentable {\n  func make() -> UIViewController {\n"
+                "    UIActivityViewController(activityItems: [], applicationActivities: nil)\n  }\n}\n"
+                "struct Ledger: View { var body: some View { Text(\"Your week\") } }\n")
+        opened = []
+
+        class Phone:
+            source, build, real, sealed = "iPhone, bench", "a.shots", True, False
+
+            def __enter__(self):
+                opened.append(self)
+                raise RuntimeError("opened")
+
+        pair = {"surface": "Sender", "shape": "iPhone", "where": "A.swift:1"}
+        self.assertFalse(verify.system_sheet({**pair, "where": "A.swift:6"}, {"A.swift": code}))
+        app = mock.Mock(folder=self.tmp / "set", pairs=[], files={"A.swift": code}, config={"routes": {
+            "Sender": {"ios": {"gallery": "Sender", "real": True}, "expect": "Copy"}}})
+        app.git.return_value = "abc"
+        with mock.patch.object(cli, "owed", return_value=[pair]), mock.patch.object(cli, "with_pillow"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.run(app, "ios", make_lane=lambda root, config: Phone()), (0, 0))
+        self.assertEqual(opened, [])
+
+    # MEASURES (function): a system permission prompt is refused, its picture is deleted, and the phone takes no more
+    # IF RED (3): stop bench capture; a prompt's map of the home and the Wi-Fi name could be published
+    # SEEN RED: fleet-plugin/scripts/shots.py: `seen.unlink(missing_ok=True)` -> `pass`
+    # SEEN RED: fleet-plugin/scripts/shots/verify.py: `allow once|allow while using|` -> ``
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `raise Worn(f"a system dialog is on` -> `str(f"a system dialog is on`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `                self.ad.devicectl("device", "uninstall"` -> `                str("device", "uninstall"`
+    @unittest.skipUnless(Image, "Pillow is not installed")
+    def test_a_permission_prompt_ends_the_phones_run(self):
+        root = commit(self.tmp / "money", {"ios/Views.swift": "@main struct MoneyApp: App { var body: some Scene { WindowGroup { RootView() } } }\n"
+                                                             "struct RootView: View { @State var on = false\n var body: some View { Text(\"Money\")"
+                                                             ".sheet(isPresented: $on) { LedgerView() } } }\n"
+                                                             "struct LedgerView: View { var body: some View { Text(\"Your week\") } }\n",
+                                           "ios/App.xcodeproj/project.pbxproj": "SDKROOT = iphoneos; TARGETED_DEVICE_FAMILY = 1;",
+                                           "tools/shots.json": json.dumps({"version": 1, "routes": {
+                                               "LedgerView": {"apple": {"gallery": "LedgerView"}, "expect": "Your week"}}})})
+        shown = []
+
+        class Phone:
+            source, build, real, sealed, dialog = "iPhone, bench", "a.shots", True, False, False
+            no_people = "no accounts"       # so that only the prompt's own rule deletes the picture
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                pass
+
+            def take(self, surface, how, shape, expect):
+                path = Path(tempfile.mkdtemp()) / "a.png"
+                shutil.copyfile(picture(path.with_name("p.png"), "Your week", (1170, 2532)), path)
+                shown.append(path)
+                return path, "Your week Allow \u201cMoney\u201d to use your location? Allow Once Allow While Using App", [], False
+
+        taker = Phone()
+        aside = self.tmp / "aside"
+        with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "shots"), "SHOTS_REFUSED": str(aside)}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            app = cli.App(root)
+            app.only = {("LedgerView", "iPhone")}
+            self.assertEqual(cli.run(app, "ios", make_lane=lambda r, c: taker)[0], 0)
+        self.assertTrue(taker.dialog)
+        self.assertFalse([p for p in shown if p.exists()])
+        self.assertFalse(aside.exists())
+        lane = apple.DeviceLane(self.tmp, {"app": {"apple": {"id": "a.money"}}})
+        lane.ad, lane.udid, lane.executable, lane.out, lane.dialog = mock.Mock(), "u", "Money", self.tmp, True
+        with self.assertRaises(apple.Worn):
+            lane.launch({})
+        lane.close()
+        self.assertIn("uninstall", lane.ad.devicectl.call_args.args)
 
 
 class Stale(Case):

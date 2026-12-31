@@ -38,6 +38,8 @@ BENCH = {"android": ("pixel",), "androidtv": ("androidtv", "firetv")}
 ARTIFACT = "shots-apk"
 WAIT, STILL, GAP, STRIP = 25, 8, 0.6, 0.05
 TABLET = ("1600x2560", "320")
+# Told no before the app first runs, so no prompt covers a screen and no capture build looks around the home.
+DENIED = ("ACCESS_LOCAL_NETWORK", "NEARBY_WIFI_DEVICES", "POST_NOTIFICATIONS", "CAMERA", "RECORD_AUDIO")
 INIT = """allprojects {
     plugins.withId('com.android.application') {
         extensions.getByName('androidComponents').finalizeDsl { android ->
@@ -258,7 +260,7 @@ class Lane:
             xml = self.adb("exec-out", "cat", "/sdcard/shots-ui.xml", binary=True).stdout
             others = {n.get("package") for n in ElementTree.fromstring(xml).iter("node")} - {self.build, "com.android.systemui", None, ""}
             if others:
-                raise RuntimeError(f"{', '.join(sorted(others))} was on the screen")
+                raise RuntimeError("another app was on the screen")
 
     def adb(self, *args, **kw):
         return run(adb_path(), "-s", self.serial, *args, **kw)
@@ -387,6 +389,9 @@ class Lane:
         self.adb("install", "-r", *(["-g"] if self.emulator else []), self.apk, timeout=600)
         if f"package:{self.build}" not in self.shell(f"pm list packages {self.build}").split():
             raise RuntimeError(f"{self.build} did not install")
+        for name in DENIED:     # the capture package alone; one it never asks for only answers with an error
+            self.shell(f"pm revoke {self.build} android.permission.{name} 2>&1")
+            self.shell(f"pm set-permission-flags {self.build} android.permission.{name} user-set user-fixed 2>&1")
 
     def __exit__(self, *exc):
         wrong = []

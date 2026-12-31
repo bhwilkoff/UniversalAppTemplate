@@ -372,7 +372,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             held.away = True                             # no screen's try is used up, and the lane is not broken
             raise held
         if strangers:
-            left = [p for p in todo if verify.shows_others(p["surface"], routes.route(app.config, p["surface"], p["shape"]))]
+            left = [p for p in todo if verify.shows_others(p["surface"], routes.route(app.config, p["surface"], p["shape"]))
+                    or verify.system_sheet(p, app.files)]
             for p in left:
                 print(f"left to GitHub's simulators  {p['surface']}, {p['shape']}: it can show other people")
             todo = [p for p in todo if p not in left]
@@ -446,12 +447,15 @@ def capture(app, set_, taker, todo, commit, end, tally):
                   if r["shape"] == shape and r["surface"] != surface and r.get("file") and alike(r["surface"]) != alike(surface)]
         reason = verify.judge(picture, words, shape=shape, expect=route(pair)["expect"], never_says=never, private=private,
                               public=public, others=others, errors=errors)
-        if bench and verify.DIALOG.search(words):
+        # A picture of a system prompt is never kept, and never set aside to look at.
+        if bench and (verify.DIALOG.search(words) or getattr(taker, "dialog", False)):
             reason, taker.dialog = "a system dialog is on the screen", True
+            seen = Path(picture)
+            seen.unlink(missing_ok=True)
         elif not reason and strangers:
             reason = verify.stranger(words, public)
-        if reason and bench:        # the reason is published, and a real screen's words can name what is in the house
-            reason = reason.partition(", it says")[0]
+        if reason and bench:        # a real screen's words can name what is in the house, so they are not printed either
+            reason = verify.publishable(reason)
         if reason == "private" or (reason and strangers):       # nothing refused from a real device is set aside to look at
             Path(picture).unlink(missing_ok=True)
         return reason
