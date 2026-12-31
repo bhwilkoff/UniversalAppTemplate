@@ -223,6 +223,9 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
     if not todo:
         set_.save()
         print(f"{app.name}: nothing is owed on the {lane} lane.")
+        for pair, state, why in standing(app, set_):
+            if state == "stale" and pair["shape"] in LANES[lane]:
+                print(f"not retaken  {pair['surface']}, {pair['shape']}: {why}")
         return 0, 0
     commit = app.git("rev-parse", "HEAD")
     broke = set_.manifest.get("lanes", {}).get(lane, {})
@@ -334,9 +337,21 @@ def control(app, taker, todo, lane):
                            "Nothing was kept. Make that `expect` name something only its own screen says")
 
 
+def behind(app):
+    """What to say when this checkout does not hold the code the pictures are taken from: each picture is compared with HEAD."""
+    said = app.git("ls-remote", "origin", "HEAD").split()
+    if not said or subprocess.run(["git", "-C", str(app.root), "merge-base", "--is-ancestor", said[0], "HEAD"],
+                                  capture_output=True, timeout=60).returncode == 0:
+        return ""
+    return (f"This checkout is at {app.git('rev-parse', '--short', 'HEAD')}, without origin's {said[0][:9]}. Pictures are compared "
+            "with this checkout's code, so newer ones can show as stale. Pull first.")
+
+
 def status(app, why=False):
     set_ = store.Set(app.folder)
     rows = standing(app, set_)
+    if behind(app):
+        print(behind(app))
     by = collections.defaultdict(collections.Counter)
     for pair, state, _ in rows:
         by[pair["shape"]][state] += 1

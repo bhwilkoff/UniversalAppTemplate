@@ -382,6 +382,37 @@ class RealDevices(Case):
         self.assertNotIn("iphone", listed)
 
 
+class Stale(Case):
+    # MEASURES (function): a change to tools/shots.json that changes no screen's route leaves every picture current, and a checkout
+    #   behind origin says so before it calls pictures stale
+    # IF RED (2): hold the merge; every picture of an app would be taken again, or reported old when it is not
+    # SEEN RED: fleet-plugin/scripts/shots.py: `json.dumps(self.config.get("fixture", {}), sort_keys=True) + (` -> `json.dumps(self.config, sort_keys=True) + (`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `capture_output=True, timeout=60).returncode == 0:` -> `capture_output=True, timeout=60).returncode != 0:`
+    def test_saying_what_an_app_ships_changes_no_picture(self):
+        app = Run.app(self, CONFIG)
+        before = cli.App(app.root)
+        keys = [before.key(p) for p in before.pairs]
+        where = app.root / "tools" / "shots.json"
+        said = json.loads(where.read_text())
+        said["platforms"] = {"ships": {"web": "its page"}, "not_shipped": {"Android": "there is none"}}
+        where.write_text(json.dumps(said))
+        for args in (["add", "-A"], ["commit", "-qm", "say what ships"]):
+            subprocess.run(["git", "-C", str(app.root), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null",
+                            *args], check=True)
+        after = cli.App(app.root)
+        self.assertEqual([after.key(p) for p in after.pairs], keys)
+        # origin gets a commit this checkout does not have.
+        remote, other = self.tmp / "origin.git", self.tmp / "other"
+        subprocess.run(["git", "clone", "-q", "--bare", str(app.root), str(remote)], check=True, env=self.env)
+        subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True, env=self.env)
+        subprocess.run(["git", "-C", str(other), "commit", "-qm", "newer", "--allow-empty"], check=True, env=self.env)
+        subprocess.run(["git", "-C", str(other), "push", "-q", "origin", "HEAD"], check=True, env=self.env)
+        after.git("remote", "set-url", "origin", str(remote))
+        self.assertIn("Pull first", cli.behind(after))
+        after.git("pull", "-q", "origin", other.joinpath(".git/HEAD").read_text().split("/")[-1].strip())
+        self.assertEqual(cli.behind(after), "")
+
+
 class OptOut(Case):
     # MEASURES (function): a screen a TV does not offer is left out there, though the web route would reach it
     # IF RED (2): hold the merge; screens that cannot be shown would be asked for and refused every run
