@@ -57,11 +57,12 @@ class ShotsOnly(unittest.TestCase):
     # SEEN RED: fleet-plugin/scripts/shots_only.py: `found = None if hidden else DIRECTIVE.match(line)` -> `found = DIRECTIVE.match(line)`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_only.py -k test_a_visible_change
     def test_a_visible_change_beside_a_hook_is_still_reviewed(self):
-        commented = VIEW.replace('Text("Your week")', '/*\n#if SHOTS\n*/\n        Text("Your month")\n/*\n#endif\n*/')
+        marked = VIEW.replace('Text("Your week")', 'Text("Your week")\n/*\n#if SHOTS\n*/\n/*\n#endif\n*/')
+        commented = marked.replace('#if SHOTS\n*/\n', '#if SHOTS\n*/\n        Text("Your month")\n')
         quoted = 'let a = """\n#if SHOTS\n"""\nlet title = "Your month"\nlet b = """\n#endif\n"""\n'
         other = HOOKED.replace("#if SHOTS", "#if SHOTS || DEBUG")
         spaced = 'let a = """\n  Your week\n  """\n#if SHOTS\n#endif\n'
-        for before, after in ((VIEW, SEEN), (VIEW, commented), ('let title = "Your week"\n', quoted), (VIEW, other),
+        for before, after in ((VIEW, SEEN), (marked, commented), ('let title = "Your week"\n', quoted), (VIEW, other),
                               (spaced.replace("  Your", "Your"), spaced),
                               (VIEW, VIEW.replace("struct", "#if !SHOTS\n@MainActor\n#endif\nstruct"))):
             self.assertEqual(self.proven({"App/Home.swift": before}, {"App/Home.swift": after}, ["App/Home.swift"]), set(), after)
