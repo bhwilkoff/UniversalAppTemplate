@@ -163,6 +163,28 @@ class Capture(unittest.TestCase):
         clients = json.loads(text)["client"]
         self.assertEqual([c["client_info"]["android_client_info"]["package_name"] for c in clients], ["com.a.b.shots"])
 
+    # MEASURES (function): a picture is kept only if it still matches the screen after the words that approve it were read
+    # IF RED (2): fix it; Home gets published under another screen's name
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `self.frame(again)` -> `pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_the_app_went_on
+    def test_the_app_went_on(self):
+        shown = ["home"]
+        lane = android.Lane.__new__(android.Lane)
+        lane.out, lane.emulator, lane.lane = self.tmp, True, "android"
+        lane.arrange = lane.launch = lambda *a: None
+        lane.front = lambda: True
+        lane.frame = lambda picture: picture.write_text(shown[0])
+
+        def words(picture):
+            shown[0] = "settings"      # the app navigates while the words are read
+            return "Appearance"
+
+        lane.words = words
+        with mock.patch.object(android, "GAP", 0), mock.patch.object(android.verify, "blind", return_value=False), \
+                mock.patch.object(android.verify, "same", lambda a, b, **kw: float(a.read_text() == b.read_text())):
+            picture, *_ = lane.take("Settings", {}, "Android phone", "Appearance")
+        self.assertEqual(picture.read_text(), "settings")
+
 
 if __name__ == "__main__":
     unittest.main()
