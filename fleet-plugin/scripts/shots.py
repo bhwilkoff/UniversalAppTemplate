@@ -223,22 +223,29 @@ def workers(app, set_, lane=None):
 
 
 def share(app, set_, lane, worker, tried=(), now=None):
-    """The next screens for one of several workers on one list: from its own part first, then from the end of another's, so a
-    worker GitHub never started loses nothing. The parts are cut from the whole list, which is the same for every worker.
-    `now`: the device that is started, whose screens another part's are taken from first."""
+    """The next screens for one of several workers on one list, so that a worker GitHub never started loses nothing.
+
+    Starting a second simulator on one Mac took 16 minutes, and the first took 3, so each worker starts with a kind of device of
+    its own and stays with it (`now`, the one that is started) while anything is owed there. Workers on one device each take their
+    own part of its list, then the end of another's. The parts are cut from the whole list, which is the same for every worker."""
     k, n = (int(x) for x in worker.split("/"))
-    line = sorted((p for p in app.pairs if p["shape"] in LANES[lane]), key=lambda p: LANES[lane].index(p["shape"]))
-    part = {(p["surface"], p["shape"]): i * n // len(line) + 1 for i, p in enumerate(line)}
+    every = [p for p in app.pairs if p["shape"] in LANES[lane]]
     left = collections.defaultdict(list)
     for pair in owed(app, set_, lane):
-        name = (pair["surface"], pair["shape"])
-        if name not in tried:
-            left[part[name]].append(pair)
-    if left[k]:
-        return left[k][:SHARE]
-    others = [left[(k + step - 1) % n + 1] for step in range(1, n) if left[(k + step - 1) % n + 1]]
-    others.sort(key=lambda pairs: device(pairs[-1]["shape"]) != now)
-    return others[0][-HELP:] if others else []
+        if (pair["surface"], pair["shape"]) not in tried:
+            left[device(pair["shape"])].append(pair)
+    if not left:
+        return []
+    kinds = list(dict.fromkeys(device(shape) for shape in LANES[lane] if any(p["shape"] == shape for p in every)))
+    kind = next((d for d in (now, kinds[(k - 1) % len(kinds)]) if left.get(d)), None) or max(left, key=lambda d: len(left[d]))
+    line = sorted((p for p in every if device(p["shape"]) == kind), key=lambda p: LANES[lane].index(p["shape"]))
+    part = {(p["surface"], p["shape"]): i * n // len(line) + 1 for i, p in enumerate(line)}
+    parts = collections.defaultdict(list)
+    for pair in left[kind]:
+        parts[part[(pair["surface"], pair["shape"])]].append(pair)
+    if parts[k]:
+        return parts[k][:SHARE]
+    return next(parts[other] for other in ((k + step - 1) % n + 1 for step in range(1, n)) if parts[other])[-HELP:]
 
 
 def owed(app, set_, lane, only=None, again=False, shape_only=None):
@@ -501,8 +508,28 @@ def work(app, worker, max_minutes, only=None):
 
 def control(app, taker, todo, lane):
     """One screen, asked for with other screens' words, must be refused. When every one of them accepts it, the run cannot tell
-    screens apart. One that accepts it proves nothing: a sheet shows the screen it lies on."""
-    first = todo[0]
+    screens apart. One that accepts it proves nothing: a sheet shows the screen it lies on. A screen that will not open says
+    nothing of the others, so the next is asked, up to three; it is still tried, and refused, in its turn."""
+    failed, screens = None, {}
+    for pair in todo:
+        screens.setdefault(pair["surface"], pair)
+    for first in list(screens.values())[:3]:
+        try:
+            return told_apart(app, taker, first, lane)
+        except Alike:
+            raise
+        except TROUBLE as err:
+            if getattr(err, "over", False):
+                raise
+            failed = err
+    raise failed
+
+
+class Alike(RuntimeError):
+    """A picture was accepted with every other screen's words."""
+
+
+def told_apart(app, taker, first, lane):
     found = routes.route(app.config, first["surface"], first["shape"])
     others = []
     for pair in app.pairs:
@@ -520,8 +547,8 @@ def control(app, taker, todo, lane):
             if getattr(err, "over", False) or not getattr(err, "stuck", False):
                 raise
     if all(not verify.judge(picture, words, shape=first["shape"], expect=other, errors=errors) for other in dict.fromkeys(others)):
-        raise RuntimeError(f"the control failed: {first['surface']} was accepted with every other screen's `expect` (/{others[0]}/). "
-                           "Nothing was kept. Make each `expect` name something only its own screen says")
+        raise Alike(f"the control failed: {first['surface']} was accepted with every other screen's `expect` (/{others[0]}/). "
+                    "Nothing was kept. Make each `expect` name something only its own screen says")
 
 
 def behind(app):
@@ -673,9 +700,6 @@ def main(argv=None):
                 raise RuntimeError(f"name a lane: {', '.join(LANES)}")
             if a.command == "due":
                 needs = "android" if a.lane in android.SHAPES else "apple"
-                if a.lane == "ios":             # a real device is not photographed (verify.NOT_SEALED), so no Mac builds an app for one
-                    print(0)
-                    return 0
                 print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if needs in app.config.get("app", {}) or a.lane == "web" else 0)
                 return 0
             if a.lane in android.SHAPES:

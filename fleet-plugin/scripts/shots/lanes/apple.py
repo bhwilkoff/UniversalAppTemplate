@@ -27,6 +27,7 @@ from shots import verify
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
 WAIT, STILL, GAP, STRIP = 25, 8, 0.7, 0.07
+BOOT = 270      # seconds to start one: 71 to 227 were measured on GitHub's Mac, and one that takes longer has hung
 LOSES = 2       # simulators thrown away in a row before the machine is given up
 SNAP = 8        # the first, quick look at a screen gives up here, and leaves a slow one for the patient look
 PRODUCTS = {"sim": ("generic/platform=iOS Simulator", "Debug-iphonesimulator"), "mac": ("generic/platform=macOS", "Debug"),
@@ -354,7 +355,7 @@ class SimLane(Native):
         for attempt in (1, 2):                  # one fresh simulator when the first boots badly
             udid = run("xcrun", "simctl", "create", f"shots {name}", kind, runtime["identifier"]).stdout.strip()
             try:
-                run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=480)
+                run("xcrun", "simctl", "bootstatus", udid, "-b", timeout=BOOT)
                 with contextlib.suppress(subprocess.TimeoutExpired):     # it hangs on the Duo, and is only the clock
                     run("xcrun", "simctl", "status_bar", udid, "override", "--time", "9:41", "--batteryState", "charged",
                         "--batteryLevel", "100", check=False, timeout=60)

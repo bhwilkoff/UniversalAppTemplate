@@ -92,6 +92,9 @@ most four Macs are asked for: GitHub gives an account five at once, and one it h
 fifth would leave every other app's build waiting. Android emulators share a list the same way (`--lane android`), on up
 to six Linux machines for each lane, which come at once.
 
+Each Mac starts with a kind of device of its own and stays with it while anything is owed there. On one Mac the first
+simulator took 3 minutes to start, and a second one after it took 16.
+
 **A missing Mac is not a failure.** The Mac jobs may be absent (`continue-on-error`). Each that ends leaves its result,
 and the last job, `outcome`, reads them (`shots.py came`): one that came and failed turns the run red. One that never came, or was
 lost, leaves the run green with a notice, and `shots.py status --why` gives it as the reason its pictures are still owed.
