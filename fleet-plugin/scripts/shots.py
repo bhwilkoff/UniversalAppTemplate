@@ -4,7 +4,7 @@
     shots.py setup                          the Python it needs, and the private words it refuses
     shots.py check [--base REF]             every screen of the roster has a route, or exit 1
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
-    shots.py run --lane web|sim|mac|ios [--only NAME] [--max-minutes 20] [--again]
+    shots.py run --lane web|sim|mac|ios|android|androidtv [--only NAME] [--max-minutes 20] [--again]
     shots.py due --lane L                   how many pictures a run of the lane would take now
     shots.py build --lane sim|mac|ios       the capture build a lane opens, proven; prints where it is (on GitHub)
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
@@ -34,6 +34,7 @@ sys.path.insert(0, str(HERE))
 import roster  # noqa: E402
 import skill_routes  # noqa: E402
 from shots import ENGINE, routes, store, verify  # noqa: E402
+from shots.lanes import android  # noqa: E402
 
 PILLOW = "pillow==12.3.0"
 # The lanes that are built. The first that has a shape is the one that owes it; `ios` (a bench iPhone) takes what `sim` also can.
@@ -41,6 +42,7 @@ LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web"),
          "sim": ("iPhone", "iPhone sideways", "iPad", "iPad sideways", "Duo closed"),
          "mac": ("Mac",),
          "ios": ("iPhone", "iPhone sideways")}
+LANES.update(android.SHAPES)
 
 # Devices nothing here can show, and why. Each pair of one is listed with this reason and is never asked for.
 UNREACHABLE = {"Duo open": "GitHub's Duo simulator cannot move its hinge (XCUIHinge answers \"unsupported on this device\", Xcode 27.3)"}
@@ -171,7 +173,7 @@ def owed(app, set_, lane, only=None, again=False, shape_only=None, part=None):
             continue
         key = app.key(pair)
         # A real device's picture is better than a simulator's, so the bench takes those again, once.
-        real = lane == "ios" and set_.state(surface, shape, key) == "current" and (set_.get(surface, shape) or {}).get("source", "").startswith("GitHub")
+        real = (lane == "ios" or lane in android.SHAPES and not os.environ.get("GITHUB_ACTIONS")) and set_.state(surface, shape, key) == "current" and (set_.get(surface, shape) or {}).get("source", "").startswith("GitHub")
         if set_.due(surface, shape, key) or real or (again and set_.state(surface, shape, key) != "current"):
             out.append(pair)
     return out
@@ -200,6 +202,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
         if lane == "web":
             from shots.lanes import web
             make_lane = web.Lane
+        elif lane in android.LANES:
+            make_lane = android.LANES[lane]
         else:
             from shots.lanes import apple
             make_lane = apple.LANES[lane]
@@ -213,7 +217,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
         taker = opened.__enter__()
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
-        if lane != "ios":
+        if lane != "ios" and not getattr(err, "away", False):
             count = broke.get("count", 0) + 1 if broke.get("commit") == commit else 1
             set_.manifest.setdefault("lanes", {})[lane] = {"count": count, "time": time.time(), "commit": commit,
                                                            "reason": verify.flat(str(err))[:300]}
@@ -401,11 +405,16 @@ def main(argv=None):
             if a.lane not in LANES:
                 raise RuntimeError(f"name a lane: {', '.join(LANES)}")
             if a.command == "due":
-                print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if "apple" in app.config.get("app", {}) or a.lane == "web" else 0)
+                needs = "android" if a.lane in android.SHAPES else "apple"
+                print(len(owed(app, store.Set(app.folder), a.lane, a.only, a.again)) if needs in app.config.get("app", {}) or a.lane == "web" else 0)
                 return 0
-            from shots.lanes import apple
-            made = apple.build(app.root, app.config, a.lane)
-            apple.proven(made, app.config)
+            if a.lane in android.SHAPES:
+                made = android.build(app.root, app.config)
+                android.proven(made, app.config)
+            else:
+                from shots.lanes import apple
+                made = apple.build(app.root, app.config, a.lane)
+                apple.proven(made, app.config)
             print(made)
             return 0
         if a.command == "run":

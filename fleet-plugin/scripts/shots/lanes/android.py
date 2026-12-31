@@ -1,0 +1,461 @@
+"""The Android lanes: a capture build of the app, opened screen by screen on a bench phone or TV, or on GitHub's emulators.
+
+A capture build is another app. Its id ends in `.shots`, and it is read from the APK itself before anything is installed, so the
+app a person keeps on a device is never opened, replaced, or read. The build is made on GitHub; this Mac never builds it and
+never runs an emulator.
+
+A bench device is leased for the whole run and put back as it was found: its size, density, rotation, screen timeout, heads-up
+notices, demo mode, volume, and sleep. What it was is written down before anything changes, so a run that dies is undone by the
+next one. The capture build is removed at the end.
+
+    "android": {"id": "com.example.app.shots", "build": "assembleShots", "gallery": "com.example.app.shots.GalleryActivity",
+                "extras": {"app_mute": true}, "never_built": ["the-real-server-host"]}
+
+Without `build`, the debug build is made with its id changed to end in `.shots` (`shots.gradle`)."""
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree
+
+from shots import store, verify
+
+HERE = Path(__file__).resolve().parents[1]
+SHAPES = {"android": ("Android phone", "Android phone sideways", "Android tablet"), "androidtv": ("Android TV",)}
+BENCH = {"android": ("pixel",), "androidtv": ("androidtv", "firetv")}
+ARTIFACT = "shots-apk"
+WAIT, STILL, GAP, STRIP = 25, 8, 0.6, 0.05
+TABLET = ("1600x2560", "320")
+INIT = """allprojects {
+    plugins.withId('com.android.application') {
+        extensions.getByName('androidComponents').finalizeDsl { android ->
+            android.buildTypes.getByName('debug').applicationIdSuffix = '.shots'
+        }
+    }
+}
+"""
+
+
+class Away(RuntimeError):
+    """The device cannot be had now. No screen's try is used up, and the lane is not counted as broken."""
+    away = True
+
+
+def run(*cmd, timeout=60, check=True, binary=False, **kw):
+    done = subprocess.run([str(c) for c in cmd], capture_output=True, text=not binary, timeout=timeout, stdin=subprocess.DEVNULL, **kw)
+    if check and done.returncode:
+        said = done.stderr or done.stdout
+        said = said.decode(errors="replace") if binary else said
+        raise RuntimeError(f"{Path(str(cmd[0])).name} {cmd[1] if len(cmd) > 1 else ''} failed: {said.strip()[-400:]}")
+    return done
+
+
+# -- the capture build ------------------------------------------------------
+
+def capture_id(config):
+    ident = config["app"]["android"]["id"]
+    return ident if ident.endswith(".shots") else ident + ".shots"
+
+
+def package_of(apk):
+    """The application id written in an APK's own binary manifest."""
+    with zipfile.ZipFile(apk) as z:
+        data = z.read("AndroidManifest.xml")
+
+    def u16(at):
+        return struct.unpack_from("<H", data, at)[0]
+
+    def u32(at):
+        return struct.unpack_from("<I", data, at)[0]
+
+    strings, at = [], 8
+    while at < len(data):
+        kind, head, size = u16(at), u16(at + 2), u32(at + 4)
+        if kind == 0x0001 and not strings:
+            utf8, start = u32(at + 16) & 0x100, at + u32(at + 20)
+            for i in range(u32(at + 8)):
+                p = start + u32(at + head + 4 * i)
+                if utf8:
+                    p += 2 if data[p] & 0x80 else 1
+                    n = data[p]
+                    if n & 0x80:
+                        n, p = ((n & 0x7F) << 8) | data[p + 1], p + 1
+                    strings.append(data[p + 1:p + 1 + n].decode(errors="replace"))
+                else:
+                    n = u16(p)
+                    if n & 0x8000:
+                        n, p = ((n & 0x7FFF) << 16) | u16(p + 2), p + 2
+                    strings.append(data[p + 2:p + 2 + 2 * n].decode("utf-16-le", errors="replace"))
+        elif kind == 0x0102 and strings[u32(at + 20)] == "manifest":
+            first, each = at + 16 + u16(at + 24), u16(at + 26)
+            for i in range(u16(at + 28)):
+                a = first + each * i
+                if strings[u32(a + 4)] == "package":
+                    return strings[u32(a + 8)]
+            break
+        at += max(size, 8)
+    raise RuntimeError(f"{Path(apk).name} names no package")
+
+
+def proven(apk, config):
+    """Read the built APK, and raise unless it is the capture build."""
+    built = package_of(apk)
+    if built != capture_id(config) or not built.endswith(".shots"):
+        raise RuntimeError(f"{built} is not a capture build: its id must be {capture_id(config)}")
+    never = [word.encode() for word in config["app"]["android"].get("never_built", [])]
+    with zipfile.ZipFile(apk) as z:
+        for name in z.namelist() if never else []:
+            found = next((word for word in never if word in z.read(name)), None)
+            if found:
+                raise RuntimeError(f"the capture build holds {found.decode()} (in {name}), so it could reach real data")
+    return built
+
+
+def fetch(root, into):
+    """The capture build a GitHub job made for this code: for HEAD, or for a commit whose android/ is the same."""
+    def git(*args):
+        return run("git", "-C", root, *args, check=False).stdout.strip()
+
+    url = os.environ.get("SHOTS_REMOTE") or git("remote", "get-url", "origin")
+    repo = "/".join(url.rstrip("/").removesuffix(".git").replace(":", "/").split("/")[-2:])
+    head = git("rev-parse", "HEAD")
+    found = json.loads(run("gh", "api", f"repos/{repo}/actions/artifacts?name={ARTIFACT}&per_page=20").stdout)["artifacts"]
+    for artifact in found:
+        made = artifact["workflow_run"]["head_sha"]
+        if artifact["expired"] or (made != head and run("git", "-C", root, "diff", "--quiet", made, head, "--", "android",
+                                                        check=False).returncode):
+            continue
+        run("gh", "run", "download", artifact["workflow_run"]["id"], "-R", repo, "-n", ARTIFACT, "-D", into, timeout=600)
+        apk = next(Path(into).rglob("*.apk"), None)
+        if apk:
+            return apk
+    raise Away("GitHub has no capture APK for this code yet")
+
+
+def build(root, config, into=None):
+    """The capture APK of HEAD: SHOTS_APP when a job made it, else built on GitHub, else fetched from GitHub."""
+    if os.environ.get("SHOTS_APP"):
+        return Path(os.environ["SHOTS_APP"])
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return fetch(root, into or tempfile.mkdtemp(prefix="shots-apk-"))
+    android = config["app"]["android"]
+    folder = Path(root) / android.get("folder", "android")
+    task = android.get("build")
+    extra = []
+    if not task:
+        script = Path(tempfile.mkdtemp()) / "shots.gradle"
+        script.write_text(INIT)
+        task, extra = "assembleDebug", ["--init-script", str(script)]
+    log = Path(root) / "build" / "shots-apk.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    began = time.time()
+    with open(log, "w") as out:
+        done = subprocess.run(["./gradlew", f":app:{task}", "--no-daemon", "--console=plain", *extra], cwd=folder,
+                              stdout=out, stderr=subprocess.STDOUT, timeout=2400)
+    if done.returncode:
+        text = log.read_text(errors="replace")
+        errors = [ln for ln in text.splitlines() if ln.startswith(("e: ", "FAILURE", "* What went wrong", "> "))][:8]
+        raise RuntimeError("the capture build failed: " + (" | ".join(errors) or text[-500:]))
+    for apk in sorted((folder / "app/build/outputs/apk").rglob("*.apk"), key=lambda p: -p.stat().st_mtime):
+        if apk.stat().st_mtime >= began - 1 and package_of(apk) == capture_id(config):
+            return apk
+    raise RuntimeError(f"no APK with the id {capture_id(config)} was built")
+
+
+# -- the device -------------------------------------------------------------
+
+def adb_path():
+    found = shutil.which("adb")
+    home = os.environ.get("ANDROID_HOME") or str(Path.home() / "Library/Android/sdk")
+    return found or str(Path(home) / "platform-tools" / "adb")
+
+
+def extras(values):
+    """`am start` arguments for intent extras, each with its type, quoted for the device's shell."""
+    out = []
+    for key, value in values.items():
+        flag = "--ez" if isinstance(value, bool) else "--ei" if isinstance(value, int) else "--es"
+        out += [flag, shlex.quote(key), shlex.quote(str(value).lower() if isinstance(value, bool) else str(value))]
+    return out
+
+
+def said_by(xml, package):
+    """The words of one app's own nodes in a `uiautomator dump`. Another app's, or the system's, are not the screen."""
+    words = []
+    for node in ElementTree.fromstring(xml).iter("node"):
+        if node.get("package") == package:
+            words += [w for w in (node.get("text"), node.get("content-desc")) if w]
+    return "\n".join(dict.fromkeys(words))
+
+
+class Lane:
+    def __init__(self, root, config, lane):
+        self.root, self.config, self.lane = Path(root), config, lane
+        self.android = config.get("app", {}).get("android", {})
+        if not self.android.get("id"):
+            raise RuntimeError("tools/shots.json has no app.android.id")
+        self.build = capture_id(config)
+        self.emulator = bool(os.environ.get("GITHUB_ACTIONS"))
+        self.source, self.serial, self.key, self.was, self.shape = "", None, None, None, None
+        self.lease = self.ocr = None
+
+    def adb(self, *args, **kw):
+        return run(adb_path(), "-s", self.serial, *args, **kw)
+
+    def shell(self, command, **kw):
+        kw.setdefault("check", False)
+        return self.adb("shell", command, **kw).stdout.strip()
+
+    def __enter__(self):
+        self.out = Path(tempfile.mkdtemp(prefix="shots-android-"))
+        try:
+            self.apk = build(self.root, self.config, self.out / "apk")
+            proven(self.apk, self.config)
+            if threading_main():
+                self.old_term = signal.signal(signal.SIGTERM, stopped)
+            self.find()
+            self.open()
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
+        return self
+
+    def attached(self):
+        out = run(adb_path(), "devices").stdout
+        return [ln.split()[0] for ln in out.splitlines()[1:] if ln.strip().endswith("device")]
+
+    def find(self):
+        """The serial to drive, and its lease. On GitHub, the job's emulator. On this Mac, a bench device and never an emulator."""
+        if self.emulator:
+            self.serial = next((s for s in self.attached() if s.startswith("emulator-")), None)
+            if not self.serial:
+                raise RuntimeError("no emulator is running")
+            return
+        bench = Path(os.environ.get("DEVICE_BENCH", Path.home() / ".device-bench.json"))
+        devices = json.loads(bench.read_text())["devices"] if bench.is_file() else {}
+        sys.path.insert(0, str(HERE.parent / "mac"))
+        import devlease
+        gone = []
+        for key in BENCH[self.lane]:
+            serial = devices.get(key, {}).get("serial")
+            if not serial or serial.startswith("emulator-"):
+                continue
+            lease = devlease.hold([key], task=f"screen pictures: {self.build}")
+            try:
+                lease.__enter__()
+            except RuntimeError as err:
+                gone.append(str(err))
+                continue
+            if serial not in self.attached() and re.match(r"[\d.]+:\d+$", serial):
+                run(adb_path(), "connect", serial, check=False, timeout=20)
+            if serial in self.attached():
+                self.serial, self.key, self.lease = serial, key, lease
+                return
+            lease.__exit__(None, None, None)
+            gone.append(f"{key} is not connected")
+        raise Away("no bench device for this: " + ("; ".join(gone) or "none is in ~/.device-bench.json"))
+
+    # What a device is, read before it is changed and put back after.
+    def state(self):
+        said = self.shell("wm size; wm density")
+        over = dict(re.findall(r"Override (size|density): (\S+)", said))
+        get = lambda where, name: self.shell(f"settings get {where} {name}")
+        return {"size": over.get("size"), "density": over.get("density"),
+                "system accelerometer_rotation": get("system", "accelerometer_rotation"),
+                "system user_rotation": get("system", "user_rotation"),
+                "system screen_off_timeout": get("system", "screen_off_timeout"),
+                "global heads_up_notifications_enabled": get("global", "heads_up_notifications_enabled"),
+                "global sysui_demo_allowed": get("global", "sysui_demo_allowed"),
+                "volume": next(iter(re.findall(r"volume is (\d+)", self.shell("cmd media_session volume --stream 3 --get"))), None),
+                "asleep": "mWakefulness=Awake" not in self.shell("dumpsys power | grep mWakefulness=")}
+
+    def saved(self):
+        return store.home() / f"android-was-{self.key}.json"
+
+    def put_back(self, was):
+        """Returns what did not come back."""
+        if self.lane == "android":
+            self.shell("am broadcast -a com.android.systemui.demo -e command exit")
+            for what in ("size", "density"):
+                self.shell(f"wm {what} {was[what] or 'reset'}")
+        for name, value in was.items():
+            if " " in name:
+                self.shell(f"settings delete {name}" if value == "null" else f"settings put {name} {shlex.quote(value)}")
+        if was["volume"] is not None:
+            self.shell(f"cmd media_session volume --stream 3 --set {was['volume']}")
+        now = self.state()
+        wrong = [name for name in was if name not in ("asleep", "volume") and now[name] != was[name]]
+        if was["asleep"]:
+            self.shell("input keyevent 223")
+        return wrong
+
+    def open(self):
+        if not self.emulator:
+            if self.saved().is_file():                  # a run that died left the device changed
+                self.put_back(json.loads(self.saved().read_text()))
+                self.saved().unlink()
+            self.was = self.state()
+            self.saved().parent.mkdir(parents=True, exist_ok=True)
+            self.saved().write_text(json.dumps(self.was))
+            self.shell("input keyevent 224")
+            time.sleep(1)
+            if "isKeyguardShowing=true" in self.shell("dumpsys window | grep -i keyguard"):
+                self.shell("wm dismiss-keyguard")
+                time.sleep(2)
+                if "isKeyguardShowing=true" in self.shell("dumpsys window | grep -i keyguard"):
+                    raise Away(f"{self.key} is locked")
+        model, release = self.shell("getprop ro.product.model"), self.shell("getprop ro.build.version.release")
+        self.source = f"GitHub, Android emulator, Android {release}" if self.emulator else f"{model}, Android {release}"
+        self.shell("settings put global heads_up_notifications_enabled 0")
+        self.shell("cmd media_session volume --stream 3 --set 0")
+        if self.lane == "android":
+            if self.shell("settings get system screen_off_timeout").isdigit() and \
+                    int(self.shell("settings get system screen_off_timeout")) < 600000:
+                self.shell("settings put system screen_off_timeout 600000")
+            self.shell("settings put system accelerometer_rotation 0; settings put global sysui_demo_allowed 1")
+            demo = "am broadcast -a com.android.systemui.demo -e command "
+            for command in ("enter", "clock -e hhmm 0941", "notifications -e visible false", "battery -e level 100 -e plugged false",
+                            "network -e wifi show -e level 4 -e mobile hide"):
+                self.shell(demo + command)
+        self.adb("install", "-r", *(["-g"] if self.emulator else []), self.apk, timeout=600)
+        if f"package:{self.build}" not in self.shell(f"pm list packages {self.build}").split():
+            raise RuntimeError(f"{self.build} did not install")
+
+    def __exit__(self, *exc):
+        wrong = []
+        try:
+            if self.serial:
+                with contextlib.suppress(Exception):
+                    self.shell(f"am force-stop {self.build}")
+                    self.adb("uninstall", self.build, check=False, timeout=120)
+                    self.shell("rm -f /sdcard/shots-ui.xml")
+                    if self.shell(f"pidof {self.build}"):
+                        wrong.append(f"{self.build} is still running")
+                if self.was:
+                    wrong += self.put_back(self.was)
+                    if not wrong:
+                        self.saved().unlink(missing_ok=True)
+                        self.was = None
+        except Exception as err:
+            wrong.append(str(err))
+        finally:
+            if self.lease:
+                self.lease.__exit__(None, None, None)
+                self.lease = None
+            if getattr(self, "old_term", None) is not None:
+                signal.signal(signal.SIGTERM, self.old_term)
+            shutil.rmtree(self.out, ignore_errors=True)
+        if wrong:
+            raise RuntimeError(f"{self.key or self.serial} was not put back as it was: {', '.join(wrong)}")
+
+    def arrange(self, shape):
+        if self.lane != "android" or shape == self.shape:
+            return
+        self.shell(f"am force-stop {self.build}")
+        was = self.was or {}
+        size, density = TABLET if shape == "Android tablet" else (was.get("size") or "reset", was.get("density") or "reset")
+        self.shell(f"wm size {size}; wm density {density}")
+        self.shell(f"settings put system user_rotation {1 if shape.endswith('sideways') else 0}")
+        time.sleep(3)
+        self.shape = shape
+
+    def activity(self):
+        if self.android.get("activity"):
+            return self.android["activity"]
+        category = "LEANBACK_LAUNCHER" if self.lane == "androidtv" else "LAUNCHER"
+        found = self.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN "
+                           f"-c android.intent.category.{category} {self.build}").splitlines()
+        if not found or not found[-1].startswith(self.build + "/"):
+            raise RuntimeError(f"{self.build} has no {category} activity")
+        return found[-1].split("/", 1)[1]
+
+    def launch(self, surface, how):
+        """Open one screen. The component always belongs to the capture build, so no other app can be opened by this."""
+        values = {**self.android.get("extras", {}), **how.get("door", {})}
+        if how.get("gallery"):
+            activity = self.android.get("gallery")
+            if not activity:
+                raise RuntimeError("app.android.gallery is not set")
+            values["APP_SHOW"] = how["gallery"] if isinstance(how["gallery"], str) else surface
+        else:
+            activity = self.activity()
+        self.shell(f"am force-stop {self.build}")
+        component = shlex.quote(f"{self.build}/{activity}")
+        said = self.shell(" ".join(["am", "start", "-W", "-n", component, *extras(values)]), timeout=60)
+        if "Error" in said:
+            raise RuntimeError(said[-200:])
+
+    def front(self):
+        said = self.shell("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'")
+        return f" {self.build}/" in said
+
+    def frame(self, path):
+        Path(path).write_bytes(self.adb("exec-out", "screencap", "-p", binary=True, timeout=60).stdout)
+
+    def words(self, picture):
+        for _ in range(2):
+            said = self.shell("uiautomator dump /sdcard/shots-ui.xml", timeout=60)
+            if "dumped to" in said:
+                xml = self.adb("exec-out", "cat", "/sdcard/shots-ui.xml", binary=True).stdout
+                return said_by(xml, self.build)
+        if sys.platform != "darwin":
+            return ""
+        # A screen that never rests (video) gives no tree: the Mac reads the picture instead.
+        if not self.ocr:
+            self.ocr = self.out / "ocr"
+            run("swiftc", "-O", HERE / "ocr.swift", "-o", self.ocr, timeout=300)
+        return run(self.ocr, picture, timeout=180).stdout
+
+    def take(self, surface, how, shape, expect):
+        """-> (picture, words, errors, moving). Frames until two match and the screen's words are on it, for WAIT seconds at most."""
+        self.arrange(shape)
+        self.launch(surface, how)
+        if not self.front():
+            time.sleep(2)
+            if not self.front():
+                raise RuntimeError("not in front")
+        before, after = self.out / "before.png", self.out / "after.png"
+        end, since = time.time() + WAIT, None
+        self.frame(before)
+        while True:
+            time.sleep(GAP)
+            self.frame(after)
+            still = verify.same(before, after, top=STRIP) >= verify.SETTLED
+            late = time.time() > end
+            if (still and not verify.blind(after)) or late:
+                words = self.words(after)
+                since = since or time.time()
+                if late or time.time() - since >= STILL or re.search(expect, verify.flat(words), re.I):
+                    break
+            else:
+                since = None
+            shutil.copyfile(after, before)
+        if not self.front():
+            raise RuntimeError("not in front")
+        kept = self.out / "picture.png"
+        shutil.copyfile(after, kept)
+        return kept, words, [], not still
+
+
+def threading_main():
+    import threading
+    return threading.current_thread() is threading.main_thread()
+
+
+def stopped(signum, frame):
+    raise KeyboardInterrupt("stopped")
+
+
+LANES = {name: (lambda root, config, name=name: Lane(root, config, name)) for name in SHAPES}

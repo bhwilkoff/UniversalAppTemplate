@@ -6,8 +6,8 @@ there is no second list.
 
 **Built now:** the web at 375 and 1440 wide and TV web (pages, views, and dialogs), and Apple's native
 screens: iPhone, iPad, and iPhone Duo in GitHub's simulators, the Mac app on GitHub's Mac, and a bench
-iPhone. Android, Apple TV, watches, Roku, Windows, and the audit are not built: their screens are listed in
-an app's `owed` or `cannot`, and `status` says so.
+iPhone; and Android phones, tablets, and TVs (below). Apple TV, watches, Roku, Windows, and the audit are not
+built: their screens are listed in an app's `owed` or `cannot`, and `status` says so.
 
 ## Use it
 
@@ -93,3 +93,30 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
 - A merge reviews the branch's pictures (Decision 078). When this Mac has no room to take them, `gh workflow run shots.yml
   --ref BRANCH` takes them on GitHub and keeps them as the `shots-web` artifact; `gh run download` it into `$SHOTS_HOME`.
   Nothing is published from a branch.
+
+## Android
+
+`shots.py run --lane android` (phone, sideways, and the same phone made a tablet) and `--lane androidtv`, from
+`app.android` in `tools/shots.json`:
+
+```json
+{"id": "com.example.app.shots", "build": "assembleShots", "gallery": "com.example.app.shots.GalleryActivity",
+ "extras": {"app_mute": true}, "never_built": ["the-real-server-host"]}
+```
+
+A route is `{"android": {"door": {"app_start_tab": "library"}}, "expect": "Your shelf"}` (each door an intent
+extra), or `{"android": {"gallery": "SettingsSheet"}}` (`am start` of the gallery with `APP_SHOW`). `androidtv`
+keys are for the TV.
+
+- The capture build is another app: its id ends in `.shots`, read from the APK before it is installed. Without
+  `build`, the debug build is made with that ending added; no code change is needed. A `shots` build type and
+  `src/shots/` are needed only for a gallery.
+- It is built on GitHub (`reusable-shots-android.yml`, artifact `shots-apk`). The bench lane fetches the APK
+  made for the same `android/` folder. Nothing is built on the owner's Mac.
+- On the bench (`pixel`, then `androidtv` or `firetv` in `~/.device-bench.json`), the device is leased, written
+  down as found, changed (demo mode, size, rotation, volume off, no heads-up notices), and put back; the
+  capture build is removed. A run that dies is undone by the next one. A device that is held, locked, or away
+  is a skip and uses up no try.
+- On GitHub the daily run, or one started by hand, takes what is still owed in Linux emulators.
+- Words come from `uiautomator`, only from the capture build's own nodes. A screen that never rests (video) is
+  read from the picture, on the Mac only.
