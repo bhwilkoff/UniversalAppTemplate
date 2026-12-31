@@ -297,6 +297,17 @@ class CaptureBuild(Case):
         self.assertIn("swapping", str(benchjob.closed(noon, **{**free, "swap": lambda: 6.5})))
         self.assertIn("busy", str(benchjob.closed(noon, **{**free, "load": lambda: (500, 0, 0)})))
 
+    # MEASURES (function): an allowed night lets the bench run after 9 PM, and the allowance ends by itself
+    # IF RED (2): stop the job; devices would be used at hours the owner did not give
+    # SEEN RED: fleet-plugin/scripts/shots/benchjob.py: `(allowed and now < allowed)` -> `allowed`
+    def test_an_allowed_night_ends_by_itself(self):
+        free = {"on": lambda: True, "swap": lambda: 1.0, "load": lambda: (0, 0, 0)}
+        mountain = benchjob.ZoneInfo(benchjob.ZONE)
+        (self.tmp / "bench.json").write_text('{"apps": [], "any_hour_until": "2027-01-02T09:00:00-07:00"}')
+        with mock.patch.object(benchjob.store, "home", return_value=self.tmp):
+            self.assertIsNone(benchjob.closed(benchjob.datetime(2027, 1, 1, 23, tzinfo=mountain), **free))
+            self.assertIn("outside", str(benchjob.closed(benchjob.datetime(2027, 1, 2, 23, tzinfo=mountain), **free)))
+
 
 class Bench(Case):
     # MEASURES (function): a picture is kept only while the process this run started is still there, whatever else has its name
