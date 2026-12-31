@@ -375,7 +375,8 @@ def main(argv=None):
             before = a.base and app.git("show", f"{a.base}:{routes.FILE}")
             if before:
                 wrong += [f"{name} was added to `owed`, which may only shrink: give it a route, or say why it `cannot` have one"
-                          for name in sorted(set(app.config.get("owed", [])) - set(json.loads(before).get("owed", [])))]
+                          for name in routes.grown(app.config.get("owed", []), json.loads(before).get("owed", []),
+                                                   {p["surface"] for p in app.pairs}, lambda: {p["surface"] for p in roster.survey(roster.source(app.root, a.base))})]
             for line in wrong:
                 print(line)
             print(f"{app.name}: {len(wrong)} wrong." if wrong else
