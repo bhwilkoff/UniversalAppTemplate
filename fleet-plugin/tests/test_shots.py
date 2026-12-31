@@ -290,6 +290,28 @@ class CaptureBuild(Case):
         self.assertIn("busy", str(benchjob.closed(noon, **{**free, "load": lambda: (500, 0, 0)})))
 
 
+class Bench(Case):
+    # MEASURES (function): a picture is kept only while the process this run started is still there, whatever else has its name
+    # IF RED (3): stop; the owner's own app, with real money in it, could be photographed and published
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `if pid not in (self.ad.app_pids(` -> `if not (self.ad.app_pids(`
+    def test_the_persons_own_app_does_not_stand_in_for_the_capture_build(self):
+        from shots.lanes import apple
+
+        def devicectl(*args, **kw):
+            Path(args[args.index("-j") + 1]).write_text(json.dumps({"result": {"process": {"processIdentifier": 5}}}))
+            return mock.Mock(returncode=0)
+
+        lane = apple.DeviceLane(self.tmp, {"app": {"apple": {"id": "a.money"}}})
+        lane.out, lane.udid, lane.executable = self.tmp, "u", "Money"
+        lane.ad = mock.Mock(devicectl=devicectl, app_pids=lambda udid, name: [9])     # 9 is the real app; 5 has gone
+        shot = self.tmp / "shot.png"
+        shot.write_bytes(b"x")
+        lane.settle = lambda frame, expect: (shot, "Money", False)
+        with self.assertRaisesRegex(RuntimeError, "not running"):
+            lane.take("Home", {"expect": "Money"}, "iPhone", "Money")
+        self.assertFalse(shot.exists())
+
+
 class OptOut(Case):
     # MEASURES (function): a screen a TV does not offer is left out there, though the web route would reach it
     # IF RED (2): hold the merge; screens that cannot be shown would be asked for and refused every run

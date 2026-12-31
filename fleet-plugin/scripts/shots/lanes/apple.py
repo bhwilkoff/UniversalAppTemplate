@@ -226,8 +226,9 @@ class SimLane(Native):
         return udid
 
     def arrange(self, udid, shape):
-        """Turn the device into the shape. Returns the arguments that pick the display to photograph."""
-        return []
+        """Turn the device into the shape. Returns the arguments that pick the display to photograph. The Duo has two,
+        and a screenshot that names neither fails: 1 is the outer one, which is what a closed Duo shows."""
+        return ["--display=1"] if shape.startswith("Duo") else []
 
     def take(self, surface, how, shape, expect):
         udid = self.sim(self.config["app"]["apple"].get("sims", {}).get(family(shape), SIMS[family(shape)]))
@@ -333,11 +334,15 @@ class DeviceLane(Native):
         if done.returncode:
             raise RuntimeError(f"the capture build did not install: {(done.stdout + done.stderr)[-300:]}")
         self.executable = plistlib.loads((self.signed / "Info.plist").read_bytes())["CFBundleExecutable"]
+        # The person's own app has the same name. It is closed, so that its data is never on the screen to be photographed.
+        closed, said = self.ad.terminate_verified(self.udid, self.executable)
+        if not closed:
+            raise RuntimeError(f"an app named {self.executable} could not be closed: {said}")
         self.source = f"{entry.get('model') or self.device}, bench"
 
     def close(self):
         with contextlib.suppress(Exception):
-            self.ad.terminate_verified(self.udid, self.signed.stem + ".app/" + self.executable)
+            self.ad.terminate_verified(self.udid, self.executable)
         if getattr(self, "lease", None):
             self.lease.__exit__(None, None, None)
 
@@ -365,10 +370,7 @@ class DeviceLane(Native):
         return copy
 
     def take(self, surface, how, shape, expect):
-        env = door(self.config, surface, how, shape)
-        ok, said = self.ad.launch(self.udid, self.build, env=env)
-        if not ok:
-            raise RuntimeError(f"the app did not open: {said[-200:]}")
+        pid = self.launch(door(self.config, surface, how, shape))
 
         def frame(path):
             self.ad.capture(self.udid, str(path))
@@ -378,10 +380,22 @@ class DeviceLane(Native):
                 upright(path)
 
         picture, words, moving = self.settle(frame, expect)
-        if self.ad.app_alive(self.udid, self.signed.stem + ".app/" + self.executable) is not True:
+        # By the number this launch was given: the person's own app has the same name and must not count.
+        if pid not in (self.ad.app_pids(self.udid, self.executable) or []):
             Path(picture).unlink(missing_ok=True)       # whatever is on the phone now is not ours to keep
-            raise RuntimeError("the app was not in front when its picture was taken")
+            raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
         return picture, words, [], moving
+
+    def launch(self, env):
+        """Open the capture build, by its own id. -> its process number"""
+        said = self.out / "launch.json"
+        said.unlink(missing_ok=True)
+        done = self.ad.devicectl("device", "process", "launch", "--terminate-existing", "--device", self.udid,
+                                 "-e", json.dumps(env), "-j", str(said), self.build, timeout=90)
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            if not done.returncode:
+                return json.loads(said.read_text())["result"]["process"]["processIdentifier"]
+        raise RuntimeError(f"the app did not open: {(done.stderr or done.stdout).strip()[-200:]}")
 
 
 def wildcard(udid):

@@ -38,9 +38,12 @@ from shots import ENGINE, routes, store, verify  # noqa: E402
 PILLOW = "pillow==12.3.0"
 # The lanes that are built. The first that has a shape is the one that owes it; `ios` (a bench iPhone) takes what `sim` also can.
 LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web"),
-         "sim": ("iPhone", "iPhone sideways", "iPad", "iPad sideways", "Duo open", "Duo closed"),
+         "sim": ("iPhone", "iPhone sideways", "iPad", "iPad sideways", "Duo closed"),
          "mac": ("Mac",),
          "ios": ("iPhone", "iPhone sideways")}
+
+# Devices nothing here can show, and why. Each pair of one is listed with this reason and is never asked for.
+UNREACHABLE = {"Duo open": "GitHub's Duo simulator cannot move its hinge (XCUIHinge answers \"unsupported on this device\", Xcode 27.3)"}
 
 
 def venv():
@@ -133,6 +136,8 @@ def standing(app, set_):
                 why = f"cannot: {gap[1]}"
             elif gap:
                 why = "owed: no route yet"
+            elif shape in UNREACHABLE:
+                why = f"cannot: {UNREACHABLE[shape]}"
             elif not lane_of(shape):
                 why = "no capture lane is built for this device yet"
             elif last:
