@@ -149,10 +149,11 @@ def build(root, config, kind):
 
 def full_screen(app):
     """An iPad app that shares the screen is never turned when it asks. Written into the built app, because the
-    `INFOPLIST_KEY_` build setting reaches only a project that generates its Info.plist (GENERATE_INFOPLIST_FILE)."""
+    `INFOPLIST_KEY_` build setting reaches only a project that generates its Info.plist (GENERATE_INFOPLIST_FILE).
+    For iPad alone: the unfolded iPhone Duo boxes a portrait-only app that carries the plain key, with black at both sides."""
     path = Path(app) / "Info.plist"
     data = plistlib.loads(path.read_bytes())
-    data["UIRequiresFullScreen"] = True
+    data["UIRequiresFullScreen~ipad"] = True
     path.write_bytes(plistlib.dumps(data, fmt=plistlib.FMT_BINARY))
 
 

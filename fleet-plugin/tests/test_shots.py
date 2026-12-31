@@ -290,14 +290,15 @@ class CaptureBuild(Case):
             with self.assertRaisesRegex(RuntimeError, "never_built is empty"):
                 apple.proven(self.bundle(), {"app": {"apple": {"id": "app.sing"}}})
 
-    # MEASURES (function): an iPad capture build turns sideways when asked, whether or not its project generates its Info.plist
+    # MEASURES (function): an iPad capture build turns sideways when asked, and an open Duo is not boxed by the same key
     # IF RED (3): the sideways iPad pictures are a portrait screen rotated, and every one is refused
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `    data["UIRequiresFullScreen"] = True` -> `    pass`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `    data["UIRequiresFullScreen~ipad"] = True` -> `    data["UIRequiresFullScreen"] = True`
     def test_the_built_app_takes_the_whole_screen(self):
         app = self.bundle()
         apple.full_screen(app)
         data = plistlib.loads((app / "Info.plist").read_bytes())
-        self.assertIs(data.get("UIRequiresFullScreen"), True)
+        self.assertIs(data.get("UIRequiresFullScreen~ipad"), True)
+        self.assertNotIn("UIRequiresFullScreen", data)
         self.assertEqual(data["CFBundleIdentifier"], "app.sing.shots")
 
     # MEASURES (function): the bench is left alone outside the hours, with the runner off, or on a busy Mac
