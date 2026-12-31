@@ -307,7 +307,11 @@ class AReadThatFailsForAMoment(unittest.TestCase):
     # IF RED (2): the sweep or the failure issue goes red for GitHub's own error; fix the retry before merging.
     # SEEN RED: tools/retry_infra_failures.py: `READ_TRIES = 4` -> `READ_TRIES = 1`
     def test_a_502_is_asked_again(self):
-        self.assertEqual(self.read(RuntimeError("gh: Server Error (HTTP 502)"), "{}"), ({}, 2))
+        try:
+            got = self.read(RuntimeError("gh: Server Error (HTTP 502)"), "{}")
+        except RuntimeError as error:
+            got = str(error)
+        self.assertEqual(got, ({}, 2))
 
     # MEASURES (function): a real mistake, such as a missing repository, is told at once and not hidden behind waiting.
     # IF RED (2): every wrong call waits and repeats before it says so; narrow what is retried.
