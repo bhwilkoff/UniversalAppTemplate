@@ -295,7 +295,7 @@ class CaptureBuild(Case):
     # SEEN RED: fleet-plugin/scripts/shots/benchjob.py: `    if not on():` -> `    if False:`
     def test_the_bench_job_only_runs_when_allowed(self):
         noon, night = datetime(2026, 6, 15, 12), datetime(2026, 6, 15, 21)
-        free = {"on": lambda: True, "swap": lambda: 1.0, "load": lambda: (0.5, 0, 0)}
+        free = {"on": lambda: True, "swap": lambda: 1.0, "load": lambda: (0.5, 0, 0), "until": lambda: None}         # not this Mac's own settings
         self.assertIsNone(benchjob.closed(noon, **free))
         self.assertIn("outside", str(benchjob.closed(night, **free)))
         self.assertIn("runner is off", str(benchjob.closed(noon, **{**free, "on": lambda: False})))
@@ -442,6 +442,7 @@ class Shared(Case):
     # MEASURES (function): a picture a branch run left in the shared set does not hide the published picture of this code
     # IF RED (2): hold the merge; every screen of an app reads as stale after a pull, and a publish could put a branch's pictures up
     # SEEN RED: fleet-plugin/scripts/shots/store.py: `(rank(name, theirs), seen_at(theirs)) > (rank(name, mine), seen_at(mine))` -> `seen_at(theirs) > seen_at(mine)`
+    @unittest.skipUnless(Image, "Pillow is not installed")
     def test_the_published_picture_of_this_code_beats_a_newer_one_of_another_branch(self):
         def one(folder, key, when):
             made = store.Set(self.tmp / folder)
