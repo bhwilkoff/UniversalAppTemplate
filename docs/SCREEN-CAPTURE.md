@@ -30,6 +30,19 @@ The app's public repository, branch `screens`: `README.md` shows every picture b
 history, replaced by a push that names what it replaces. A refused push stops the run; it is never worked
 around. A copy is in `~/.humanshaped/shots/<app>/`.
 
+## Only what an app ships
+
+`platforms` in `tools/shots.json` says what an app ships and what it does not, each with the reason. A
+platform under `not_shipped` is not counted, captured, or published (`roster.py` reads it, so `status`, `grid.py`,
+and the merge gate agree), even when its code is kept. `check` fails when a counted device is under neither.
+
+```json
+"platforms": {"ships": {"iPhone": "App Store, live 1.51"}, "not_shipped": {"Mac": "no macOS target"}}
+```
+
+A name is a device or its first words: `Android` covers phone, tablet, TV, and watch. Without `platforms`, the
+count is guessed from the project.
+
 ## An app's `tools/shots.json`
 
 `shots/routes.py` has the format. A `page X` opens its own path and a `view X` opens `app.web.views`, so

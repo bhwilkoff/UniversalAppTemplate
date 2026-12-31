@@ -9,6 +9,13 @@ are what the project says it is built for. Nothing here asks a model, writes, or
 
   python3 roster.py [FOLDER]      the list, with where the code opens each one
 
+An app says what it ships in `tools/shots.json`, and a platform it names under `not_shipped` is not counted:
+
+  "platforms": {"ships": {"iPhone": "why"}, "not_shipped": {"Android": "why", "Apple TV": "why"}}
+
+A name is a shape or its first words: `Android` is every Android shape, `Android TV` only that one. An app that declares this is
+not guessed about by the name of its Android package or Windows project.
+
 What it leaves out: alerts and confirmation dialogs, which the system draws; code only a debug build has; and code that nothing
 on that platform leads to. What it cannot know: a state of a screen, such as empty, loading, or a recording under way, that the
 code draws inside a view it already lists, or each size of a widget.
@@ -414,8 +421,27 @@ def web(files):
 
 # -- the shapes -----------------------------------------------------------
 
-def shapes(files):
-    """{shape: the code that draws it} from what the project says it is built for."""
+DECLARED = "tools/shots.json"
+
+
+def declared(files):
+    """The app's `platforms` in tools/shots.json, or None when it says nothing."""
+    try:
+        said = json.loads(files.get(DECLARED) or "{}").get("platforms")
+    except (ValueError, AttributeError):
+        return None         # shots.py refuses the file and says why
+    return said if isinstance(said, dict) else None
+
+
+def named(shape, name):
+    """Whether a declared name covers a shape: `Android` covers `Android TV`, `web` covers `web, 375 wide`."""
+    return shape == name or shape.startswith((f"{name} ", f"{name},"))
+
+
+def shapes(files, every=False):
+    """{shape: the code that draws it} from what the project says it is built for, less what it says it does not ship.
+    every: with those too."""
+    said = declared(files)
     project = "\n".join(t for p, t in files.items() if p.endswith((".pbxproj", "project.yml")) and "example" not in p)
     out, swift = {}, any(p.endswith(".swift") for p in files)
     says = lambda *words: any(re.search(w, project) for w in words)
@@ -436,7 +462,7 @@ def shapes(files):
         out["Apple Watch"] = "watchOS"
     gradle = "\n".join(t for p, t in files.items() if re.search(r"build\.gradle(\.kts)?$", p))
     ours = re.search(r"applicationId\s*=?\s*[\"']([\w.]+)", gradle)
-    if ours and "example" not in ours[1]:
+    if ours and (said is not None or "example" not in ours[1]):
         manifests = "\n".join(t for p, t in files.items() if p.endswith("AndroidManifest.xml"))
         out.update({"Android phone": "Android", "Android tablet": "Android"})
         if not re.search(r"screenOrientation=\"(?:portrait|sensorPortrait|userPortrait)\"", manifests):
@@ -451,9 +477,10 @@ def shapes(files):
             out["TV web"] = "web"
     if any(re.search(r"(?:^|/)roku[^/]*/manifest$", p) for p in files) and any(p.endswith(".brs") for p in files):
         out["Roku"] = "Roku"
-    if any(p.endswith(".axaml") for p in files) and not any("AppName" in p for p in files if p.endswith(".csproj")):
+    if any(p.endswith(".axaml") for p in files) and (said is not None or not any("AppName" in p for p in files if p.endswith(".csproj"))):
         out["Windows"] = "Windows"
-    return out
+    gone = [] if every or said is None else list(said.get("not_shipped") or {})
+    return {shape: code for shape, code in out.items() if not any(named(shape, name) for name in gone)}
 
 
 def fits(shape, width, height):
@@ -522,7 +549,7 @@ def source(root, ref="HEAD"):
     wanted = {}
     for line in listed:
         meta, _, path = line.partition("\t")
-        if path and meta.startswith("100") and KEEP.search(path) and not ELSEWHERE.search(path):
+        if path and meta.startswith("100") and (path == DECLARED or KEEP.search(path) and not ELSEWHERE.search(path)):
             wanted[path] = meta.split()[2]
     done = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input="\n".join(wanted.values()).encode() + b"\n", capture_output=True, check=True).stdout
     out, at = {}, 0
@@ -622,11 +649,11 @@ def pages(files, shape):
     return out
 
 
-def survey(files):
+def survey(files, every=False):
     """[{surface, shape, where, look, parts, says, files}]: a row for each surface on each shape. parts: {what draws it: [its mark, its files]}.
     look: the mark of them all."""
     out, known = [], {}
-    for shape, code in shapes(files).items():
+    for shape, code in shapes(files, every).items():
         code = f"{code}, {shape}" if shape == "TV web" else code
         if code not in known:
             if code in ("iOS", "macOS", "tvOS", "watchOS"):

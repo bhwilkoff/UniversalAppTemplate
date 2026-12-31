@@ -93,10 +93,23 @@ def grown(owed, before, now, then):
     return sorted(added)
 
 
-def check(config, pairs, root=None):
-    """What is wrong with the file, against the roster's pairs."""
+def check(config, pairs, root=None, also=()):
+    """What is wrong with the file, against the roster's pairs. also: screens only a platform the app does not ship has; the file
+    may still name them."""
+    import roster
     wrong = []
-    surfaces = {p["surface"] for p in pairs}
+    surfaces = {p["surface"] for p in pairs} | set(also)
+    said = config.get("platforms")
+    if said is not None:
+        ships, gone = said.get("ships") or {}, said.get("not_shipped") or {}
+        for name, why in [*ships.items(), *gone.items()]:
+            if not any(roster.named(shape, name) for shape in roster.RATIOS | roster.WIDTHS | roster.DUO):
+                wrong.append(f"`platforms` names {name}, which is no device")
+            if not str(why).strip():
+                wrong.append(f"`platforms` gives no reason for {name}")
+        for shape in sorted({p["shape"] for p in pairs}):
+            if not any(roster.named(shape, name) for name in ships):
+                wrong.append(f"{shape} is counted, and `platforms` says neither that it ships nor that it does not")
     on = {}
     for p in pairs:
         on.setdefault((p["surface"], platform(p["shape"])), p["shape"])
