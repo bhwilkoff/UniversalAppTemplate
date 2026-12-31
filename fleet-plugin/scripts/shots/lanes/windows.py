@@ -214,8 +214,7 @@ class Lane:
     def __init__(self, root, config, name="windows"):
         self.root, self.config, self.made = Path(root), config, settings(config)
         self.local = os.name == "nt"
-        self.lease = self.link = None
-        self.out = Path(tempfile.mkdtemp(prefix="shots-windows-frames-"))
+        self.lease = self.link = self.out = None
         self.build = self.made["id"]
         self.spent = {}
 
@@ -251,6 +250,7 @@ class Lane:
                 if not self.link.ps("'ok'", 30).endswith("ok"):
                     raise Away("the PC is not reachable")
                 self.source = "Windows PC, bench"
+            self.out = Path(tempfile.mkdtemp(prefix="shots-windows-frames-"))
             started = time.time()
             built = build(self.root, self.config, self.out / "build")
             proven(built, self.config)
@@ -270,6 +270,9 @@ class Lane:
             if self.lease:
                 self.lease.__exit__(None, None, None)
                 self.lease = None
+            if self.out:                                   # the published build is over 100 MB
+                shutil.rmtree(self.out, ignore_errors=True)
+                self.out = None
 
     @property
     def public(self):
