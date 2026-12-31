@@ -264,6 +264,11 @@ def owed(app, set_, lane, only=None, again=False, shape_only=None):
     return sorted(out, key=lambda p: LANES[lane].index(p["shape"]))        # one device after another: starting one takes minutes
 
 
+def tallied(kept, refused, lane, seconds):
+    """A refused picture is work still owed, so the rate counts only the kept ones."""
+    return f"{kept} kept, {refused} refused on the {lane} lane, {kept * 3600 / seconds:.0f} kept an hour."
+
+
 def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape_only=None, worker=None, send=None):
     """Take what is owed. Returns (kept, refused). A `worker` takes its share of it, calls `send` to publish that and read what
     the others published, and goes on until nothing is owed."""
@@ -346,8 +351,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             print("where the time went: " + ", ".join(f"{what} {s:.0f}s" for what, s in spent.items())
                   + f", of {time.time() - began:.0f}s", flush=True)
     kept, refused = tally["kept"], tally["refused"]
-    print(f"{app.name}: {kept} kept, {refused} refused on the {lane} lane, {(kept + refused) * 3600 / (time.time() - began):.0f} an hour.",
-          flush=True)
+    print(f"{app.name}: {tallied(kept, refused, lane, time.time() - began)}", flush=True)
     return kept, refused
 
 

@@ -614,6 +614,12 @@ class Run(Case):
         self.assertNotIn("file", rows["view about|web, 375 wide"])
         self.assertIn("wrong screen", rows["view about|web, 375 wide"]["try"]["reason"])
 
+    # MEASURES (function): the rate a run reports counts the pictures it kept, not the ones it refused
+    # IF RED (2): do not quote the rate; Tidbits' Android run said 158 an hour and had kept 68
+    # SEEN RED: fleet-plugin/scripts/shots.py: `{kept * 3600 / seconds:.0f}` -> `{(kept + refused) * 3600 / seconds:.0f}`
+    def test_the_rate_counts_only_kept_pictures(self):
+        self.assertIn(" 68 kept an hour", cli.tallied(15, 20, "android", 797))
+
     # MEASURES (function): a screen photographed before it was ready is looked at again, and one that is still wrong is refused
     # IF RED (3): stop; the quick look would publish loading screens, or lose every slow one
     # SEEN RED: fleet-plugin/scripts/shots.py: `            elif reason or moving:` -> `            elif False:`

@@ -103,7 +103,7 @@ its pictures are still owed.
 
 **Two looks at a screen.** The first photographs it as soon as two frames match, and its words are read while the
 next screen opens. One that lacks its words, or still moves, gets a second, patient look, which waits up to 25 seconds.
-Both are judged by the same rules. A run ends by saying where its time went and how many screens an hour it took;
+Both are judged by the same rules. A run ends by saying where its time went and how many screens an hour it kept;
 read that line before changing anything for speed.
 
 **A quiet Mac.** Spotlight and the hang reporter are among what keeps GitHub's Mac busy when a simulator starts. The lanes switch both off
