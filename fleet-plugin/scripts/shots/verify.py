@@ -92,13 +92,37 @@ def judge(picture, words, *, shape, expect, never_says=(), private=(), public=""
     return None
 
 
-# A photograph of a real device's screen holds whatever is on it: the system's share sheet and its list of real people, a
-# picker, a notification, the keyboard's suggestions, a permission question, the home screen, another app. A published picture
-# showed an owner's contacts. Nothing read off the pixels proves a frame is only the app, so a lane takes a picture only when
-# it says it is `sealed`: the whole screen is made for this run (GitHub's machines, or a headless browser). Saying nothing is no.
-NOT_SEALED = ("real devices are not photographed: a frame cannot be proven to hold only the app. Screens come from GitHub's "
-              "simulators and emulators, and from the browser")
-REAL_SINCE = 1798686000      # December 30, 2026, about 8 PM Mountain: a picture of a real device taken after this is dropped
+# A photograph of a real device's screen holds whatever is on it, and a published one showed an owner's contacts. The owner's
+# own information may show; other people's may not (the owner, December 30, 2026). So a bench lane (`real`) takes the app's own
+# screens, from a capture build with invented data, and leaves to GitHub's machines (`sealed`: the whole screen is made for the
+# run) every screen that can show someone else. A lane that says neither is refused.
+NOT_SEALED = "this lane is not photographed: it is neither a machine made for the run nor a bench device"
+OTHERS = re.compile(r"share|picker|choos|contact|message|mail|notif|account|people|person|friend|member|roster|student|invit|"
+                    r"sign.?in|log.?in|import|attach|photo|librar|profile|feed|inbox|chat|comment|follow|repl(?:y|ies)", re.I)
+SYSTEM_WORDS = ("airdrop", "add to contacts", "edit actions", "suggestions", "recents")     # only the system writes these
+NAME = re.compile(r"\b[A-Z][a-z]+(?:[ \t]+[A-Z]\.?)?[ \t]+[A-Z][a-z]+\b")
+REAL_SINCE = 1798686000      # December 30, 2026, about 8 PM Mountain: a real device's picture from then on must be screened
+SCREENING = 1
+
+
+def shows_others(surface, found):
+    """Whether a screen can show other people, so a real device leaves it. A route's `"real": true` or `false` decides over the
+    name, for a screen the app draws itself (its own share card) and for one whose name does not say."""
+    said = (found or {}).get("how", {}).get("real")
+    return not said if said is not None else bool(OTHERS.search(surface))
+
+
+def stranger(words, public):
+    """Why a real device's picture may hold someone else, or None: a word only the system writes, or a name that is nowhere in
+    the app's code and invented data. A misread refuses, which only leaves the screen to GitHub's simulators."""
+    known = " ".join(public.split()).lower()
+    for word in SYSTEM_WORDS:
+        if word in words.lower() and word not in known:
+            return "it shows what the system draws"
+    for name in NAME.findall(words):
+        if " ".join(name.split()).lower() not in known:
+            return "it shows a name that is not in the app's invented data"
+    return None
 
 
 def github_hosted():

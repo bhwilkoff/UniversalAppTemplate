@@ -156,6 +156,21 @@ def lane_of(shape):
     return next((name for name, shapes in LANES.items() if shape in shapes), None)
 
 
+def this_code(app):
+    """For a pull: a picture of the screen as this checkout draws it counts over a newer one of another branch's."""
+    keys = {store.pair_id(p["surface"], p["shape"]): app.key(p) for p in app.pairs}
+    return lambda name, row: row.get("key") == keys.get(name)
+
+
+def merged_code(app):
+    """For a publish: a picture of the default branch's code counts over a newer one of a branch that is not merged."""
+    said = app.git("ls-remote", "origin", "HEAD").split()
+    app.git("fetch", "-q", "origin", "HEAD")
+    return lambda name, row: bool(said) and subprocess.run(
+        ["git", "-C", str(app.root), "merge-base", "--is-ancestor", row.get("commit") or "-", said[0]],
+        capture_output=True, timeout=60).returncode == 0
+
+
 def standing(app, set_):
     """[(pair, state, why it is not current)] for every pair of the roster."""
     out = []
@@ -249,10 +264,20 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
     began = time.time()
     try:
         opened = make_lane(app.root, app.config)
-        if not getattr(opened, "sealed", False):         # before the lane touches a device, installs, or looks
+        sealed = getattr(opened, "sealed", False)        # before the lane touches a device, installs, or looks
+        real = not sealed and getattr(opened, "real", False)
+        if not sealed and not real:
             held = RuntimeError(verify.NOT_SEALED)
             held.away = True                             # no screen's try is used up, and the lane is not broken
             raise held
+        if real:
+            left = [p for p in todo if verify.shows_others(p["surface"], routes.route(app.config, p["surface"], p["shape"]))]
+            for p in left:
+                print(f"left to GitHub's simulators  {p['surface']}, {p['shape']}: it can show other people")
+            todo = [p for p in todo if p not in left]
+            if not todo:
+                set_.save()
+                return 0, 0
         taker = opened.__enter__()
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
@@ -287,6 +312,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
                 if not reason or reason == "private":
                     break
             key = app.key(pair)
+            if real and not reason:
+                reason = verify.stranger(words, app.public())
             if reason:
                 if reason == "private":
                     Path(picture).unlink(missing_ok=True)
@@ -309,6 +336,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
                 else:
                     set_.keep(surface, shape, webp, key=key, commit=commit, source=taker.source + (", still moving" if moving else ""),
                               build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture))
+                if real:
+                    set_.get(surface, shape)["screened"] = verify.SCREENING
                 kept += 1
                 print(f"kept     {surface} | {shape} [{time.time() - started:.0f}s]", flush=True)
             set_.save()
@@ -400,7 +429,7 @@ def publish(app):
     has = [(p["surface"], p["shape"]) for p in app.pairs]
     set_.prune(has)
     set_.save()
-    made = store.publish(app.folder, app.url, private=verify.private_words(), public=app.public(), pairs=has,
+    made = store.publish(app.folder, app.url, private=verify.private_words(), public=app.public(), pairs=has, rank=merged_code(app),
                          message=f"Current screens of {app.name}", index=lambda: index(app, store.Set(app.folder)))
     print(f"Published {made[:10]} to the screens branch of {app.name}.")
 
@@ -488,7 +517,7 @@ def main(argv=None):
                 raise RuntimeError(f"there is no picture of {a.screen}")
             print("\n".join(map(str, paths)))
         elif a.command == "pull":
-            head = store.pull(app.folder, app.url)
+            head = store.pull(app.folder, app.url, this_code(app))
             print(f"Read {head[:10]}." if head else "Nothing is published yet.")
         elif a.command == "publish":
             publish(app)

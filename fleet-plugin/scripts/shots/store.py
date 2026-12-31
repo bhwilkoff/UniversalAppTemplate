@@ -116,8 +116,10 @@ class Set:
                 for sheet in (self.folder / "sheets").glob(f"{slug(row.get('surface', ''))}*.webp"):
                     sheet.unlink()
 
-    def merge(self, other):
-        """Take from another writer's set each pair whose good picture, or last try, is newer."""
+    def merge(self, other, rank=None):
+        """Take from another writer's set each pair whose good picture, or last try, is newer. `rank(name, row)` is asked first:
+        a set here is shared by every branch a checkout has been on, so a newer picture is not always the one that counts."""
+        rank = rank or (lambda name, row: False)
         for lane, theirs in other.manifest.get("lanes", {}).items():
             mine = self.manifest.setdefault("lanes", {}).get(lane)
             if not mine or theirs.get("time", 0) > mine.get("time", 0):
@@ -125,7 +127,8 @@ class Set:
         for name, theirs in other.manifest["pairs"].items():
             mine = self.manifest["pairs"].get(name)
             tries = [r["try"] for r in (mine, theirs) if r and r.get("try")]
-            if theirs.get("file") and (not mine or not mine.get("file") or seen_at(theirs) > seen_at(mine)):
+            if theirs.get("file") and (not mine or not mine.get("file")
+                                       or (rank(name, theirs), seen_at(theirs)) > (rank(name, mine), seen_at(mine))):
                 source = other.folder / theirs["file"]
                 if not source.is_file():
                     continue
@@ -174,7 +177,7 @@ def remote_head(repo, url):
     return done.stdout.split()[0] if done.stdout.strip() else ""
 
 
-def pull(folder, url):
+def pull(folder, url, rank=None):
     """The published set, merged into the one here. Returns the commit it read, or "" when there is none."""
     repo = work(folder)
     head = remote_head(repo, url)
@@ -184,7 +187,7 @@ def pull(folder, url):
     with tempfile.TemporaryDirectory() as theirs:
         git(repo, f"--work-tree={theirs}", "checkout", "-f", head, "--", ".", env={"GIT_INDEX_FILE": str(Path(theirs) / ".index")})
         mine = Set(folder)
-        mine.merge(Set(theirs))
+        mine.merge(Set(theirs), rank)
         mine.save()
     return head
 
@@ -203,21 +206,22 @@ def commit(folder, message):
     return git(repo, "commit-tree", tree, "-m", message, env=who).stdout.strip()
 
 
-def publish(folder, url, *, private, public="", message="Current screens", tries=12, before_push=None, index=None, pairs=None):
+def publish(folder, url, *, private, public="", message="Current screens", tries=12, before_push=None, index=None, pairs=None, rank=None):
     """Replace the screens branch with the set. Another writer's newer pictures are kept. `pairs`, the screens and devices the
     app has now, drops the rest, so that reading the branch cannot bring back what was removed. Raises Refused when the remote will
     not take it, and RuntimeError, with nothing pushed, when a picture could be from a person's own data."""
     for attempt in range(tries):
-        seen = pull(folder, url)
+        seen = pull(folder, url, rank)
         mine = Set(folder)
         if pairs is not None:
             mine.prune(pairs)
             mine.save()
         from shots import verify
         for name, row in list(mine.manifest["pairs"].items()):
-            # An engine from before the rule may still have taken one. It leaves the set and the branch.
-            if row.get("file") and verify.real_device(row.get("source") or "") and row.get("time", 0) >= verify.REAL_SINCE:
-                print(f"dropped  {name}: {verify.NOT_SEALED}")
+            # An engine without the screening may still have taken one. It leaves the set and the branch.
+            if (row.get("file") and verify.real_device(row.get("source") or "") and row.get("time", 0) >= verify.REAL_SINCE
+                    and row.get("screened") != verify.SCREENING):
+                print(f"dropped  {name}: a real device's picture that was not screened for other people")
                 del mine.manifest["pairs"][name]
                 mine.save()
         for name, row in mine.manifest["pairs"].items():

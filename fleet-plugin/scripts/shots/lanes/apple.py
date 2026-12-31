@@ -318,7 +318,8 @@ class DeviceLane(Native):
     the app's own tools/bench.py, tools/apple_device.py, and tools/devlease.py."""
 
     kind = "ios"
-    sealed = False      # a phone's screenshot holds whatever is on the phone
+    sealed = False      # a phone's screenshot holds whatever is on the phone,
+    real = True         # so it takes only the app's own screens (shots/verify.py)
 
     def __init__(self, root, config, device="iphone"):
         super().__init__(root, config)
