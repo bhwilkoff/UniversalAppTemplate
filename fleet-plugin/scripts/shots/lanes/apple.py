@@ -226,8 +226,9 @@ class SimLane(Native):
         return udid
 
     def arrange(self, udid, shape):
-        """Turn the device into the shape. Returns the arguments that pick the display to photograph."""
-        return []
+        """Turn the device into the shape. Returns the arguments that pick the display to photograph. The Duo has two,
+        and a screenshot that names neither fails: 1 is the outer one, which is what a closed Duo shows."""
+        return ["--display=1"] if shape.startswith("Duo") else []
 
     def take(self, surface, how, shape, expect):
         udid = self.sim(self.config["app"]["apple"].get("sims", {}).get(family(shape), SIMS[family(shape)]))

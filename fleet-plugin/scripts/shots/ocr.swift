@@ -13,10 +13,10 @@ guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFUR
     exit(1)
 }
 
-/// The fast way misreads small text, and a virtual Mac's screen is 1x, so a small picture is read at three times its size.
+/// The fast way misreads small text, so a picture is read enlarged: three times a 1x screen, twice any other.
 func enlarged(_ image: CGImage) -> CGImage {
-    let by = image.width < 2000 ? 3 : 1
-    guard by > 1, let context = CGContext(data: nil, width: image.width * by, height: image.height * by, bitsPerComponent: 8,
+    let by = image.width < 2000 ? 3 : 2
+    guard let context = CGContext(data: nil, width: image.width * by, height: image.height * by, bitsPerComponent: 8,
                                           bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
     context.interpolationQuality = .high
