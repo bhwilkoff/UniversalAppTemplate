@@ -1,0 +1,24 @@
+# Opens a simulated iPhone Duo flat, which only XCUITest can do (XCUIHinge, iOS 27.3). Regenerate with `xcodegen`.
+name: Hinge
+options:
+  bundleIdPrefix: shots.hinge
+  deploymentTarget: {iOS: "27.0"}
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  Open:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Open.swift]
+    dependencies: [{target: Host}]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Hinge:
+    build: {targets: {Host: all, Open: [test]}}
+    test: {targets: [Open]}

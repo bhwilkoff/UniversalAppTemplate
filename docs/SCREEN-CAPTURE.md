@@ -80,10 +80,15 @@ The capture build is another app. It is built with `APP_ID_SUFFIX=.shots` and th
 
 `never_built` is required. A file named in `fixtures` changes every native picture's key.
 
+**The open iPhone Duo.** Only XCUITest can move a simulator's hinge (`XCUIDevice.shared.hinge`, Xcode 27.3 and
+an iOS 27.3 runtime; an older runtime answers "unsupported on this device"). The engine downloads that runtime when the
+image lacks it, runs `shots/hinge` to set the angle, and then takes the pictures as for any device: the hinge stays put
+after the test, until a reboot. `simctl io screenshot` needs `--display=3` for the inner screen (2853 by 2007) and
+`--display=1` for the outer one. Regenerate `Hinge.xcodeproj` with `xcodegen` after a change to its `project.yml`.
+
 **Who takes them.** `reusable-shots.yml` takes what is owed on a push and once a day, on Macs asked for
 only when something is owed. `mac-runner` never takes these jobs on the owner's Mac: the app's own `shots.yml`
-says `simulator` outside a comment (`env: NATIVE_PICTURES: simulator`). The open iPhone Duo has no lane:
-GitHub's simulator cannot move its hinge, so those pairs say so. A lane that will not open (no simulator, a build error) uses up no screen's try; after 3 times on one
+says `simulator` outside a comment (`env: NATIVE_PICTURES: simulator`). A lane that will not open (no simulator, a build error) uses up no screen's try; after 3 times on one
 commit it is left until the code changes.
 
 **Many machines, one list.** GitHub never starts about half of the Mac jobs it is given, and each waits 15 minutes
@@ -139,7 +144,7 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
   `-Duo`, `-Mac`), holding only the screens the branch draws another way. Then `gh run download RUN -D DIR`, and in a
   checkout of that commit `shots.py add --from DIR/shots-native-iPad --from ...` files them beside the published set,
   where `merge.py` finds them. A Mac that GitHub never starts is taken back after 13 minutes, and
-  `gh run rerun RUN --failed` asks again. The open Duo still has no lane.
+  `gh run rerun RUN --failed` asks again.
 
 ## Android
 
