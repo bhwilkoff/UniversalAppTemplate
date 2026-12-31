@@ -23,6 +23,7 @@ import base64
 import collections
 import hashlib
 import json
+import re
 import os
 import subprocess
 import sys
@@ -82,10 +83,10 @@ def published(root):
     out, folder = {}, screens.base() / "published"
     for row in json.loads(listed.stdout)["pairs"].values():
         if row.get("file") and row.get("key"):
-            out[row["surface"], row["shape"], row["key"].split(".")[0]] = (head, row["file"])
+            out[row["surface"], row["shape"], row["key"].split(".")[0]] = (head, row["file"], system(row))
 
     def fetch(found):
-        at, name = found
+        at, name, _ = found
         kept = folder / f"{at[:12]}-{hashlib.sha256(name.encode()).hexdigest()[:16]}{Path(name).suffix}"
         if not kept.is_file():
             got = git("show", f"{at}:{name}")
@@ -94,25 +95,44 @@ def published(root):
             folder.mkdir(parents=True, exist_ok=True)
             kept.write_bytes(got.stdout)
         return str(kept)
-    return {key: (lambda found=found: fetch(found)) for key, found in out.items()}
+    return {key: drawn(lambda found=found: fetch(found), found[2]) for key, found in out.items()}
+
+
+def system(row):
+    """The system whose fonts drew a web picture, when its row says."""
+    found = re.search(r" on (\w+)", row.get("source") or "")
+    return found[1] if found else None
+
+
+def drawn(get, by):
+    get.system = by
+    return get
+
+
+def kept(folder):
+    """{(screen, device, mark): a file} of a set on this computer."""
+    return {(row["surface"], row["shape"], row["key"].split(".")[0]): drawn(lambda path=folder / row["file"]: str(path), system(row))
+            for row in store.Set(folder).manifest["pairs"].values()
+            if row.get("file") and row.get("key") and (folder / row["file"]).is_file()}
 
 
 def sources(root, app):
     """(the published set, the set on this computer, what was filed by hand), each {(screen, device, mark): () -> a file or None}."""
-    local, filed = {}, {}
-    folder = store.home() / app
-    for row in store.Set(folder).manifest["pairs"].values():
-        if row.get("file") and row.get("key") and (folder / row["file"]).is_file():
-            local[row["surface"], row["shape"], row["key"].split(".")[0]] = lambda path=folder / row["file"]: str(path)
+    local, filed = kept(store.home() / app), {}
     for row in screens.rows("cells"):
         path = Path(row.get("path") or "")
         if row["app"] == app and row.get("path") and path.is_file() and purpose.digest(path) == row["picture"]:
-            filed[row["surface"], row["shape"], row["look"]] = lambda path=path: str(path)
+            filed[row["surface"], row["shape"], row["look"]] = drawn(lambda path=path: str(path), None)
     return published(root), local, filed
 
 
-def find(order, key):
-    return next((path for source in order if key in source for path in [source[key]()] if path), None)
+ANY = object()
+
+
+def find(order, key, by=ANY):
+    """The first picture there is for a key. by: only one this system drew."""
+    return next((path for source in order if key in source and (by is ANY or source[key].system == by)
+                 for path in [source[key]()] if path), None)
 
 
 def identical(one, other):
@@ -129,14 +149,22 @@ def changed_pairs(root, app, base_sha, sha, files=None):
     pair is one the change gave a new mark, with `before` and `after` as files, or None."""
     pairs, was = grid.survey(root, sha), {(p["surface"], p["shape"]): p for p in roster.survey(roster.source(root, base_sha))}
     public, local, filed = sources(root, app)
+    made = store.home() / app / "before"                        # shots.py before: the base, drawn where the branch was
+    same, tried = kept(made), {(r["surface"], r["shape"], r["try"]["key"].split(".")[0])
+                               for r in store.Set(made).manifest["pairs"].values() if r.get("try")}
     out = {}
     for p in pairs:
         key = p["surface"], p["shape"]
         old = was.get(key)
         if old and old["look"] == p["look"] or files is not None and not set(p["files"]) & set(files):
             continue
-        out[key] = {**p, "new": old is None, "after": find((local, filed, public), (*key, p["look"])),
-                    "before": find((public, local, filed), (*key, old["look"])) if old else None}
+        after = find((local, filed, public), (*key, p["look"]))
+        by = next((s[*key, p["look"]].system for s in (local, filed, public) if (*key, p["look"]) in s), None)
+        was_at = (*key, old["look"]) if old else None
+        earlier = find((same, public, local, filed), was_at, by) if old else None
+        # There is a picture from before, but another system's fonts drew it: comparing the two would find what nobody changed.
+        other = bool(old and after and not earlier and was_at not in tried and find((public, local, filed), was_at))
+        out[key] = {**p, "new": old is None, "after": after, "before": earlier, "elsewhere": other}
     return pairs, was, out
 
 
@@ -240,6 +268,12 @@ def holds(repo, base_sha, sha, files, record, base, found=(), older=None, ask=pu
                 "base branch), or file a picture with `layout.py read PICTURE --screen \"SECTION, DEVICE\"`, and merge again")
 
     look = {k: p for k, p in changed.items() if p["after"]}
+    apart = [f"{k[0]} on {k[1]}" for k, p in look.items() if p.get("elsewhere")]
+    if apart:
+        return (f"the pictures from before and after were drawn on different systems, so they cannot be compared. "
+                f"{screens.names(apart, 8)}. `gh workflow run shots.yml --ref BRANCH` takes both on one system; download "
+                f"shots-web into $SHOTS_HOME. Or take the earlier ones where the later ones were taken: "
+                f"`python3 {Path(__file__).resolve().parent / 'shots.py'} before --base {base_sha[:12]}`")
     same = {k for k, p in look.items() if p["before"] and identical(p["before"], p["after"])}
     claims = collections.defaultdict(dict)          # surface: {what: the pairs it is about}
     for key, p in look.items():

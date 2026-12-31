@@ -105,6 +105,8 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
   hook itself, the call as well as what it calls; an `#else` that ships anything is reviewed.
 - A merge reviews the branch's pictures (Decision 078). When this Mac has no room to take them, `gh workflow run shots.yml
   --ref BRANCH` takes them on GitHub and keeps them as the `shots-web` artifact; `gh run download` it into `$SHOTS_HOME`.
+  It also takes the changed screens as the base branch draws them: two systems' fonts differ, so a merge compares only
+  pictures one system drew (`shots.py before --base REF` does it here).
   Nothing is published from a branch.
 
 ## Android

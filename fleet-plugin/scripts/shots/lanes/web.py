@@ -9,6 +9,7 @@ import contextlib
 import functools
 import http.server
 import json
+import platform
 import os
 import shutil
 import subprocess
@@ -166,7 +167,8 @@ class Lane:
             self.page.call("Network.setBlockedURLs", {"urls": self.web["block"]})
         version = self.page.call("Browser.getVersion")
         self.agent = version.get("userAgent", "")
-        self.source = f"headless Chrome {version.get('product', '').split('/')[-1]}"
+        # The system's fonts draw the page, so a picture is compared only with one made on the same system (compare.py).
+        self.source = f"headless Chrome {version.get('product', '').split('/')[-1]} on {platform.system()}"
         return self
 
     def __exit__(self, *exc):

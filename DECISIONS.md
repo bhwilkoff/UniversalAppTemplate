@@ -1239,3 +1239,8 @@ screen review. Normal tests and builds still run."
 - A screen's mark is taken from the same shipped code, so a hook moves no mark.
 - Everything else is reviewed as before: an `#else` that adds code, even code that does nothing, a changed access level,
   a web hook, a renamed file, and anything that cannot be read for certain.
+
+**Amendment to 078, December 30, 2026** (the builder's, on the coordinator's task): a web picture records the system that
+drew it, and a merge compares only pictures one system drew. The first merges compared pictures published from a Mac with
+the branch's taken on Linux, and the missing glyphs read as faults the change brought. `shots.py before --base REF` takes
+the earlier screens where the later ones are taken, and the `shots.yml` branch job does both.
