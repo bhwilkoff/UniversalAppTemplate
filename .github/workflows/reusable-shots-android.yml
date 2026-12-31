@@ -142,6 +142,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Take what is owed, in an emulator
+        env:
+          SHOTS_REFUSED: ${{ runner.temp }}/refused      # invented data on GitHub's own emulator: kept to see why
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -151,6 +153,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: SHOTS_APP="$RUNNER_TEMP/shots-apk/capture.apk" python3 .engine/fleet-plugin/scripts/shots.py work --lane ${{ matrix.lane }} --worker ${{ matrix.worker }} --max-minutes 40
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: shots-refused-${{ matrix.lane }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/refused
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Publish
         if: ${{ !cancelled() }}
         run: python3 .engine/fleet-plugin/scripts/shots.py publish

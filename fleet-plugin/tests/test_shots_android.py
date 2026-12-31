@@ -95,7 +95,8 @@ class Capture(unittest.TestCase):
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_the_device_is_put_back
     def test_the_device_is_put_back(self):
         lane, device = android.Lane(self.tmp, CONFIG, "android"), Device()
-        lane.shell = device.shell
+        lane.shell, lane.out = device.shell, self.tmp
+        lane.frame = lambda path: Path(path).write_bytes(bytes(16) + struct.pack(">II", 1080, 2400))
         was = lane.state()
         lane.was = was
         with mock.patch("time.sleep"):
@@ -185,6 +186,32 @@ class Capture(unittest.TestCase):
                 mock.patch.object(android.verify, "same", lambda a, b, **kw: float(a.read_text() == b.read_text())):
             picture, *_ = lane.take("Settings", {}, "Android phone", "Appearance")
         self.assertEqual(picture.read_text(), "settings")
+
+    # MEASURES (function): a sick emulator uses up no screen's tries, and a blank screen says what was in front
+    # IF RED (2): fix it; three bad emulators would stop a screen from ever being photographed
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            raise Sick(f"the emulator showed an error box: {focus[-90:]}")` -> `            pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_why_there_were_no_words
+    def test_why_there_were_no_words(self):
+        lane = android.Lane(self.tmp, CONFIG, "android")
+        lane.shell = lambda command, **kw: "mCurrentFocus=Window{1 u0 Application Not Responding: com.android.systemui}"
+        with self.assertRaises(android.Sick) as sick:
+            lane.nothing("")
+        self.assertTrue(sick.exception.over)
+        lane.shell = lambda command, **kw: "mCurrentFocus=Window{1 u0 com.google.launcher/.Home}"
+        with self.assertRaisesRegex(RuntimeError, "not in front, this was: .*launcher"):
+            lane.nothing("")
+
+    # MEASURES (function): an emulator that stays upright is still photographed wide
+    # IF RED (2): fix it; every sideways Android phone picture is refused
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            self.shell(f"wm size {tall}x{wide}")` -> `            pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_an_emulator_that_will_not_turn
+    def test_an_emulator_that_will_not_turn(self):
+        lane, device = android.Lane(self.tmp, CONFIG, "android"), Device()
+        lane.shell, lane.out, lane.emulator = device.shell, self.tmp, True
+        lane.frame = lambda path: Path(path).write_bytes(b"\x89PNG" + bytes(12) + struct.pack(">II", 1080, 2400))
+        with mock.patch("time.sleep"):
+            lane.arrange("Android phone sideways")
+        self.assertEqual(device.size, "2400x1080")
 
 
 if __name__ == "__main__":
