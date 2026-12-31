@@ -260,7 +260,7 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=Non
         skill = files[blind[0]]
         return (f"{names(blind)} {'draws' if len(blind) == 1 else 'draw'} a screen, and whoever last changed "
                 f"{'it' if len(blind) == 1 else 'them'} had no design skill loaded. Have that agent (SendMessage reaches a "
-                f"finished one), or fleet:designer, load {skill}, go over the work, and fix what it finds. Work built on "
+                f"finished one), or fleet:builder, load {skill}, go over the work, and fix what it finds. Work built on "
                 f"another computer names it on a `Skills: {skill}` line in a commit or the description")
 
     builders = {who(row) for found in writes.values() for row in found}
