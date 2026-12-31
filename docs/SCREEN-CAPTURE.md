@@ -180,6 +180,8 @@ keys are for the TV.
 
 - A project outside `android/` says where it is: `"folder": "android-agent"`. An activity that draws with
   `setContentView`, not Compose, is a screen under its class's name.
+- The capture build is told no, before it first runs, to local network, notifications, camera, and microphone. No other
+  package is touched.
 - The capture build is another app: its id ends in `.shots`, read from the APK before it is installed. Without
   `build`, the debug build is made with that ending added; no code change is needed. A `shots` build type and
   `src/shots/` are needed only for a gallery.
@@ -221,7 +223,12 @@ other people's may not. So a bench lane takes only the app's own screens, from t
 - A screen whose name says it can show someone else (share, picker, contact, message, mail, notification, account,
   profile, feed, chat, import, photo, and the like) is left to GitHub's simulators. A route's `"real": true` or `false`
   decides over the name: true for a sheet the app draws itself, false for a screen with other people's content.
+- A screen whose own declaration puts a system sheet up (share, document or contact picker, Safari, mail, print) is left
+  to simulators, whatever it is named and whatever its route says.
 - A picture with a word only the system writes, or a name that is nowhere in the app's code and invented data, is refused.
+- A system prompt's picture is deleted, and the bench iPhone takes no more; the capture build is removed, which takes the
+  prompt down.
+- The words read off a refused screen are not kept in `manifest.json`, and publishing cuts them from reasons already there.
 - On Android the window in front must be the app's, with no keyboard and no other app's window.
 - Publishing drops a real device's picture that was not screened.
 

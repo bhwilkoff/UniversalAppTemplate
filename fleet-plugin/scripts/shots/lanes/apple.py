@@ -532,6 +532,7 @@ class DeviceLane(Native):
     sealed = False      # a phone's screenshot holds whatever is on the phone,
     real = True         # so it takes only the app's own screens (shots/verify.py)
     platform = "ios"
+    dialog = False      # set when a picture showed a system prompt: nothing more is opened or photographed
 
     def __init__(self, root, config, device="iphone"):
         super().__init__(root, config)
@@ -568,6 +569,10 @@ class DeviceLane(Native):
     def close(self):
         with contextlib.suppress(Exception):
             self.ad.terminate_verified(self.udid, self.executable)
+        # A prompt outlives the app's process; removing the app takes it down.
+        if self.dialog:
+            with contextlib.suppress(Exception):
+                self.ad.devicectl("device", "uninstall", "app", "--device", self.udid, self.build, timeout=120)
         if getattr(self, "lease", None):
             self.lease.__exit__(None, None, None)
 
@@ -625,6 +630,8 @@ class DeviceLane(Native):
 
     def launch(self, env):
         """Open the capture build, by its own id. -> its process number"""
+        if self.dialog:
+            raise Worn(f"a system dialog is on {self.device}, and it takes no more until the capture build is removed")
         said = self.out / "launch.json"
         said.unlink(missing_ok=True)
         done = self.ad.devicectl("device", "process", "launch", "--terminate-existing", "--device", self.udid,
@@ -656,7 +663,6 @@ class TvLane(DeviceLane):
 
     kind = platform = "tvos"
     unseen = True       # nothing says which app is in front of a television, so a person looks before a picture is published
-    dialog = False
 
     def __init__(self, root, config, device=None):
         super().__init__(root, config, device or os.environ.get("SHOTS_TV", "atv"))
@@ -681,8 +687,6 @@ class TvLane(DeviceLane):
             raise
 
     def launch(self, env):
-        if self.dialog:
-            raise Worn(f"a system dialog is on {self.device}, and it takes no more until the capture build is removed")
         if self.atv.power_state() != "on":
             raise Worn(f"{self.device} is no longer on: someone turned it off, so it takes no more")
         return super().launch(env)

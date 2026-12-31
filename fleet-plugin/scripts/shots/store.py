@@ -82,6 +82,8 @@ class Set:
 
     def failed(self, surface, shape, key, reason, now=None):
         """A try that did not give a picture. The last good picture is left as it is."""
+        from shots import verify
+        reason = verify.publishable(reason)
         row = self.get(surface, shape) or {"surface": surface, "shape": shape}
         last = row.get("try") or {}
         count = last.get("count", 0) + 1 if last.get("key") == key else 1
@@ -226,6 +228,11 @@ def publish(folder, url, *, private, public="", message="Current screens", tries
                 print(f"dropped  {name}: a real device's picture that was not screened for other people")
                 del mine.manifest["pairs"][name]
                 mine.save()
+        # Reasons an older engine stored hold the words it read. They are cut before the branch is replaced.
+        said = [row["try"] for row in mine.manifest["pairs"].values() if row.get("try")] + list(mine.manifest.get("lanes", {}).values())
+        for entry in said:
+            entry["reason"] = verify.publishable(entry.get("reason", ""))
+        mine.save()
         for name, row in mine.manifest["pairs"].items():
             why = row.get("file") and refuse(row, private, public)
             if why:

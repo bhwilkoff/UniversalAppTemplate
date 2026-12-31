@@ -98,8 +98,15 @@ def judge(picture, words, *, shape, expect, never_says=(), private=(), public=""
 # run) every screen that can show someone else. A lane that says neither is refused.
 NOT_SEALED = "this lane is not photographed: it is neither a machine made for the run nor a bench device"
 OTHERS = re.compile(r"share|picker|choos|contact|message|mail|notif|account|people|person|friend|member|roster|student|invit|"
-                    r"sign.?in|log.?in|import|attach|photo|librar|profile|feed|inbox|chat|comment|follow|repl(?:y|ies)", re.I)
-DIALOG = re.compile(r"don.?t allow", re.I)       # a permission dialog, which stays over whatever is opened next
+                    r"sign.?in|log.?in|import|attach|photo|librar|profile|feed|inbox|chat|comment|follow|repl(?:y|ies)|"
+                    r"activity.?(?:sheet|view)|system|airdrop|document.?(?:picker|browser)|print.?(?:sheet|panel)", re.I)
+# Words only a system prompt writes. One stays over whatever is opened next, and what is behind it can be a map of the home.
+DIALOG = re.compile(r"don.?t allow|allow once|allow while using|allow full access|limit access|ask app not to track|"
+                    r"would like to (?:find and connect|send you|access|use|track|add)|trust this computer|apple account verification", re.I)
+# A type that puts the system's own sheet on screen: it lists the people and devices around, whatever it is called.
+SYSTEM_SHEET = re.compile(r"\b(?:UIActivityViewController|UIDocumentPickerViewController|UIDocumentInteractionController|"
+                          r"SFSafariViewController|MFMailComposeViewController|MFMessageComposeViewController|PHPickerViewController|"
+                          r"UIImagePickerController|CNContactPickerViewController|UIPrintInteractionController|NSSharingServicePicker)\b")
 SYSTEM_WORDS = ("airdrop", "add to contacts", "edit actions", "suggestions", "recents")     # only the system writes these
 NAME = re.compile(r"\b[A-Z][a-z]+(?:[ \t]+[A-Z]\.?)?[ \t]+[A-Z][a-z]+\b")
 REAL_SINCE = 1798686000      # December 30, 2026, about 8 PM Mountain: a real device's picture from then on must be screened
@@ -111,6 +118,26 @@ def shows_others(surface, found):
     name, for a screen the app draws itself (its own share card) and for one whose name does not say."""
     said = (found or {}).get("how", {}).get("real")
     return not said if said is not None else bool(OTHERS.search(surface))
+
+
+def system_sheet(pair, files):
+    """Whether the screen's own declaration puts a system sheet up. No route's `"real": true` overrides it."""
+    path, _, line = pair.get("where", "").rpartition(":")
+    if not line.isdigit() or path not in files:
+        return False
+    text = "\n".join(files[path].split("\n")[int(line) - 1:])
+    depth, at = 0, text.find("{")
+    for end in range(max(at, 0), len(text)):
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        if at >= 0 and not depth:
+            return bool(SYSTEM_SHEET.search(text[:end + 1]))
+    return bool(SYSTEM_SHEET.search(text))
+
+
+def publishable(reason):
+    """A reason as it may be kept: it is published, and a refused screen's words can name the people around."""
+    reason = re.sub(r",? it says\b.*", "", reason, flags=re.S)
+    return re.sub(r"(it did not open): .* (?:was|were) on the screen", r"\1: another app was on the screen", reason)
 
 
 def stranger(words, public):
