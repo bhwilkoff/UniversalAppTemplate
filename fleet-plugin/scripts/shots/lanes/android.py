@@ -128,8 +128,8 @@ def proven(apk, config):
     return built
 
 
-def fetch(root, into):
-    """The capture build a GitHub job made for this code: for HEAD, or for a commit whose android/ is the same."""
+def fetch(root, into, folder="android"):
+    """The capture build a GitHub job made for this code: for HEAD, or for a commit whose Android folder is the same."""
     def git(*args):
         return run("git", "-C", root, *args, check=False).stdout.strip()
 
@@ -139,7 +139,7 @@ def fetch(root, into):
     found = json.loads(run("gh", "api", f"repos/{repo}/actions/artifacts?name={ARTIFACT}&per_page=20").stdout)["artifacts"]
     for artifact in found:
         made = artifact["workflow_run"]["head_sha"]
-        if artifact["expired"] or (made != head and run("git", "-C", root, "diff", "--quiet", made, head, "--", "android",
+        if artifact["expired"] or (made != head and run("git", "-C", root, "diff", "--quiet", made, head, "--", folder,
                                                         check=False).returncode):
             continue
         run("gh", "run", "download", artifact["workflow_run"]["id"], "-R", repo, "-n", ARTIFACT, "-D", into, timeout=600)
@@ -175,7 +175,7 @@ def build(root, config, into=None):
     if os.environ.get("SHOTS_APP"):
         return Path(os.environ["SHOTS_APP"])
     if not os.environ.get("GITHUB_ACTIONS"):
-        return fetch(root, into or tempfile.mkdtemp(prefix="shots-apk-"))
+        return fetch(root, into or tempfile.mkdtemp(prefix="shots-apk-"), config["app"]["android"].get("folder", "android"))
     android = config["app"]["android"]
     folder = Path(root) / android.get("folder", "android")
     task = android.get("build")
