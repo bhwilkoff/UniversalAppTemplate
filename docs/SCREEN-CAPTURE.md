@@ -68,7 +68,8 @@ The capture build is another app. It is built with `APP_ID_SUFFIX=.shots` and th
 **Who takes them.** `reusable-shots.yml` takes what is owed on a push and once a day, in Mac jobs that
 start only when something is owed: one builds the capture build, one job for each device (more for a device
 that owes over 20 screens) opens it in a simulator, up to four side by side, and one takes the Mac's. Each
-publishes its own, and each line of the log ends with the seconds it took. The app's own `shots.yml` says `simulator` outside a comment
+publishes its own, and each line of the log ends with the seconds it took. The open
+iPhone Duo has no lane: GitHub's simulator cannot move its hinge, so those pairs say so. The app's own `shots.yml` says `simulator` outside a comment
 (`env: NATIVE_PICTURES: simulator`), so `mac-runner` never takes that job on the owner's Mac. A lane that
 will not open (no simulator, a build error) uses up no screen's try; after 3 times on one commit it is left
 until the code changes.
