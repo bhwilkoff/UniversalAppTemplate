@@ -133,6 +133,11 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
   It also takes the changed screens as the base branch draws them: two systems' fonts differ, so a merge compares only
   pictures one system drew (`shots.py before --base REF` does it here).
   Nothing is published from a branch.
+- The same command takes a branch's Apple pictures: one Mac for each device (artifacts `shots-native-iPhone`, `-iPad`,
+  `-Duo`, `-Mac`), holding only the screens the branch draws another way. Then `gh run download RUN -D DIR`, and in a
+  checkout of that commit `shots.py add --from DIR/shots-native-iPad --from ...` files them beside the published set,
+  where `merge.py` finds them. A Mac that GitHub never starts is taken back after 13 minutes, and
+  `gh run rerun RUN --failed` asks again. The open Duo still has no lane.
 
 ## Android
 

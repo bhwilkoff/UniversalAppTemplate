@@ -2,8 +2,8 @@ name: Reusable screen pictures
 
 # The web and TV web pictures of an app (docs/SCREEN-CAPTURE.md). On a pull request: every screen
 # still has a route. Otherwise: take what the code changed and publish the app's `screens` branch.
-# Started by hand on another branch: take that branch's pictures for a merge's review, and keep them as
-# an artifact. Nothing is published from a branch.
+# Started by hand on another branch: take that branch's pictures for a merge's review, web and Apple, and keep
+# them as artifacts. Nothing is published from a branch: its jobs cannot write to the repository.
 # The engine is this repository's fleet-plugin/, at the same commit as this file.
 #
 # A caller (tools/shots.json is the app's):
@@ -94,7 +94,7 @@ jobs:
       - name: Publish
         run: python3 .engine/fleet-plugin/scripts/shots.py publish
 
-  # `gh workflow run shots.yml --ref BRANCH`, then `gh run download RUN -n shots-web -D $SHOTS_HOME`.
+  # `gh workflow run shots.yml --ref BRANCH`, then `gh run download RUN -D DIR` and `shots.py add --from DIR/shots-web ...`.
   branch:
     if: github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
@@ -135,6 +135,109 @@ jobs:
             !shots-set/venv/**
             !shots-set/*.git/**
           retention-days: 7
+
+  # A branch's Apple pictures: only the screens it changed, one Mac for each device. Nothing is published, so no job can
+  # take what another left; one that GitHub never starts is taken back below, and `gh run rerun RUN --failed` asks again.
+  choose:
+    if: github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    outputs:
+      kinds: ${{ steps.ask.outputs.kinds }}
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/.shots-set
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: fleet-plugin
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Ask which devices the branch's screens need
+        id: ask
+        env:
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          python3 .engine/fleet-plugin/scripts/shots.py pull
+          kinds=$(python3 .engine/fleet-plugin/scripts/shots.py kinds --since "origin/$BASE")
+          echo "Macs asked for: $kinds"
+          echo "kinds=$kinds" >> "$GITHUB_OUTPUT"
+
+  branchmac:
+    needs: choose
+    if: ${{ !cancelled() && needs.choose.outputs.kinds != '' && needs.choose.outputs.kinds != '[]' }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(needs.choose.outputs.kinds) }}
+    concurrency: { group: "shots-${{ github.run_id }}-branch-${{ matrix.kind }}", cancel-in-progress: true }      # `withdraw` takes it back
+    permissions:
+      contents: read
+    env:
+      SHOTS_HOME: ${{ github.workspace }}/shots-set
+    steps:
+      - name: Say that this Mac came
+        run: mkdir -p "$RUNNER_TEMP/here" && touch "$RUNNER_TEMP/here/branch-${{ matrix.kind }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shots-here-branch-${{ matrix.kind }}
+          path: ${{ runner.temp }}/here/branch-${{ matrix.kind }}
+          retention-days: 1
+          overwrite: true
+      - uses: actions/checkout@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          sparse-checkout: |
+            fleet-plugin
+            .github/actions
+          persist-credentials: false
+      - uses: ./.engine/.github/actions/select-xcode
+        if: runner.environment == 'github-hosted'
+      - uses: actions/setup-python@v7
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+      - name: Take the changed screens
+        if: runner.environment == 'github-hosted'
+        timeout-minutes: 45
+        env:
+          BASE: ${{ github.event.repository.default_branch }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          python3 .engine/fleet-plugin/scripts/shots.py setup
+          if jq -e '.app.apple.prepare // "" | contains("xcodegen")' tools/shots.json > /dev/null; then command -v xcodegen || brew install xcodegen; fi
+          python3 .engine/fleet-plugin/scripts/shots.py pull
+          if [ "$KIND" = Mac ]; then lane=mac; else lane=sim; fi
+          python3 .engine/fleet-plugin/scripts/shots.py run --lane "$lane" --since "origin/$BASE" --kind "$KIND" --max-minutes 25
+      - name: Keep the pictures, publish nothing
+        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots-native-${{ matrix.kind }}
+          path: |
+            shots-set/*/
+            !shots-set/venv/**
+            !shots-set/*.git/**
+          retention-days: 7
+          overwrite: true
 
   # The native pictures (app.apple in tools/shots.json) need GitHub's Mac and its simulators. A small Linux job asks first, so
   # a Mac is taken only when the code of a screen changed or a picture is still owed. Never the owner's Mac: each step there
@@ -347,10 +450,11 @@ jobs:
   # that we take back first leaves the run `cancelled`, which is not a failure and sends no failure email. The only way to
   # take back one job is another in its concurrency group.
   waited:
-    needs: owed
+    needs: [owed, choose]
     if: >-
-      ${{ !cancelled() && needs.owed.result == 'success'
-      && (needs.owed.outputs.workers != '[]' || needs.owed.outputs.bench != '0') }}
+      ${{ !cancelled() && ((needs.owed.result == 'success'
+      && (needs.owed.outputs.workers != '[]' || needs.owed.outputs.bench != '0'))
+      || (needs.choose.result == 'success' && needs.choose.outputs.kinds != '[]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: {}
@@ -368,12 +472,16 @@ jobs:
         env:
           WORKERS: ${{ needs.owed.outputs.workers }}
           BENCH: ${{ needs.owed.outputs.bench }}
+          KINDS: ${{ needs.choose.outputs.kinds }}
         run: |
           absent=$(
             for ((i = 0; i < $(jq length <<< "${WORKERS:-[]}"); i++)); do
               if [ ! -e "$RUNNER_TEMP/here/mac-$i" ]; then echo "mac-$i"; fi
             done
             if [ "${BENCH:-0}" != 0 ] && [ ! -e "$RUNNER_TEMP/here/bench" ]; then echo bench; fi
+            for kind in $(jq -r '.[]' <<< "${KINDS:-[]}"); do
+              if [ ! -e "$RUNNER_TEMP/here/branch-$kind" ]; then echo "branch-$kind"; fi
+            done
           )
           echo "absent=$(jq -cRn '[inputs | select(. != "")]' <<< "$absent")" | tee -a "$GITHUB_OUTPUT"
 
