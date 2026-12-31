@@ -199,6 +199,29 @@ class Listed(unittest.TestCase):
         self.assertEqual(old(change("apple/Songs.swift", 'Text("Nothing yet")', 'Text("Nothing yet").padding(0)')), ["YouView"])
 
 
+class Scripted(unittest.TestCase):
+    # MEASURES (function): each dialog of a script is named for the method that opens it and marked by its own lines, past a pattern that holds `//`
+    # IF RED (2): an edit anywhere in the script marks every dialog changed, and a merge asks for pictures of screens nobody touched
+    # SEEN RED: fleet-plugin/scripts/roster.py: `    return (BLANKED if script else LITERAL).sub(gone, text)` -> `    return (SCRIPT if script else LITERAL).sub(gone, text)`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_grid.py -k test_a_pattern_between_slashes
+    def test_a_pattern_between_slashes_hides_no_dialog(self):
+        script = ("(function () {\n  function sized(url) {\n    return url.replace(/\\/t\\/(w\\d+)\\//, '');\n  }\n"
+                  "  const View = {\n    share() {\n      $('menu').showModal();\n    },\n"
+                  "    async start({ id,\n                  at = 0 }) {\n      $('player').showModal();\n    },\n  };\n})();\n")
+        self.assertEqual(sorted(roster.web({"watch.js": script})), ["dialog share in watch.js", "dialog start in watch.js"])
+
+    # MEASURES (function): a dialog that a listener opens is marked by the listener's lines, not by the whole script
+    # IF RED (2): any edit to the script marks that dialog changed, and a merge asks for a picture of a screen nobody touched
+    # SEEN RED: fleet-plugin/scripts/roster.py: `                held.append((-brace, -m.start(), "one", end))` -> `                pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_grid.py -k test_a_dialog_a_listener_opens
+    def test_a_dialog_a_listener_opens_is_marked_by_the_listener(self):
+        script = ("(function () {\n  let count = 0;\n  $('open').addEventListener('click', () => {\n    $('player').showModal();\n  });\n"
+                  "  count += 1;\n})();\n")
+        _, start, end = roster.maker(script, script.index(".showModal"))
+        self.assertEqual(script[start:end].split("\n")[0].strip(), "$('open').addEventListener('click', () => {")
+        self.assertNotIn("count += 1", script[start:end])
+
+
 class Looked(Case):
     def setUp(self):
         super().setUp()
