@@ -388,6 +388,21 @@ class Purpose(Case):
         self.assertNotIn("then changed", out)
         self.assertIn("Readers did not find these, and their rows then went: The code, and Join.", out)
 
+    # MEASURES (function): a screen that shares a style sheet with one readers failed, and has none of its things, is not held for it
+    # IF RED (2): fix before release; one unfinished screen would hold every change to the app
+    # SEEN RED: fleet-plugin/scripts/purpose.py: `not theirs & set(miss["lost"]) and all(` -> `False and all(`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_purpose.py -k test_a_shared_style_sheet
+    def test_a_shared_style_sheet_does_not_make_two_screens_one(self):
+        self.start()
+        os.environ.update(TAP=json.dumps(tap("Sing this now")), PLACED='{"taps": []}')
+        self.assertIn("would not find The code, and Join", self.read()[1])
+        section = "\n" + TEMPLATE[TEMPLATE.index("## Sing"):].replace("## Sing", "## Map").replace("The code, and Join", "The map").replace("| Songs |", "| Places |")
+        for old, new in ((INVITED, "meet that friend"), ("sing something without choosing", "start"), ("pick something that four friends can sing", "look around")):
+            section = section.replace(old, new)
+        self.commit(TEMPLATE + section)
+        (self.app / "home.png").write_bytes(b"another picture")
+        self.assertNotIn("then changed", self.read(screen="Map, phone")[1])
+
     # MEASURES (function): readers are asked what the commit says, so a goal cannot be tried out before it is written down
     # IF RED (2): fix before release; goals could be tried until one passes, and only that one committed
     # SEEN RED: fleet-plugin/scripts/purpose.py: `        if section != now:` -> `        if False:`

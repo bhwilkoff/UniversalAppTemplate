@@ -672,6 +672,11 @@ def changed(repo, branch, record, section, base):
     past = [r for r in screens.rows("read") if r["repo"] == repo]
     for i, miss in enumerate(past):
         old = set(miss["all"].values())
+        first = record.get(miss["screen"])
+        theirs = {r["element"] for r in section["rows"]}
+        if miss["screen"] != name and first and first["from"] == miss["from"] and not theirs & set(miss["lost"]) and all(
+                any(r["element"] == e and r["came to"] == goal for r in first["rows"]) for e, goal in miss["lost"].items()):
+            continue                                    # the screen that failed still asks its own question, so this is not it
         if miss["screen"] == name:
             if stamp(base, name) != miss["base"]:
                 continue
