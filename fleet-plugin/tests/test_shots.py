@@ -552,18 +552,63 @@ class Workers(unittest.TestCase):
         self.assertEqual(len(helping), cli.HELP)
         self.assertFalse(set(own[:len(own) - cli.HELP]) & set(helping))
 
-    # MEASURES (function): three Macs start on three devices, and each finishes its device before it starts another
-    # IF RED (2): hold the merge; a Mac would spend 16 minutes starting a second simulator that another Mac has running
-    # SEEN RED: fleet-plugin/scripts/shots.py: `(now, kinds[(k - 1) % len(kinds)])` -> `(kinds[0],)`
-    def test_a_worker_stays_with_one_device(self):
-        starts = [{shape for _, shape in self.names(cli.share(self.app, None, "sim", f"{k}/3"))} for k in (1, 2, 3)]
-        self.assertEqual(sorted(map(sorted, starts)), [["Duo closed"], ["iPad"], ["iPhone"]])
+    def kinds(self, k, n, **how):
+        return sorted({shape for _, shape in self.names(cli.share(self.app, None, "sim", f"{k}/{n}", **how))})
+
+    # MEASURES (function): a fresh Mac takes the iPad first, and each finishes its device before it starts another
+    # IF RED (2): hold the merge; iPad pictures would wait for a Mac that has run another device, where no iPad starts
+    # SEEN RED: fleet-plugin/scripts/shots.py: `first, own = now if used else "iPad",` -> `first, own = now,`
+    def test_a_fresh_mac_takes_the_ipad_and_stays_with_its_device(self):
+        self.assertEqual([self.kinds(k, 4) for k in (1, 2, 3, 4)], [["iPad"], ["iPad"], ["iPad"], ["iPhone"]])
+        self.assertEqual(self.kinds(1, 1), ["iPad"])
         took = []
         while todo := cli.share(self.app, None, "sim", "2/3", now=cli.device(took[-1][1]) if took else None):
             took += self.names(todo)
             self.done.update(took)
         turns = [a[1] for a, b in zip(took, took[1:] + [("", "")]) if a[1] != b[1]]
-        self.assertEqual(len(turns), 3)
+        self.assertEqual((turns[0], len(turns)), ("iPad", 3))
+
+    # MEASURES (function): a Mac that has run another device stops when only the iPad is owed, and never turns to it
+    # IF RED (2): hold the merge; each used Mac would spend 17 to 21 minutes on iPad simulators that do not start
+    # SEEN RED: fleet-plugin/scripts/shots.py: `if (used and now != "iPad") or` -> `if`
+    def test_a_used_mac_leaves_the_ipad_to_a_fresh_one(self):
+        self.done = {n for n in self.names(self.app.pairs) if n[1] != "iPad"}
+        self.assertEqual(self.kinds(2, 4, now="iPhone"), [])
+        self.assertEqual(self.kinds(4, 4, used={"Mac"}), [])
+        self.assertEqual(self.kinds(4, 4), ["iPad"])                       # fresh, as when the Mac app owed nothing
+        self.assertEqual(self.kinds(2, 4, now="iPad", used={"iPad"}), ["iPad"])
+
+    def machine(self, k):
+        """The devices worker `k` of 4 photographs, in order, from the whole command: both lanes, one Mac."""
+        from shots.lanes import apple
+        self.app.pairs += [{"surface": f"m{i}", "shape": "Mac"} for i in range(5)]
+        self.app.git.return_value = "c"
+        turns = []
+
+        def capture(app, set_, taker, todo, *_):
+            turns.extend(d for d in dict.fromkeys(cli.device(p["shape"]) for p in todo) if d not in turns[-1:])
+            self.done.update(self.names(todo))
+
+        lane = lambda root, config: Fake(root, config)
+        with mock.patch.object(cli.store, "Set") as made, mock.patch.object(cli.store, "pull"), mock.patch.object(cli, "publish"), \
+                mock.patch.object(cli, "capture", capture), mock.patch.object(cli, "control"), mock.patch.object(cli, "standing", return_value=[]), \
+                mock.patch.object(cli, "with_pillow"), mock.patch.dict(apple.LANES, {"sim": lane, "mac": lane}):
+            made.return_value.manifest = {"lanes": {}}
+            self.assertEqual(cli.work(self.app, f"{k}/4", 5)[2], [])
+        return turns
+
+    # MEASURES (function): the Mac that ran the Mac app does not turn to the iPad, even when nothing else is left
+    # IF RED (2): hold the merge; that Mac would lose its minutes on an iPad simulator that does not start
+    # SEEN RED: fleet-plugin/scripts/shots.py: `worker=worker, send=send, used=used)` -> `worker=worker, send=send)`
+    def test_the_mac_apps_machine_never_turns_to_the_ipad(self):
+        self.done = {n for n in self.names(self.app.pairs) if n[1] != "iPad"}
+        self.assertEqual(self.machine(4), ["Mac"])
+
+    # MEASURES (function): any other Mac does the iPad before it has run anything else
+    # IF RED (2): hold the merge; the iPad would come after another device, where its simulator does not start
+    # SEEN RED: fleet-plugin/scripts/shots.py: `first, own = now if used else "iPad",` -> `first, own = now,`
+    def test_every_other_machine_takes_the_ipad_before_anything_else(self):
+        self.assertEqual(self.machine(3), ["iPad", "Duo", "iPhone", "Mac"])
 
 
 @unittest.skipUnless(Image, "Pillow is not installed")
