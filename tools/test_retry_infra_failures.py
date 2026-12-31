@@ -289,5 +289,37 @@ class Sweep(unittest.TestCase):
         self.assertEqual(len(sweep(pr, NEVER, pulls=["open"])[1]), 1)
 
 
+class AReadThatFailsForAMoment(unittest.TestCase):
+    def read(self, *answers):
+        calls = []
+
+        def gh(*args):
+            calls.append(args)
+            answer = answers[len(calls) - 1]
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        with mock.patch.object(R, "gh", gh), mock.patch.object(R.time, "sleep"):
+            return R.gh_json("api", "repos/o/r"), len(calls)
+
+    # MEASURES (function): the owner is not told a run failed because GitHub answered one read with a 502.
+    # IF RED (2): the sweep or the failure issue goes red for GitHub's own error; fix the retry before merging.
+    # SEEN RED: tools/retry_infra_failures.py: `READ_TRIES = 4` -> `READ_TRIES = 1`
+    def test_a_502_is_asked_again(self):
+        try:
+            got = self.read(RuntimeError("gh: Server Error (HTTP 502)"), "{}")
+        except RuntimeError as error:
+            got = str(error)
+        self.assertEqual(got, ({}, 2))
+
+    # MEASURES (function): a real mistake, such as a missing repository, is told at once and not hidden behind waiting.
+    # IF RED (2): every wrong call waits and repeats before it says so; narrow what is retried.
+    # SEEN RED: tools/retry_infra_failures.py: `r"HTTP 5\d\d"` -> `r"HTTP "`
+    def test_a_404_is_not(self):
+        with self.assertRaises(RuntimeError):
+            self.read(RuntimeError("gh: Not Found (HTTP 404)"), "{}")
+
+
 if __name__ == "__main__":
     unittest.main()
