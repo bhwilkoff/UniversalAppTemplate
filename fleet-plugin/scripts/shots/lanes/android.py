@@ -53,6 +53,11 @@ class Away(RuntimeError):
     away = True
 
 
+class Sick(RuntimeError):
+    """GitHub's emulator stopped working, which says nothing about a screen: no try is used up, and it takes no more."""
+    stuck = over = True
+
+
 def run(*cmd, timeout=60, check=True, binary=False, **kw):
     done = subprocess.run([str(c) for c in cmd], capture_output=True, text=not binary, timeout=timeout, stdin=subprocess.DEVNULL, **kw)
     if check and done.returncode:
@@ -363,6 +368,9 @@ class Lane:
                     raise Away(f"{self.key} is locked")
         model, release = self.shell("getprop ro.product.model"), self.shell("getprop ro.build.version.release")
         self.source = f"GitHub, Android emulator, Android {release}" if self.emulator else f"{model}, Android {release}"
+        if self.emulator:      # a slow emulator's "isn't responding" box covers every screen after it
+            self.shell("settings put global hide_error_dialogs 1")
+            self.shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         self.shell("settings put global heads_up_notifications_enabled 0")
         self.shell("cmd media_session volume --stream 3 --set 0")
         if self.lane == "android":
@@ -418,7 +426,21 @@ class Lane:
         if self.emulator:      # an emulator does not turn for the setting alone
             self.shell(f"cmd window user-rotation lock {1 if shape.endswith('sideways') else 0}")
         time.sleep(3)
+        if shape.endswith("sideways"):
+            self.widen()
         self.shape = shape
+
+    def widen(self):
+        """An emulator can stay upright when asked to turn (Android 14, no window): give it the wide screen itself."""
+        probe = self.out / "turned.png"
+        self.frame(probe)
+        wide, tall = struct.unpack(">II", probe.read_bytes()[16:24])
+        if wide < tall:
+            self.shell("settings put system user_rotation 0")
+            if self.emulator:
+                self.shell("cmd window user-rotation lock 0")
+            self.shell(f"wm size {tall}x{wide}")
+            time.sleep(3)
 
     def activity(self):
         if self.android.get("activity"):
@@ -427,6 +449,8 @@ class Lane:
         found = self.shell("cmd package resolve-activity --brief -a android.intent.action.MAIN "
                            f"-c android.intent.category.{category} {self.build}").splitlines()
         if not found or not found[-1].startswith(self.build + "/"):
+            if self.emulator and f"package:{self.build}" not in self.shell(f"pm list packages {self.build}").split():
+                raise Sick(f"the emulator no longer lists {self.build}")
             raise RuntimeError(f"{self.build} has no {category} activity")
         return found[-1].split("/", 1)[1]
 
@@ -453,10 +477,22 @@ class Lane:
     def frame(self, path):
         Path(path).write_bytes(self.adb("exec-out", "screencap", "-p", binary=True, timeout=60).stdout)
 
+    def nothing(self, said):
+        """Why a screen gave no words, in place of "it says: nothing"."""
+        focus = self.shell("dumpsys window | grep -E 'mCurrentFocus'")
+        if "Application Not Responding" in focus or "Application Error" in focus:
+            raise Sick(f"the emulator showed an error box: {focus[-90:]}")
+        if f" {self.build}/" not in focus:
+            raise RuntimeError(f"not in front, this was: {focus[-90:] or 'no window'}")
+        if "dumped to" not in said and sys.platform != "darwin":
+            raise RuntimeError(f"its words could not be read: {said[-90:] or 'no answer from uiautomator'}")
+
     def words(self, picture):
+        self.said, self.dumped = "", False
         for _ in range(2):
-            said = self.shell("uiautomator dump /sdcard/shots-ui.xml", timeout=60)
-            if "dumped to" in said:
+            said = self.said = self.shell("uiautomator dump /sdcard/shots-ui.xml 2>&1", timeout=60)
+            self.dumped = "dumped to" in said
+            if self.dumped:
                 xml = self.adb("exec-out", "cat", "/sdcard/shots-ui.xml", binary=True).stdout
                 return said_by(xml, self.build)
         if sys.platform != "darwin":
@@ -502,6 +538,8 @@ class Lane:
             shutil.copyfile(after, before)
         if not self.front():
             raise RuntimeError("not in front")
+        if self.emulator and not words.strip():
+            self.nothing("dumped to" if self.dumped else self.said)
         if self.real:
             self.only_ours()
         kept = self.out / "picture.png"
