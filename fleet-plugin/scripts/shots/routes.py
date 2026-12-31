@@ -84,6 +84,15 @@ def without(config, surface, shape):
     return None
 
 
+def grown(owed, before, now, then):
+    """The names `owed` gained. A screen the reader of the code now calls otherwise is not a new one: the base code, read the same
+    way, already had the name, and as many old names are no screen any more. then: () -> the screens of the base code."""
+    added = set(owed) - set(before)
+    if added and len(added) <= len(set(before) - set(now)) and added <= then():
+        return []
+    return sorted(added)
+
+
 def check(config, pairs, root=None):
     """What is wrong with the file, against the roster's pairs."""
     wrong = []
