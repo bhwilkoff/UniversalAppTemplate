@@ -253,6 +253,7 @@ jobs:
       workers: ${{ steps.ask.outputs.workers }}
       sim: ${{ steps.ask.outputs.sim }}
       bench: ${{ steps.ask.outputs.bench }}
+      tv: ${{ steps.ask.outputs.tv }}
     env:
       SHOTS_HOME: ${{ github.workspace }}/.shots-set
     steps:
@@ -274,9 +275,10 @@ jobs:
           sim=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane sim)
           mac=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane mac)
           bench=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane ios)
+          tv=$(python3 .engine/fleet-plugin/scripts/shots.py due --lane tvos)
           workers=$(python3 .engine/fleet-plugin/scripts/shots.py workers)
           echo "simulator pictures owed: $sim, Mac pictures owed: $mac, Macs asked for: $workers"
-          { echo "sim=$sim"; echo "bench=$bench"; echo "workers=$workers"; } >> "$GITHUB_OUTPUT"
+          { echo "sim=$sim"; echo "bench=$bench"; echo "tv=$tv"; echo "workers=$workers"; } >> "$GITHUB_OUTPUT"
 
   # Several Macs on one list (`shots.py work`). GitHub never starts about half of the Mac jobs it is given, and lets each wait 15
   # minutes first (57% of 172 in the last days of 2026), so no job waits for another, none has pictures only it can take, and one
@@ -381,10 +383,11 @@ jobs:
           retention-days: 3
           overwrite: true
 
-  # The same code for a real iPhone, unsigned: the bench job (shots/benchjob.py) signs it and takes pictures on the owner's Mac.
+  # The same code for a real iPhone and Apple TV, unsigned: the owner's Mac signs it and takes the pictures, the iPhone's by
+  # the bench job (shots/benchjob.py), the television's by hand (`shots.py run --lane tvos`).
   bench:
     needs: owed
-    if: ${{ !cancelled() && needs.owed.outputs.bench != '' && needs.owed.outputs.bench != '0' }}
+    if: ${{ !cancelled() && ((needs.owed.outputs.bench != '' && needs.owed.outputs.bench != '0') || (needs.owed.outputs.tv != '' && needs.owed.outputs.tv != '0')) }}
     runs-on: xcode-27
     continue-on-error: true
     timeout-minutes: 45
@@ -421,16 +424,28 @@ jobs:
         with:
           python-version: '3.12'
       - name: The capture build for the bench
-        if: runner.environment == 'github-hosted'
+        if: runner.environment == 'github-hosted' && needs.owed.outputs.bench != '0'
         timeout-minutes: 30
         run: |
           app=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane ios | tail -1)
           mkdir -p build/bench && ditto -c -k --keepParent "$app" build/bench/capture.zip
       - uses: actions/upload-artifact@v7
-        if: runner.environment == 'github-hosted'
+        if: runner.environment == 'github-hosted' && needs.owed.outputs.bench != '0'
         with:
           name: shots-ios
           path: build/bench/capture.zip
+          retention-days: 14
+      - name: The capture build for the Apple TV
+        if: runner.environment == 'github-hosted' && needs.owed.outputs.tv != '0'
+        timeout-minutes: 30
+        run: |
+          app=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane tvos | tail -1)
+          mkdir -p build/bench && ditto -c -k --keepParent "$app" build/bench/capture-tv.zip
+      - uses: actions/upload-artifact@v7
+        if: runner.environment == 'github-hosted' && needs.owed.outputs.tv != '0'
+        with:
+          name: shots-tvos
+          path: build/bench/capture-tv.zip
           retention-days: 14
       # Read by `outcome`. A machine that never comes, or is lost, leaves nothing.
       - name: Say how it went
@@ -453,7 +468,7 @@ jobs:
     needs: [owed, choose]
     if: >-
       ${{ !cancelled() && ((needs.owed.result == 'success'
-      && (needs.owed.outputs.workers != '[]' || needs.owed.outputs.bench != '0'))
+      && (needs.owed.outputs.workers != '[]' || needs.owed.outputs.bench != '0' || needs.owed.outputs.tv != '0'))
       || (needs.choose.result == 'success' && needs.choose.outputs.kinds != '[]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -471,7 +486,7 @@ jobs:
         id: see
         env:
           WORKERS: ${{ needs.owed.outputs.workers }}
-          BENCH: ${{ needs.owed.outputs.bench }}
+          BENCH: ${{ (needs.owed.outputs.bench != '0' || needs.owed.outputs.tv != '0') && '1' || '0' }}
           KINDS: ${{ needs.choose.outputs.kinds }}
         run: |
           absent=$(
@@ -504,7 +519,7 @@ jobs:
     needs: [owed, native, bench]
     if: >-
       ${{ !cancelled() && needs.owed.result == 'success'
-      && (needs.owed.outputs.workers != '[]' || needs.owed.outputs.bench != '0') }}
+      && (needs.owed.outputs.workers != '[]' || needs.owed.outputs.bench != '0' || needs.owed.outputs.tv != '0') }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -542,7 +557,7 @@ jobs:
       - name: Which Macs came, and did any fail
         env:
           WORKERS: ${{ needs.owed.outputs.workers }}
-          BENCH: ${{ needs.owed.outputs.bench }}
+          BENCH: ${{ (needs.owed.outputs.bench != '0' || needs.owed.outputs.tv != '0') && '1' || '0' }}
         run: |
           asked=$(jq length <<< "${WORKERS:-[]}")
           if [ "${BENCH:-0}" != 0 ]; then asked=$((asked + 1)); fi
