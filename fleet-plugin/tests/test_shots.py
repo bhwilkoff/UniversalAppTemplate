@@ -647,6 +647,37 @@ class Run(Case):
         rows = store.Set(app.folder / "before").manifest["pairs"]
         self.assertEqual({r["surface"] for r in rows.values() if r.get("file")}, {"view home"})
 
+    # MEASURES (function): a branch run takes only the screens the branch draws another way, and what it keeps can be filed here
+    # IF RED (2): hold the merge; a branch run would take every screen, or a merge would not find its pictures
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        if app.only is not None and (surface, shape) not in app.only:` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        mine.merge(store.Set(theirs), this_code(app))` -> `        pass`
+    def test_a_branch_takes_only_what_it_changed_and_it_can_be_filed(self):
+        app = self.app(CONFIG)
+        (app.root / "index.html").write_text(SITE["index.html"].replace("<body>", "<body>\n"))
+        subprocess.run(["git", "-C", str(app.root), "commit", "-qam", "d"], check=True, env=self.env, timeout=30)
+        kept = self.tmp / "artifact"
+        with mock.patch.dict(os.environ, {"SHOTS_HOME": str(kept)}):
+            branch = cli.App(app.root)
+            branch.only = cli.changed_since(branch, "HEAD~1")
+            self.assertEqual({surface for surface, _ in branch.only}, {"view home"})
+            self.assertEqual(cli.run(branch, "web", make_lane=Fake), (2, 0))       # the other screen was not even tried
+        drawn = lambda folder: {r["surface"] for r in store.Set(folder).manifest["pairs"].values() if r.get("file")}
+        self.assertEqual(drawn(branch.folder), {"view home"})
+        with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "shots")}):
+            here = cli.App(app.root)
+            self.assertGreater(cli.add(here, [kept]), 0)
+        self.assertEqual(drawn(here.folder), {"view home"})
+
+    # MEASURES (function): the jobs a branch run uses cannot write to the repository, so its pictures never replace main's
+    # IF RED (3): stop; a branch could publish over the pictures of what is merged
+    # SEEN RED: .github/workflows/reusable-shots.yml: `      kinds: ${{ steps.ask.outputs.kinds }}` -> `      contents: write`
+    def test_a_branch_run_cannot_publish(self):
+        text = (PLUGIN.parent / ".github/workflows/reusable-shots.yml").read_text()
+        jobs = dict(re.findall(r"(?ms)^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)", text.split("\njobs:\n")[1]))
+        for name in ("branch", "choose", "branchmac"):
+            self.assertNotIn("contents: write", jobs[name])
+            self.assertNotRegex(jobs[name], r"shots\.py (publish|work|came)")
+
     # MEASURES (feature): a run files each screen that shows its own words and says why another was refused
     # IF RED (3): stop; nothing could be trusted
     # SEEN RED: fleet-plugin/scripts/shots.py: `        elif reason:` -> `        elif not words:`
@@ -767,7 +798,7 @@ class Run(Case):
     def test_every_mac_job_may_be_absent_and_is_asked_about(self):
         text = (PLUGIN.parent / ".github/workflows/reusable-shots.yml").read_text()
         jobs = dict(re.findall(r"(?ms)^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)", text.split("\njobs:\n")[1]))
-        macs = {name for name, body in jobs.items() if "runs-on: xcode" in body}
+        macs = {name for name, body in jobs.items() if "runs-on: xcode" in body} - {"branchmac"}     # a hand-started branch run
         may_be_absent = {name for name, body in jobs.items() if re.search(r"^    continue-on-error: true", body, re.M)}
         says = {name for name, body in jobs.items() if "name: shots-said-" in body}
         asked = set(re.search(r"needs: \[(.*?)\]", jobs["outcome"]).group(1).split(", ")) - {"owed"}

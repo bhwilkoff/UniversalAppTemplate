@@ -6,6 +6,9 @@
     shots.py before --base REF              the screens this commit changed, as REF drew them, taken on this system
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
     shots.py run --lane web|sim|mac|ios|android|androidtv [--only NAME] [--max-minutes 20] [--again]
+                 [--since REF] [--kind iPad]     only the screens this branch changed, of one kind
+    shots.py kinds --since REF              the Apple devices a branch's screens need, as a list for a job's matrix
+    shots.py add --from DIR [--from DIR]    file a branch run's downloaded pictures with this computer's set
     shots.py workers [--lane android]       how many GitHub machines to ask for, as a list for a job's matrix
     shots.py work --worker 2/4 [--lane L]   one of them, on one list: its share, then the others'. Publishes. No lane: sim and mac
     shots.py came --asked N --said DIR      after the Mac jobs: exit 1 when one that came failed; one that never came is only noted
@@ -111,6 +114,7 @@ class App:
         self.pairs = roster.survey(self.files)
         if not self.pairs:
             raise RuntimeError(f"no screen was found in the code of {self.name}")
+        self.only = None            # when set, the only (screen, device) pairs a run may take
         self.folder = store.home() / self.name
         stub = self.config.get("app", {}).get("web", {}).get("stub")
         made = json.dumps(self.config.get("fixture", {}), sort_keys=True) + (self.git("show", f"HEAD:{stub}") if stub else "")
@@ -136,10 +140,7 @@ def earlier(app, base, max_minutes=18, make_lane=None):
     two pictures one system drew. The routes and the stand-in server are this commit's. A changed screen whose picture now
     was drawn on another system (a published one, which the run above had no reason to take again) is taken again too."""
     with_pillow()       # it may start this command again under another Python, so it comes before anything is changed
-    at = app.git("merge-base", base, "HEAD")
-    if not at:
-        raise RuntimeError(f"git knows no commit that {base} and this one share")
-    was = {(p["surface"], p["shape"]): p["look"] for p in roster.survey(roster.source(app.root, at))}
+    at, was = as_of(app, base)
     changed = {(p["surface"], p["shape"]) for p in app.pairs if was.get((p["surface"], p["shape"]), p["look"]) != p["look"]}
     now, here = store.Set(app.folder), f" on {platform.system()}"
     elsewhere = [row for row in (now.get(*screen) for screen in changed) if row and row.get("file") and here not in row.get("source", "")]
@@ -159,6 +160,43 @@ def earlier(app, base, max_minutes=18, make_lane=None):
             return run(old, "web", max_minutes=max_minutes, make_lane=make_lane) if old.pairs else (0, 0)
         finally:
             app.git("worktree", "remove", "--force", str(tree))
+
+
+def as_of(app, base):
+    """(the commit this branch and `base` share, {(screen, device): its look there})"""
+    at = app.git("merge-base", base, "HEAD")
+    if not at:
+        raise RuntimeError(f"git knows no commit that {base} and this one share")
+    return at, {(p["surface"], p["shape"]): p["look"] for p in roster.survey(roster.source(app.root, at))}
+
+
+def changed_since(app, base):
+    """The pairs this branch draws another way than `base` did, new ones among them. A merge needs a picture of each."""
+    was = as_of(app, base)[1]
+    return {(p["surface"], p["shape"]) for p in app.pairs if was.get((p["surface"], p["shape"])) != p["look"]}
+
+
+def kinds(app):
+    """The Apple devices that owe a picture, each a job of its own on a branch: nothing is published there, so no job can take
+    what another left, and an iPad simulator does not start on a Mac that has run another device."""
+    if "apple" not in app.config.get("app", {}):
+        return []
+    set_ = store.Set(app.folder)
+    return list(dict.fromkeys(device(p["shape"]) for lane in ("sim", "mac") for p in owed(app, set_, lane)))
+
+
+def add(app, folders):
+    """File the sets that branch runs kept as artifacts with the one here. Returns how many pictures they brought."""
+    mine, count = store.Set(app.folder), 0
+    for folder in folders:
+        theirs = Path(folder) / app.name
+        if not (theirs / "manifest.json").is_file():
+            raise RuntimeError(f"{folder} holds no set of {app.name}")
+        before = {name: row.get("key") for name, row in mine.manifest["pairs"].items() if row.get("file")}
+        mine.merge(store.Set(theirs), this_code(app))
+        count += sum(bool(row.get("file")) and before.get(name) != row.get("key") for name, row in mine.manifest["pairs"].items())
+    mine.save()
+    return count
 
 
 def lane_of(shape):
@@ -260,6 +298,8 @@ def owed(app, set_, lane, only=None, again=False, shape_only=None):
     for pair in app.pairs:
         surface, shape = pair["surface"], pair["shape"]
         if shape_only and shape != shape_only:
+            continue
+        if app.only is not None and (surface, shape) not in app.only:
             continue
         if shape not in LANES[lane] or (only and only.lower() != surface.lower()) or not routes.route(app.config, surface, shape):
             continue
@@ -673,7 +713,7 @@ def publish(app):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
-                                            "publish", "bench"])
+                                            "publish", "bench", "kinds", "add"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -683,6 +723,9 @@ def main(argv=None):
     parser.add_argument("--asked", type=int, default=0, help="came: how many Mac jobs were asked for")
     parser.add_argument("--said", help="came: the folder of what each of them left")
     parser.add_argument("--base")
+    parser.add_argument("--since", help="run, due, kinds: only the screens changed since this branch left REF")
+    parser.add_argument("--kind", help="run, due: the pictures of iPhone, iPad, Duo, or Mac alone")
+    parser.add_argument("--from", dest="folders", action="append", default=[], help="add: a downloaded artifact's folder")
     parser.add_argument("--max-minutes", type=float, default=20)
     parser.add_argument("--again", action="store_true", help="take what is owed whether or not it is waiting")
     parser.add_argument("--json", action="store_true")
@@ -698,6 +741,19 @@ def main(argv=None):
             from shots import benchjob
             return benchjob.main(a.install, a.uninstall, sys.modules[__name__])
         app = App(a.root)
+        if a.since:
+            app.only = changed_since(app, a.since)
+        if a.kind:
+            app.only = {(p["surface"], p["shape"]) for p in app.pairs if device(p["shape"]) == a.kind
+                        and (app.only is None or (p["surface"], p["shape"]) in app.only)}
+        if a.command == "kinds":
+            if not a.since:
+                raise RuntimeError("name the base with --since REF")
+            print(json.dumps(kinds(app), separators=(",", ":")))
+            return 0
+        if a.command == "add":
+            print(f"{add(app, a.folders)} pictures added to {app.folder}.")
+            return 0
         if a.command == "check":
             left = {x["surface"] for x in roster.survey(app.files, every=True)} if "platforms" in app.config else set()
             wrong = routes.check(app.config, app.pairs, app.root, also=left)
