@@ -28,7 +28,7 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
-from shots import benchrow, verify
+from shots import benchrow, built, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SHAPES = {"roku": ("Roku",)}
@@ -121,6 +121,7 @@ class Lane:
         self.out = Path(tempfile.mkdtemp(prefix="shots-roku-"))
         try:
             self.find()
+            self.commit = built.head(self.root)         # the channel is zipped from this commit, here and now
             zipped = package(self.root, self.config, self.out)
             self.ocr = self.out / "ocr"
             done = run("swiftc", "-O", HERE / "ocr.swift", "-o", self.ocr, timeout=300)

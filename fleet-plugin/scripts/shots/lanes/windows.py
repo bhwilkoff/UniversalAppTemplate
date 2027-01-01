@@ -27,7 +27,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from shots import benchrow, verify
+from shots import benchrow, built, verify
 from shots.lanes.web import committed
 
 SHAPES = {"windows": ("Windows",)}
@@ -75,6 +75,7 @@ def build(root, config, into=None):
     if ready:
         shutil.copytree(ready, out, dirs_exist_ok=True)
         return out
+    commit = built.head(root)
     with committed(root) as tree:
         done = subprocess.run(["dotnet", "publish", str(tree / made["project"]), "-c", "Release", "-r", "win-x64",
                                "--self-contained", "true", "-o", str(out), *made.get("props", [])],
@@ -86,6 +87,7 @@ def build(root, config, into=None):
     if not program.is_file():
         raise RuntimeError(f"the build made no {made['exe']}")
     program.replace(out / f"{made['id']}.exe")       # a .NET program still finds its own library under another name
+    built.stamp(out / f"{made['id']}.exe", commit)
     return out
 
 
@@ -260,9 +262,10 @@ class Lane:
                 self.source = "Windows PC, bench"
             self.out = Path(tempfile.mkdtemp(prefix="shots-windows-frames-"))
             started = time.time()
-            built = build(self.root, self.config, self.out / "build")
-            proven(built, self.config)
-            self.link.send(built)
+            folder = build(self.root, self.config, self.out / "build")
+            program = proven(folder, self.config)
+            self.commit = built.checked(self.root, program, "windows")
+            self.link.send(folder)
             self.spent["building and copying"] = time.time() - started
             return self
         except BaseException:

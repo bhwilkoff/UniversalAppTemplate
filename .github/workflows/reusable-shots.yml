@@ -377,7 +377,7 @@ jobs:
         if: runner.environment == 'github-hosted' && needs.owed.outputs.sim != '0'
         with:
           path: build/shots-sim-app
-          key: shots-sim-${{ github.sha }}
+          key: shots-sim-2-${{ github.sha }}
       - name: The capture build for the simulators
         if: runner.environment == 'github-hosted' && needs.owed.outputs.sim != '0' && steps.made.outputs.cache-hit != 'true'
         timeout-minutes: 25
@@ -389,7 +389,7 @@ jobs:
         continue-on-error: true
         with:
           path: build/shots-sim-app
-          key: shots-sim-${{ github.sha }}
+          key: shots-sim-2-${{ github.sha }}
       - name: Take what is owed
         if: runner.environment == 'github-hosted'
         timeout-minutes: 60
