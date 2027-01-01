@@ -1,4 +1,6 @@
 """The wait guard: fed the hook's own input. Every rule has a test that fails without it."""
+import json
+import time
 import unittest
 
 from helpers import Case, decision
@@ -48,7 +50,7 @@ class WaitGuard(Case):
                     "for ((;;)); do sleep 3; done",
                     "nohup bash -c 'while true; do sleep 5; done' >/dev/null 2>&1 &",
                     "bash <<EOF\nwhile true; do sleep 5; done\nEOF",
-                    says="gh event listen --resource")
+                    says="land.py")
 
     # MEASURES (function): a loop that ends by itself is never refused
     # IF RED (3): hold; ordinary waits would be refused in every session
@@ -133,6 +135,68 @@ class WaitGuard(Case):
         self.assertIsNotNone(self.ask("tail -f x"))
         (self.state / "guards-off").touch()
         self.assertIsNone(self.ask("tail -f x"))
+
+
+
+class Looks(Case):
+    def agent(self, command, model="claude-sonnet-5", agent_id="a1", kind="fleet:builder", **extra):
+        return decision(self.script("wait_guard.py", {
+            "hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(self.tmp), "session_id": "s1",
+            "model": model, **({"agent_id": agent_id, "agent_type": kind} if agent_id else {}),
+            "tool_input": {"command": command, **extra}}))[0] or ""
+
+    LOOK = "gh pr checks 12 -R o/r"
+
+    # MEASURES (function): a few looks at GitHub, then it is waited on for free
+    # IF RED (2): fix before merging; waiting turns were a fifth of all tokens
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `if len(times) < allowed:` -> `if True:`
+    def test_the_fourth_look_in_half_an_hour_is_refused(self):
+        self.assertEqual([self.agent(self.LOOK) for _ in range(3)], ["", "", ""])
+        self.assertIn("pending: land o/r#12", self.agent(self.LOOK))
+        self.assertEqual(self.agent(self.LOOK, model="claude-opus-5", agent_id="a2", kind="fleet:designer"), "")
+        self.assertIn("1 look", self.agent(self.LOOK, model="claude-opus-5", agent_id="a2", kind="fleet:designer"))
+        self.assertEqual([self.agent(self.LOOK, agent_id="a3", kind="fleet:logs") for _ in range(10)], [""] * 10)
+
+    # MEASURES (function): looks older than half an hour no longer count
+    # IF RED (2): fix before merging; a long session could never look again
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `if now - t < window]` -> `]`
+    def test_the_window_moves_on(self):
+        path = self.state / "looks" / "s1-a1.json"
+        path.parent.mkdir()
+        path.write_text(json.dumps([time.time() - 1801] * 3))
+        self.assertEqual(self.agent(self.LOOK), "")
+
+    # MEASURES (function): a session is sent to land.py and an agent is told to hand back
+    # IF RED (2): fix before merging; the refusal would name no way forward
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `if data.get("agent_id"):` -> `if False:`
+    def test_the_way_forward_differs_for_a_session(self):
+        main = [self.agent(self.LOOK, agent_id=None) for _ in range(4)][3]
+        self.assertIn("land.py 12 -R o/r", main)
+        self.assertNotIn("Hand back", main)
+        self.assertIn("Hand back", [self.agent(self.LOOK) for _ in range(4)][3])
+
+    # MEASURES (function): reading a log, or a background command in a session, is not a look
+    # IF RED (2): fix before merging; reading a failure would be refused
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `if prog != "gh" or any(a.startswith("--log") for a in args):` -> `if prog != "gh":`
+    def test_logs_and_background_commands_are_not_looks(self):
+        for _ in range(3):
+            self.agent(self.LOOK)
+        for fine in ("gh run view 5 --log-failed", "gh api repos/o/r/actions/jobs/5/logs", "gh pr view 12"):
+            self.assertEqual(self.agent(fine), "", fine)
+        self.assertEqual([self.agent(self.LOOK, agent_id=None, run_in_background=True) for _ in range(5)], [""] * 5)
+
+    # MEASURES (function): an agent does not pause past its cache, and a session may
+    # IF RED (2): fix before merging; each long pause rewrites an agent's whole context
+    # SEEN RED: fleet-plugin/models.json: `"agent_pause_seconds": 280` -> `"agent_pause_seconds": 100000`
+    def test_an_agents_pause_is_under_five_minutes(self):
+        for long in ("sleep 400", "for i in $(seq 20); do gh pr view 1 && break; sleep 30; done",
+                     "timeout 600 bash -c 'while true; do sleep 20; done'",
+                     "gh event listen --resource https://x --timeout 20m"):
+            self.assertIn("5 minutes", self.agent(long), long)
+            self.assertEqual(self.agent(long, agent_id=None, run_in_background=True), "", long)
+        for fine in ("sleep 270", "timeout 270 bash -c 'while true; do sleep 20; done'",
+                     "timeout 900 python3 tools/preflight.py", "timeout 590 bash -c 'make test'"):
+            self.assertEqual(self.agent(fine), "", fine)
 
 
 if __name__ == "__main__":

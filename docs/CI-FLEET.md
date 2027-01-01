@@ -55,8 +55,9 @@ more than two hours. Each tool had a limit of its own, and none knew about the o
   slot is free. It also refuses to launch an agent when the load is over two per core, memory is
   under half the build limit, swap is larger than memory, or disk is under 5 GB.
 - **GitHub has limits too.** The session brief prints this Mac's room and the GitHub API requests
-  left. A loop that polls every few seconds can spend the hour's 5,000 by itself, so wait with
-  `gh event listen`, or poll once a minute.
+  left. A loop that polls every few seconds can spend the hour's 5,000 by itself, and every look a
+  model takes rereads its conversation. Wait with the fleet's `land.py <pull request>` (or
+  `--run <id>`) in the background: it reads once a minute with no model and wakes the session once.
 
 A limit that cannot be measured holds nothing back, a CI machine is never limited, and the owner's
 guards-off switch turns the refusals off. The numbers were chosen for an 8 GB, 8-core Mac and grow

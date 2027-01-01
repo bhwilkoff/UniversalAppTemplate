@@ -21,6 +21,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -297,6 +298,115 @@ def read(script: str, cwd: str) -> list[str]:
     return [path.read_text(errors="replace")] if path else []
 
 
+RULES = common.read_json(Path(__file__).resolve().parent.parent / "models.json", {}) or {}
+PAUSE = RULES.get("agent_pause_seconds", 280)
+DURATION = re.compile(r"(\d+(?:\.\d+)?)([smhd]?)")
+
+
+def longest(command: str, cwd: str = "", cap: float = float("inf"), depth: int = 0, env: dict | None = None) -> float:
+    """The longest a loop, sleep, or watcher in this line can wait, in seconds. A `timeout`
+    around a loop or a sleep ends it; a `timeout` around work is no wait and counts nothing."""
+    text, bodies = shell.heredocs(prepared(command))
+    text, nested = shell.scan(text)
+    nested += [body for _, body in bodies]
+    toks = shell.tokens(text)
+    best = 0.0
+    for a, b in spans(toks):
+        wait = measure(toks[a:b + 1])
+        if wait == 0:
+            continue
+        if wait is None or wait == float("inf"):
+            wait = cap if cap != float("inf") else 0
+        best = max(best, min(wait, cap))
+    raw = shell.segments(text)
+    env = variables(raw, session_env(command) if env is None else env)
+    for words, limit in (deadline(s) for s in raw):
+        if not words:
+            continue
+        under = min(cap, limit) if limit is not None and limit > 0 else cap
+        prog = os.path.basename(words[0])
+        if prog == "sleep" and len(words) > 1:
+            best = max(best, min(seconds(words[1]) or 0, under))
+        never = endless(words)
+        name, args = shell.program(words)
+        if name == "gh" and args[:2] == ["event", "listen"]:      # its own deadline is the wait
+            stated = [m for v in shell.values(args, "--timeout") if (m := DURATION.fullmatch(v))]
+            own = float(stated[0][1]) * UNITS[stated[0][2]] if stated else float("inf")
+            best = max(best, min(own, under)) if min(own, under) != float("inf") else best
+        elif never and never[0] == "watches" and under != float("inf"):
+            best = max(best, under)
+        if depth < 3 and (prog in shell.SHELLS or prog == "eval"):
+            code = next((words[k + 1] for k, w in enumerate(words[:-1]) if k and re.fullmatch(r"-[a-z]*c", w)), None)
+            if prog == "eval":
+                nested.append(" ".join(words[1:]))
+            elif code is not None:
+                nested.append(code)
+            elif script := next((w for w in words[1:] if not w.startswith("-")), None):
+                nested += read(shell.expand(script, env), cwd)
+            cap_inside = under
+            best = max([best, *(longest(n, cwd, cap_inside, depth + 1, env) for n in nested)])
+            nested = []
+    if depth < 3:
+        best = max([best, *(longest(n, cwd, cap, depth + 1, env) for n in nested)])
+    return best
+
+
+def a_look(command: str) -> tuple[str, str] | None:
+    """(pull request number, repository) when this command asks GitHub how checks or runs stand;
+    ("", "") when it does not say. A log being read is not a look."""
+    for argv, _ in shell.commands(command):
+        if not argv:
+            continue
+        prog, args = shell.program(argv)
+        if prog != "gh" or any(a.startswith("--log") for a in args):
+            continue
+        repo = next(iter(shell.values(args, "-R", "--repo")), "")
+        words, skip = [], False
+        for a in args:
+            if not skip and not a.startswith("-"):
+                words.append(a)
+            skip = a in ("-R", "--repo")
+        looks = (words[:1] == ["run"] and words[1:2] in (["list"], ["view"], ["watch"])
+                 or words[:1] == ["pr"] and words[1:2] in (["checks"], ["status"])
+                 or words[:2] == ["pr", "view"] and any("statusCheckRollup" in a for a in args)
+                 or words[:2] == ["event", "listen"]
+                 or words[:1] == ["api"] and any(
+                     re.search(r"actions/runs|check-runs|/commits/[^/]+/status", a) and "/logs" not in a for a in words[1:]))
+        if looks:
+            number = next((w for w in words[2:3] if w.isdigit()), "")
+            found = re.search(r"repos/([^/\s]+/[^/\s]+)/", " ".join(words))
+            return number, repo or (found[1] if found else "")
+    return None
+
+
+def looked(data: dict, command: str) -> str | None:
+    """Why this look at GitHub is refused, or None after writing it down."""
+    found = a_look(command)
+    if not found or (not data.get("agent_id") and (data.get("tool_input") or {}).get("run_in_background")):
+        return None
+    limits = RULES.get("looks") or {}
+    model = str(data.get("model") or "").lower()
+    family = next((f for f in ("fable", "opus", "sonnet", "haiku") if f in model), "sonnet")
+    allowed = limits.get(data.get("agent_type") or "", limits.get(family, 3))
+    window = RULES.get("looks_minutes", 30) * 60
+    who = re.sub(r"[^A-Za-z0-9_-]", "", f"{data.get('session_id')}-{data.get('agent_id') or 'main'}")
+    path = common.state_dir() / "looks" / f"{who}.json"
+    with common.locked("looks"):
+        now = time.time()
+        times = [t for t in common.read_json(path, []) or [] if now - t < window]
+        if len(times) < allowed:
+            common.write_json(path, times + [now])
+            return None
+    number, repo = found
+    target = f"{repo}#{number or '<n>'}" if repo else f"<owner/name>#{number or '<n>'}"
+    said = f"that is more than {allowed} look(s) at GitHub in {window // 60} minutes, and each one rereads the whole conversation."
+    if data.get("agent_id"):
+        return f"{said} Hand back now, with `pending: land {target}`. The session waits for free."
+    script = Path(__file__).resolve().parent / "land.py"
+    return (f"{said} Run `python3 {script} {number or '<n>'}" + (f" -R {repo}" if repo else " -R <owner/name>") +
+            "` in the background. It merges or quotes the failure, and wakes you once.")
+
+
 def limiter(secs: int) -> str:
     """How this machine puts a deadline on a command."""
     name = next((n for n in ("timeout", "gtimeout") if shutil.which(n)), None)
@@ -306,8 +416,8 @@ def limiter(secs: int) -> str:
 def advice(kind: str, what: str) -> str:
     after = "If the deadline passes, stop, and report what is pending instead of waiting again."
     waits = (f"Bound it: `{limiter(1200)} bash -c '<the loop>'`, or `for i in $(seq 40); do <check> && break; sleep 30; done`. "
-             "For a pull request, `gh event listen --resource <its address> --event "
-             "com.github.pull_request.check_suite.status.changed.v1 --timeout 20m` waits without polling. "
+             "For a check on GitHub, a session runs the fleet's `land.py <n>` in the background; an agent pushes, hands "
+             "back `pending: land <repo>#<n>`, and ends. "
              f"The Monitor tool also ends by itself. {after}")
     if kind == "loop":
         return f"this loop has no deadline and runs until what it waits for happens, if ever: `{what}`. {waits}"
@@ -322,9 +432,16 @@ def advice(kind: str, what: str) -> str:
 def main(data: dict) -> None:
     if data.get("tool_name") != "Bash" or common.guards_off():
         return
-    found = problem(str((data.get("tool_input") or {}).get("command") or ""), data.get("cwd") or "")
-    if found:
-        common.deny(f"Blocked by the fleet wait guard: {advice(*found)} {common.SWITCH}")
+    command = str((data.get("tool_input") or {}).get("command") or "")
+    found = problem(command, data.get("cwd") or "")
+    why = advice(*found) if found else None
+    if not why and data.get("agent_id") and longest(command, data.get("cwd") or "") > PAUSE:
+        why = ("an agent's cache ends after 5 minutes, and the next turn then pays for the whole conversation. Wait "
+               "270 seconds at a time, or hand back with `pending:`. For a check on GitHub, push, hand back "
+               "`pending: land <repo>#<n>`, and end.")
+    why = why or looked(data, command)
+    if why:
+        common.deny(f"Blocked by the fleet wait guard: {why} {common.SWITCH}")
 
 
 if __name__ == "__main__":
