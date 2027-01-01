@@ -3,9 +3,20 @@
 January 1, 2027. Written by `fleet:designer` for a `fleet:builder`. Read against `main` at dc033616b (#196 and #199 are in it).
 Skills used: `app-shipping:autonomous-fleet-testing` and `app-shipping:device-observation-harness`.
 
+**Changed the same day, after the owner answered two questions.**
+
+- "Feel free to blur out things you need to blur, but all of my devices serve dual purposes. They are both testing devices and
+  devices I use on a daily basis." So no device holds nobody, and the field `holds` is gone. What is not surely the app's is covered
+  before a picture is stored: **step 5A**, new. The catalog is now step 5B, and only decides what may stay readable.
+- "You should have rules about always cleaning up after yourself, so you should always be able to do that." So every lane removes
+  what it installed, on the Duo too: step 2.
+
+**Step 1 is not the step that changed.** It is the gate that makes a never-touch mark count, it never used `holds`, and it still
+comes first. With every device in daily use it matters more.
+
 It answers three questions.
 
-1. How can a bench device keep a picture that shows names from an app's own public catalog, and never a private name? Steps 4 to 6.
+1. How can a device somebody uses every day give a picture that is safe to publish and still shows the app? Steps 4 to 6.
 2. What is wrong with the local lanes that #196 added? The table below, and steps 1 to 3 and 7 to 8.
 3. What must the bench say about a device's other jobs, so that no runner disturbs one again? Steps 1 and 9.
 
@@ -14,7 +25,9 @@ Nothing was run on a device to write this. What was measured says so. Everything
 ## The rules it rests on
 
 - "The owner's own information may show; other people's may not." (`verify.py`, and "What a real device may photograph")
-- The Duo: "install, open the app, screenshot, stop. Touch no other apps, data, or settings." (the owner's rules)
+- "Feel free to blur out things you need to blur." Every device is in daily use. (the owner, January 1, 2027)
+- The Duo: "install, open the app, screenshot, stop. Touch no other apps, data, or settings." (the owner's rules) And since
+  January 1, 2027: remove what we installed, always.
 - "Never build a job that retries the same failures forever. Record each outcome, back off, and report." (the owner's rules)
 - "Stop every test when you are done, and confirm on the device that it stopped." (the owner's rules)
 - "Touch only windows you opened, and do not steal focus." (the owner's rules)
@@ -35,6 +48,7 @@ P0 can harm a person's device or data. P1 loses work, repeats it, or hides a fai
 | P0 | `Native.__exit__` | It hides every error of `close()`. If the phone does not answer, our app stays open on the owner's phone and nothing says so. | 2 |
 | P0 | `DuoLane.launch` | After a launch that times out, `self.pid` is still the last, dead one. `close()` then reports "not running" while the app may be open. | 2 |
 | P0 | `MacLane.open` | The Mac capture build is signed with no entitlement, so it has no sandbox. It runs as the owner, and can read and write the owner's own files. This lane has not run yet. Fix it first. | 3 |
+| P1 | `DeviceLane.close`, `DuoLane.close` | The capture build stays on the phone after a run. The iPhone and iPad remove it only after a dialog, the Duo never. | 2 |
 | P1 | `shots.py` `run` | A failed build on `ios`, `ipad`, `duo`, or `tvos` is not counted. The half-hourly bench job would build a broken app for up to 45 minutes, again and again. | 3 |
 | P1 | `shots.py` `run` | A failed build on this Mac is counted under the same name as GitHub's. Three here stop GitHub's Mac job for that commit. | 3 |
 | P1 | `shots.py` `devices` | It always exits 0. "The phone was not put back as it was" is printed as `skipped`. | 3 |
@@ -73,33 +87,48 @@ The unmerged branch `shots/public-names` was read and tried. **Do not merge it a
 - The branch passes "Rebecca Natarajan" when the catalog has a film named *Rebecca* and any entry named *Natarajan*.
 - It passes "John Smith" when some synopsis says "John Smithson".
 - It cuts a catalog off at 200 MB without saying so. Archive Watch's is 257 MB, so it would read a broken database.
-- **No matching rule can be enough by itself.** Radio performers are named John Smith too. So the promise "never a private name"
-  has to come from the device: a catalog counts only where there is no private name to show.
+- **No matching rule can be enough by itself.** Radio performers are named John Smith too. So where a word stands on the screen has
+  to count as well, and what cannot be placed is covered.
 
 **Joined labels.** Word boxes were read on 147 pictures already published (5,002 gaps between words, as a share of the line's
 height). 95% are 0.13 or less. Few lie between 0.2 and 0.4, and labels that were joined ("Cast | Crew", "Home | Record") sit from
 0.6 to 1.4. So a gap of 0.6 or more is two labels.
 
-## The design for names
+**What covering would hide.** The rules of step 5A were tried on 403 pictures already published, four apps, phones, iPads, the
+open Duo, and Apple TVs:
 
-A name from a catalog passes only when all four hold. Each is a separate function with its own test.
+- Lines with an unknown name: a median of 0% to 7% of a picture's lines for each app and device. Only 3 of the 403 pictures pass a
+  quarter. So a limit of a quarter refuses almost nothing that is fine.
+- Text in the place of a banner that the app's words do not hold: 117 of the 403 (29%), from 0 of 20 to 15 of 20. Most are numbers put
+  into a sentence, and misreadings. Hiding the whole top of a screen for that would ruin a third of them, so step 5A looks twice.
 
-1. **The device holds nobody.** The row of the bench says `"holds": "nobody"`: no person's contacts, messages, photos, or account
-   are on it. Or the lane photographs one window or one channel and nothing else (`alone`: Mac, Windows, Roku). Without the
-   field, the answer is no. **The Duo never passes**, whatever its row says.
-2. **The app named the screen**, and it is not one of a person's own things or other people's. `never()` of the branch, plus
-   `verify.OTHERS` and `system_sheet`. A route's `"real": true` does not lift it.
-3. **The name is a whole entry** of a name or title column the app listed. Not a part of a text, and not two entries.
-4. **The catalog is the app's own**: in the capture build, in HEAD, or a release of the app's own repository.
+## The design: cover what is not surely the app's
 
-Considered and left out: a second look eight seconds later, to catch a banner. It costs about 10 s a screen, and rule 1 already
-leaves no one to send one. Also left out: only the names of the record a route opens. It is the tightest rule (0.03% in a median
-series), but the home and list screens have no one record. Use it if rule 1 ever has to be relaxed.
+Three answers for everything on a real device's frame. The first that fits counts.
+
+| Answer | For | What happens |
+| --- | --- | --- |
+| **Delete** | A system dialog, words only the system writes, our process gone, another app in front, the phone turned or folded, a private word, a screen that lacks its own words | The frame is deleted, as now. Covering is never used to save one of these: what was not read would stay. |
+| **Cover** | The status strip, always. A name, address, number, or handle the app does not know. Text where a banner comes that is not the app's. Text that was seen and could not be read | Its pixels are replaced |
+| **Keep** | Everything else | As taken |
+
+A screen whose name says it can show other people, or that puts up a system sheet, is still left to simulators. Covering opens no
+new screen.
+
+**What stays readable among names.** A name the app's own code or invented data holds, as now. And a name from the public catalog
+(5B), when it is outside the place a banner comes to, on a screen the app listed, and not on the Duo. Any other name is covered,
+not refused. So the catalog is no longer what lets a picture through. It only makes one easier to judge, and a mistake in it
+costs a covered word.
+
+**The limits, said plainly.** It works on text. A single word outside the banner's place ("Mom"), or a face with no name by it, is
+caught only because the screen must show its own words and nothing of the system's. iOS still cannot say which app is in front.
 
 ## Steps
 
 Each step is one pull request. Steps 1, 2, and 3 come first and in order, because the lanes should not run before them. Steps 4
-to 6 can go on beside them; they touch `verify.py`, `ocr.swift`, and a new `catalog.py`. Every step: load the skills named, write
+to 6 can go on beside them, in the order 4, 5A, 5B, 6; they touch `verify.py`, `ocr.swift`, `capture`, and the new `cover.py` and
+`catalog.py`. No real-device picture is published between now and 5A, except one a person opened at full size. Every step: load
+the skills named, write
 each test in the form `docs/TESTING.md` asks for (MEASURES, IF RED, SEEN RED), see it red on this Mac, run
 `python3 tools/preflight.py`, and push once. Update `docs/SCREEN-CAPTURE.md` in the same pull request.
 
@@ -129,6 +158,10 @@ place of what each reads now. `WIN_HOST` may still name a PC, but one with no ro
 ACTS = {"android": ("query", "tree", "front", "display", "settings", "sound", "install"), "duo": ("query", "front", "install"), ...}
 ```
 
+**In use now.** Every device is somebody's. Before its first act an Android lane asks, with reads only, whether the screen is on with
+an app in front that is not the launcher, or something is playing, and a television lane asks whether it is playing, as `tvos` does.
+Either one is `away`: "somebody is using it". iOS cannot be asked; there the loan (Duo) and the rules of 5A are what protects.
+
 Keep #199's live question about accessibility services. The row is what somebody wrote down; the question catches what nobody did.
 
 **Checks that would fail** (`fleet-plugin/tests/test_shots_benchrow.py`, a fake `adb` and a recorded `run`, no device):
@@ -144,6 +177,15 @@ Skills: `app-shipping:device-observation-harness`.
 - **A loan that ends.** `shots.py lend duo --minutes 60` writes `{"duo": {"until": ...}}` to `~/.humanshaped/shots/lent.json`; 240
   minutes at most, and `shots.py lend duo --end` takes it back. The lane opens only inside it, and checks it before every screen.
   An agent runs it only after the owner said in that session that the phone is set down.
+- **Always remove what we installed.** Add `("uninstall", "app")` to `DUO_VERBS`, and refuse it unless the id is this run's own
+  `self.build` and ends in `.shots`. `DeviceLane.close` removes the copy every time, not only after a dialog. Then ask the
+  device for that one id (`info apps --bundle-id <ours>`, never a list of all apps) and say that it is gone.
+  - Make the same change to the other lists of what the phone may be asked: `APP_ONLY` in `device_guard.py` and `APP_ONLY_VERBS` in
+    `tools/apple_device.py`, each for an id that ends in `.shots` only. The owner's own app can never be removed by it.
+  - Write the device and the id to `~/.humanshaped/shots/installed.json` before installing, and take the line out after the removal is
+    proven. A killed run leaves its line, and the next lane on that device removes it first. `shots.py tidy` does it on demand, and
+    `leftovers.py` lists what is there. Put in the list now the copies already on the Duo, iPhone, and iPad.
+  - On the Mac, remove the build's own container too. If macOS refuses, say so with its path.
 - **Our copy is told from the owner's app.** In `DeviceLane.sign`, name the copy `<Name>-shots.app`. Process paths then end in
   `-shots.app/<Name>`, so the one to stop can be found without a number. Prove on the test iPhone first that the phone keeps the
   folder's name. If it does not, keep the number and say so here.
@@ -158,8 +200,8 @@ Skills: `app-shipping:device-observation-harness`.
 `LeftRunning` if it stays. The owner's own app with the same name, in the same list, is never stopped. With no loan, or one that
 ended, no call is sent at all.
 
-**For the owner, as one question:** may the tools also remove the `.shots` copies from the Duo when a run ends? Today they stay on
-it, one for each app, because removing is not one of the four things allowed. Until there is a yes, they stay.
+**Also:** an uninstall of `app.sing` or of another app's `.shots` is refused before any call. A run that is killed after
+installing leaves its line, and the next one removes the copy before it does anything else.
 
 ### Step 3. Failures that are told once, and a safe Mac lane (P0, P1)
 
@@ -218,11 +260,100 @@ Skills: `app-shipping:autonomous-fleet-testing`, `app-platforms:android-producti
 **Checks:** with a made-up manifest of three real-device refusals under `try`, the emulator lane owes the screen. Two words 0.13
 apart stay one line, 0.7 apart become two, and a negative gap stays one. "Ann Lee" is refused when the app says only "Joann Leeds".
 
-### Step 5. The catalog (P1)
+### Step 5A. Cover before it is stored (P1)
+
+Skills: `app-shipping:device-observation-harness`, `app-social:media-privacy-review`, `app-shipping:autonomous-fleet-testing`.
+
+New file `fleet-plugin/scripts/shots/cover.py`. It runs for every lane whose pictures come from a real device (`real`), after
+`verify.judge` passed and before anything is saved. `alone` lanes (Mac, Windows, Roku: one window or channel) skip the strip and the
+banner's place, and do the rest.
+
+```python
+def find(reading, shape, public, names):   # -> [Box(x, y, w, h, why)]; why: strip | name | contact | banner | unread
+def paint(picture, boxes):                  # -> a new picture
+def seal(picture, boxes, reading_of_it):    # -> what the row records, or raises Unsafe
+```
+
+**What is found**
+
+1. `strip`: the top of the screen, always: 7% of the height on an upright phone and the closed Duo, 3% on an iPad and the open Duo,
+   nothing on a phone held sideways or a television. Check the three numbers on published pictures before using them.
+2. `name`: each name `verify.stranger` does not know, in the blocks of step 4.
+3. `contact`: an email address, a phone number, an @handle, or a street address the app's words do not hold.
+4. `banner`: a line in the place a banner comes to, when neither the app's words nor any text of its catalog holds the whole line.
+   The place is the top 170 points of a phone or iPad (20% of an upright iPhone, 44% of one sideways, 13% and 17% of an iPad,
+   25% of an
+   open Duo), and the top right of a television (the top 25%, the right 40%). Digits match digits, so "Question 3 of 10" is known from
+   `Question \(n) of \(total)`; what else is put into a sentence is not. No catalog name is left readable here.
+5. `unread`: a line read with a confidence under 0.5, and text that `VNDetectTextRectanglesRequest` finds where no line was read.
+
+**Twice, for a banner.** When 4 finds something, the lane waits 8 seconds and photographs again, without opening the screen anew. A
+banner has gone by then: the second frame is used, and is searched from the start. What is still there is covered the full width of
+the screen, from a line above to a line below, so that an icon or a face beside it goes too.
+
+**How it is painted.** Not a blur: a blurred or pixelated word can be worked out again. Each box grows by a quarter of its height, its
+width is rounded up to a whole multiple of twice its height, and it is filled with the color at its edge. A bar in the middle
+color of the old text is drawn in it, so the line still shows as a line. No pixel of the original is used but those two colors.
+
+**It fails closed.** `seal` raises `Unsafe`, and the frame and its covered copy are both deleted, when:
+
+- the reader gave no answer, or something found has no box;
+- **the covered picture, read again from its file, still holds anything 2 to 5 would cover, or a private word;**
+- more than a quarter of its lines or a tenth of its area is covered, without the strip;
+- the screen's own words (`expect`) are no longer on it, or a cover lies on a box the layout reading calls a control.
+
+`Unsafe` counts as a real device's refusal (`bench`), so a simulator still takes the screen. On the Duo it ends the run only when the
+reason is one of the **Delete** rows.
+
+**What is kept.** The words in the manifest come from the covered picture, never the first reading. The hash does too. Frames are in a
+folder only this user can read, and each is deleted when its screen is done, not at the end of the run. The row gets
+`"covered": {"boxes": [[x, y, w, h, "name"]], "lines": 0.04, "area": 0.02, "sha": "..."}`, and no word of what was covered.
+
+**What is published.** `SCREENING` becomes 2, and only `seal` writes it. `store.publish` also checks that the file's digest is
+the one in
+`covered.sha`, so a file put there any other way does not leave this Mac. Pictures already published need no device: `shots.py
+rescreen` runs `find`, `paint`, and `seal` on each stored one, and drops what fails, before the first publish with the new number. It
+cannot look twice, so there a `banner` is covered at once.
+
+**How a covered picture is still judged**
+
+- `purpose.py read` is given the boxes and told: "The plain bars at these places are ours. They stand for a line of text of about that
+  length. Do not judge them, and do not guess what they say." `layout.py` leaves out a fault that lies inside a box, and keeps one
+  between a box and something else.
+- Layout, control style, hierarchy, and spacing are judged on it as on any other. A bar has the size and place of the line.
+- **Words are not.** The pair says `words not judged here: N lines`. It passes in full when another current picture of the same screen
+  shows them: a simulator's, which covers nothing, or another device's. Otherwise `grid.py` lists it as open with that reason, and
+  the simulator lane owes one shape of that screen.
+- `compare.py` paints the same boxes onto the picture from before, and onto the one from after where only the old one has them. A
+  cover is then never a change, and never hides one that reaches past it.
+- The `screens` branch and `sheet` say "3 lines covered" under a picture.
+
+**Checks** (`fleet-plugin/tests/test_shots_cover.py`, on pictures the test draws with invented names):
+
+| Drawn on the frame | Must be |
+| --- | --- |
+| An unknown name in a list row | covered; the second reading does not hold it, and neither does the manifest |
+| A banner, "Mom" and "are you coming tonight", gone in the second frame | the second frame, with nothing covered there |
+| The same banner, still there, with a picture beside it | covered the full width, the picture too |
+| **"Agnes Moorehead" in a banner, and in the catalog** | covered |
+| "Agnes Moorehead" in a tile of a listed screen | readable; covered on the Duo and on a screen not listed |
+| A name whose box is moved by 30 points, as a faulty reader would | `Unsafe`: the second reading finds it, and no file is left |
+| A system dialog over the right words | deleted, never covered |
+| A third of the lines are unknown names | `Unsafe` |
+| A stored file changed after `seal` | not published |
+
+Two more: the words of a covered picture are nowhere in the manifest, the log, or the reasons. And `layout.py` still reports a
+button that overlaps a bar.
+
+**Then measure.** Run it on the published sets, and write the share of pictures with a cover and the number refused in
+`docs/SCREEN-CAPTURE.md`, beside the 29% and the 3 of 403 above.
+
+### Step 5B. The catalog, so that names stay readable (P2)
 
 Skills: `app-shipping:autonomous-fleet-testing`, `app-data:shared-data-plane-contract`.
 
-`fleet-plugin/scripts/shots/catalog.py`, written new. In `tools/shots.json`:
+Nothing waits for this step: without it, catalog names are covered. `fleet-plugin/scripts/shots/catalog.py`, written new. In
+`tools/shots.json`:
 
 ```json
 "public_names": {
@@ -238,9 +369,9 @@ Skills: `app-shipping:autonomous-fleet-testing`, `app-data:shared-data-plane-con
 - It is unpacked to disk a megabyte at a time, both kinds of deflate. Over 1 GB it raises; it never cuts. The list of names is kept
   under `~/.humanshaped/shots/catalog/<app>/`, by the file's digest, and asked for again after a day.
 - Only entries of 2 to 12 words are kept. **A single word is never an entry,** which is what closes the *Rebecca* hole.
-- A catalog that cannot be read is no catalog: names are refused as before, and the reason is printed.
+- A catalog that cannot be read is no catalog: its names are covered, and the reason is printed.
 
-`verify.stranger(words, public, names=None)`. For each block:
+`verify.strangers(words, public, names=None)` gives every name it does not know, with its line, for `cover.find`. For each block:
 
 1. Take each line, and each run of two to four whole lines of the block joined by a space (a title that wraps).
 2. Find the longest runs of 2 to 12 words that are whole entries, without their outer punctuation. A run that ends in "…" may be the
@@ -250,13 +381,15 @@ Skills: `app-shipping:autonomous-fleet-testing`, `app-data:shared-data-plane-con
    line is marked: "Mary Ann Jones" is not the title *Mary Ann*.
 4. Look for names in what is left, exactly as today.
 
-`capture` passes `names` only when `allows(config, pair, files)` (rule 2) and `device_allows(taker)` (rule 1) both say yes.
-`device_allows` is `not taker.personal and (taker.alone or taker.holds == "nobody")`. `taker.holds` comes from the row that
-`benchrow.may` gave.
+`cover.find` gets `names` only when `allows(config, pair, files)` says yes (the app listed the screen, and `never()`, `verify.OTHERS`,
+and `system_sheet` do not refuse it, whatever a route's `"real": true` says) and the lane is not the Duo's. In the place of a
+banner they never count.
 
-- The private words on this Mac are checked first and against the code alone, never against the catalog, as now.
-- **Each run proves it can still refuse.** Before the first screen, a made-up name that is not in the catalog is put to the same
-  function on each listed screen. If it passes, the run stops.
+- The private words on this Mac are checked first and against the code alone, never against the catalog, as now. One deletes the
+  frame.
+- **Each run proves it can still cover.** Before the first screen, a picture with a made-up name that is not in the catalog goes
+  through
+  `find`, `paint`, and `seal`. If the name can be read at the end, the run stops. This runs for every real lane, catalog or not.
 - A kept row records `catalog` (the digest, 12 letters) and `catalog_names` (how many passed), so a picture can be asked about later.
 - `shots.py check` fails for a listed screen that `never()` refuses, for a source with no `names`, and for a column that looks like
   prose (`synopsis`, `overview`, `description`, `json`).
@@ -264,19 +397,17 @@ Skills: `app-shipping:autonomous-fleet-testing`, `app-data:shared-data-plane-con
 **Checks** (`fleet-plugin/tests/test_shots_names.py`). The catalog holds *Rebecca*, *Natarajan*, *Mary Ann*, *John Smithson*, and
 *Agnes Moorehead*:
 
-| On the screen | Where | Must be |
-| --- | --- | --- |
-| Agnes Moorehead | a listed screen, `holds: nobody` | kept |
-| *The Mysterious / Traveler*, wrapped; *The Mysterious Trav…* | the same | kept |
-| Rebecca Natarajan | the same | refused. The branch keeps it |
-| John Smith | the same | refused. The branch keeps it |
-| Mary Ann Jones | the same | refused |
-| Priya Natarajan | the same | refused |
-| **Agnes Moorehead** | the Duo; a row with no `holds`; `LibraryScreen`; a screen not listed | refused, all four |
+| On the screen | Must be |
+| --- | --- |
+| Agnes Moorehead; Starring Agnes Moorehead | known |
+| *The Mysterious / Traveler*, wrapped; *The Mysterious Trav…* | known |
+| Rebecca Natarajan | not known. The branch passes it |
+| John Smith | not known. The branch passes it |
+| Mary Ann Jones; Priya Natarajan | not known |
+| Agnes Moorehead, on the Duo, `LibraryScreen`, or a screen not listed | not known |
 
-The last row is the one that matters: a private name that is also in the catalog. The matching rule was tried in a small
-prototype on January 1, 2027, and gave the answer in this table for every row above the last; rules 1 and 2 are still
-to be built. Also check that 1 GB and one byte raises.
+The matching rule was tried in a small prototype on January 1, 2027, and gave these answers for every row above the last. Also check
+that 1 GB and one byte raises.
 
 ### Step 6. The apps, and a first real run (P1)
 
@@ -290,14 +421,12 @@ Skills: `app-shipping:device-observation-harness`, `app-tv:tvos-platform-pattern
 - **Archive Watch, Android TV.** `release:catalog-db/catalog.sqlite.zz`, with the same columns.
 - List the home, browse, channels, collection, detail, and series screens. **Leave out** `FullTextReader` and any transcript: prose
   holds names no column lists. They stay with the simulators.
-- **The Duo.** Ear Drama has 18 screens refused for a name there. They go to GitHub's simulators, which take an open Duo. Labels read
-  apart (step 4) may free some of them.
+- **The Duo.** Ear Drama has 18 screens refused for a name there. With 5A they are kept with the names covered, and a
+  simulator's picture
+  of the open Duo is where those words are judged.
 - Tidbits Trivia needs no catalog. Its question data is in the build, so step 4 covers it on Android.
-- **`holds`.** The builder proposes a value for each row with what it saw. The coordinator asks the owner once, one question for
-  each device that is `nobody`. Until then no catalog counts.
-
 **Check:** run each television lane once under its lease. Report three numbers for each lane, kept, refused, and still owed, before
-and after. Open every kept picture that has `catalog_names` at full size, and run `shots.py looked` only after that.
+and after. Open every kept picture that has a cover or `catalog_names` at full size, and run `shots.py looked` only after that.
 
 ### Step 7. Builds that cost less (P1, P2)
 
@@ -354,13 +483,13 @@ names the one that hung. Nothing the desk started is running at the end.
 
 Skills: `app-shipping:concurrent-agent-device-leases`, `app-shipping:device-observation-harness`.
 
-A role says whose a device is. Nothing said what else it does. Four fields are added to a row, read by `tools/bench.py`, by the
+A role says whose a device is. Nothing said what else it does, and every one is also in daily use. Three fields are added to a
+row, read by `tools/bench.py`, by the
 engine's gate (step 1), and by `device_guard.py`:
 
 ```json
 "phone": {
   "role": "test",
-  "holds": "someone",
   "jobs": [{"what": "runs a home service for the household", "app": "org.example.agent", "hours": "always",
             "needs": ["tree", "front", "display", "settings", "network", "stop", "restart"],
             "check": {"accessibility": "org.example.agent/.TapService"},
@@ -372,14 +501,15 @@ engine's gate (step 1), and by `device_guard.py`:
 
 | Field | What it says | When it is missing |
 | --- | --- | --- |
-| `holds` | `nobody`, or `someone` whose contacts, messages, photos, or account are on it | `someone` |
 | `jobs` | each other thing it does, and in `needs` the acts that would disturb it | not known: no restart, no settings, no network change, and `bench.py check` lists the row |
 | `jobs_checked` | the day somebody last looked | the row is listed as old after 90 days |
 | `rest` | how it should be left, when that is not how it was found | left as it was found |
 
-A job with no `needs` needs everything. `hours` may be a span, "6 PM to 11 PM", for a television the household watches.
+There is no field for "nobody's device": every row is taken to hold somebody's things. A job with no `needs` needs everything.
+`hours` may be a span, "6 PM to 11 PM", for a television the household watches.
 
-**The acts**, one list for every tool: `query` (reads only), `tree` (`uiautomator`, instrumented tests), `front` (opens an app, sends a
+**The acts**, one list for every tool: `query` (reads only), `tree` (`uiautomator`, instrumented tests), `front` (opens an app,
+sends a
 key), `display` (size, rotation, brightness, sleep, wake), `settings`, `sound`, `install`, `stop` (any app but our own), `restart`,
 `network` (Wi-Fi, a new adb port, `adb kill-server`), and `update` (the system).
 
@@ -401,7 +531,7 @@ key), `display` (size, rotation, brightness, sleep, wake), `settings`, `sound`, 
 - The Google TV: some models are a smart-home hub and a Thread router. A restart drops what is joined to it.
 - The Windows PC and the televisions in rooms: somebody uses them, at some hours more than others.
 - This Mac: it serves `mac-runner`, other sessions' agents, and the one `adb` server every Android device talks to.
-- The iPhone and the iPad: whose account is signed in decides `holds`.
+- The iPhone, iPad, and Pixel: the owner uses each of them daily, so each is also a person's phone or tablet, with alarms and calls.
 
 **Checks:** for a row whose job needs `tree`, the guard refuses `adb -s X shell uiautomator dump` and lets `getprop` by. A row with no
 `jobs` is not restarted. A lane whose `check` differs at the end gives exit 3.
@@ -415,6 +545,9 @@ act on. `mac-runner status`, `leftovers.py`, and each device's process list show
 
 Add to `DECISIONS.md` in the pull request that builds each one:
 
-- **A public catalog counts only on a device that holds nobody** (step 5), with the two measurements above.
+- **Every device is in daily use, so what is not surely the app's is covered before a picture is stored** (step 5A), with the
+  owner's words
+  and the measurements above. A catalog only keeps its own names readable (5B).
+- **Every tool removes what it installed, on the Duo too** (step 2), with the owner's words.
 - **A device's other jobs are written on its row, and every tool asks before it acts** (step 9).
 - **The Duo is used only inside a loan that ends** (step 2).
