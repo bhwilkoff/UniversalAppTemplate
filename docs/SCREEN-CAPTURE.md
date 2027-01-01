@@ -143,6 +143,9 @@ Two in a row end that machine's part.
 - On GitHub, `reusable-shots.yml` checks a pull request and takes pictures on a push and once a day.
 - Code only the capture build compiles skips screen review (Decision 079): `#if SHOTS` blocks and `src/shots/`. Guard the
   hook itself, the call as well as what it calls; an `#else` that ships anything is reviewed.
+- **Desk devices first.** When this Mac is lent and a device for a workflow's shapes is reachable, starting that
+  screenshot workflow by hand is denied (`scripts/shots_guard.py`), with the local command. Runs on `main` and on the
+  timer are untouched.
 - A merge reviews the branch's pictures (Decision 078). When this Mac has no room to take them, `gh workflow run shots.yml
   --ref BRANCH` takes them on GitHub and keeps them as the `shots-web` artifact; `gh run download` it into `$SHOTS_HOME`.
   It also takes the changed screens as the base branch draws them: two systems' fonts differ, so a merge compares only
