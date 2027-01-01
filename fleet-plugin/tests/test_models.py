@@ -68,7 +68,9 @@ class Models(Case):
     def test_a_refusal_is_written_without_the_command(self):
         self.script("wait_guard.py", {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": "s1",
                                       "cwd": str(self.tmp), "tool_input": {"command": "while true; do sleep 7; done"}})
-        said = (self.state / "denials.jsonl").read_text()
+        record = self.state / "denials.jsonl"
+        self.assertTrue(record.exists(), "the refusal was not written down")
+        said = record.read_text()
         self.assertEqual(json.loads(said)["guard"], "wait guard")
         self.assertNotIn("sleep 7", said)
 
