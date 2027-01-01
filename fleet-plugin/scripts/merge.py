@@ -26,6 +26,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 import compare  # noqa: E402
+import fresh  # noqa: E402
 import purpose  # noqa: E402
 import screens  # noqa: E402
 import shots_only  # noqa: E402
@@ -293,6 +294,25 @@ def record(repo, ref, path=purpose.RECORD):
         return ""
 
 
+def publishes(repo, paths):
+    """Whether merging these files to this repository changes what the marketplace publishes."""
+    return repo.lower() == fresh.TEMPLATE.lower() and any(
+        fresh.shipped(p) or p.startswith(".claude/skills/") for p in paths)
+
+
+def publish_after(repo, number):
+    """A merge publishes. A failure to publish does not undo or fail the merge."""
+    try:
+        found = pages(f"repos/{repo}/pulls/{number}/files")
+        paths = [p for f in found for p in (f["filename"], f.get("previous_filename")) if p]
+        if not publishes(repo, paths):
+            return
+        print("This changes what the fleet runs; publishing it (a few minutes).", flush=True)
+        print(fresh.publish()[1])
+    except (RuntimeError, OSError, subprocess.TimeoutExpired, KeyError, ValueError) as err:
+        print(f"pending: could not publish ({err}). Run `python3 {fresh.__file__} publish`")
+
+
 def unread_skills(repo, pr, older=None):
     """Why the skills or the screens hold the pull request, or None. A table that cannot be read stops no merge."""
     if common.guards_off():
@@ -436,6 +456,7 @@ def main(argv=None):
         if a.delete_branch and (head.get("repo") or {}).get("full_name") == repo:
             gh(f"repos/{repo}/git/refs/heads/{head['ref']}", "-X", "DELETE")
             print(f"Deleted the branch {head['ref']}.")
+        publish_after(repo, a.number)
         return 0
     except (RuntimeError, OSError, subprocess.TimeoutExpired, KeyError, ValueError) as err:
         print(f"Not done: {err}")

@@ -70,9 +70,9 @@ class Designer(Case):
 
     # MEASURES (function): Claude Code runs the designer guard before every edit and every command
     # IF RED (2): fix before merging; the guard would never run
-    # SEEN RED: fleet-plugin/hooks/hooks.json: `/scripts/designer_guard.py` -> `/scripts/designer_off.py`
+    # SEEN RED: fleet-plugin/hooks/table.json: `/scripts/designer_guard.py` -> `/scripts/designer_off.py`
     def test_the_guard_is_wired_to_the_edit_tools_and_bash(self):
-        entries = json.loads((PLUGIN / "hooks" / "hooks.json").read_text())["hooks"]["PreToolUse"]
+        entries = json.loads((PLUGIN / "hooks" / "table.json").read_text())["hooks"]["PreToolUse"]
         matchers = [e["matcher"] for e in entries for h in e["hooks"] if "designer_guard.py" in str(h["args"])]
         self.assertEqual(matchers, ["Bash|Write|Edit|NotebookEdit"])
 

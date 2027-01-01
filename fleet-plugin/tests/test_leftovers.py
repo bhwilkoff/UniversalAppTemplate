@@ -582,9 +582,9 @@ class Worktrees(Inside):
 class Wiring(unittest.TestCase):
     # MEASURES (function): each part runs at the moment it is for
     # IF RED (2): hold; the part would silently never run
-    # SEEN RED: fleet-plugin/hooks/hooks.json: `"--turn"` -> `"--turned"`
+    # SEEN RED: fleet-plugin/hooks/table.json: `"--turn"` -> `"--turned"`
     def test_every_part_is_connected_to_its_event(self):
-        hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text())["hooks"]
+        hooks = json.loads((PLUGIN / "hooks" / "table.json").read_text())["hooks"]
         found = {(event, h["args"][0].split("/")[-1], *h["args"][1:]) for event, groups in hooks.items()
                  for g in groups for h in g["hooks"]}
         for need in (("SessionStart", "leftovers.py", "--start"), ("SessionEnd", "leftovers.py", "--end"),

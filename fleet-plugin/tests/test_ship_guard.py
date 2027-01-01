@@ -517,10 +517,10 @@ class Wiring(Ship):
     # MEASURES (feature): Claude Code calls the guard at each of its four moments
     # IF RED (2): hold; the guard would be installed and do nothing
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_ship_guard.py -k test_every_event_reaches_the_guard
-    # SEEN RED: fleet-plugin/hooks/hooks.json: `"matcher": "AskUserQuestion"` -> `"matcher": "Nothing"`
+    # SEEN RED: fleet-plugin/hooks/table.json: `"matcher": "AskUserQuestion"` -> `"matcher": "Nothing"`
     def test_every_event_reaches_the_guard(self):
-        """Runs the commands in hooks.json, so a missing or misspelled entry fails."""
-        hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text())["hooks"]
+        """Runs the commands in table.json, so a missing or misspelled entry fails."""
+        hooks = json.loads((PLUGIN / "hooks" / "table.json").read_text())["hooks"]
 
         def call(event, matcher, data):
             out = ""

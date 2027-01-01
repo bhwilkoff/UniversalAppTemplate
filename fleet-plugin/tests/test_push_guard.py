@@ -268,11 +268,11 @@ class PushGuard(Case):
 
     # MEASURES (function): the plugin runs the push guard before every shell command
     # IF RED (2): hold the plugin release; the guard would never be asked
-    # SEEN RED: fleet-plugin/hooks/hooks.json: `${CLAUDE_PLUGIN_ROOT}/scripts/push_guard.py` -> `${CLAUDE_PLUGIN_ROOT}/scripts/commit_guard.py`
+    # SEEN RED: fleet-plugin/hooks/table.json: `${CLAUDE_PLUGIN_ROOT}/scripts/push_guard.py` -> `${CLAUDE_PLUGIN_ROOT}/scripts/commit_guard.py`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_push_guard.py -k test_the_plugin_starts_it
-    # SOURCE RULE: Claude Code reads hooks.json; nothing else shows which guard it starts.
+    # SOURCE RULE: Claude Code reads table.json; nothing else shows which guard it starts.
     def test_the_plugin_starts_it(self):
-        hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"]
+        hooks = json.loads((PLUGIN / "hooks/table.json").read_text())["hooks"]["PreToolUse"]
         self.assertTrue([h for group in hooks if group["matcher"] == "Bash"
                          for h in group["hooks"] if h["args"][0].endswith("/push_guard.py")])
 

@@ -44,7 +44,8 @@ def main(data):
         script = Path(__file__).resolve().parent / "merge.py"
         common.deny("A pull request is merged only after its checks have finished and passed, and `gh pr merge` "
                     f"does not wait for that. Use `python3 {script} <number> [-R owner/name] [--delete-branch]`: it "
-                    "reads the checks and any hold, then squash-merges, or says why not. " + common.SWITCH)
+                    "reads the checks and any hold, then squash-merges, or says why not. A merge of a plugin change then "
+                    "publishes it, which takes a few minutes: give the command 10. " + common.SWITCH)
 
 
 if __name__ == "__main__":

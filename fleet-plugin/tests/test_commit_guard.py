@@ -156,11 +156,11 @@ class CommitGuard(unittest.TestCase):
         self.assertEqual(self.guard("git commit -m x"), "")
 
     # MEASURES (function): the guard runs when a session commits, not only when this file calls it
-    # IF RED (2): put commit_guard.py back in fleet-plugin/hooks/hooks.json
-    # SEEN RED: fleet-plugin/hooks/hooks.json: `/scripts/commit_guard.py"` -> `/scripts/nothing.py"`
+    # IF RED (2): put commit_guard.py back in fleet-plugin/hooks/table.json
+    # SEEN RED: fleet-plugin/hooks/table.json: `/scripts/commit_guard.py"` -> `/scripts/nothing.py"`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
     def test_the_plugin_runs_the_guard_on_bash(self):
-        hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"]
+        hooks = json.loads((PLUGIN / "hooks/table.json").read_text())["hooks"]["PreToolUse"]
         ran = [h["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)) for g in hooks if "Bash" in g["matcher"].split("|") for h in g["hooks"]]
         self.assertIn(str(GUARD), ran)
 

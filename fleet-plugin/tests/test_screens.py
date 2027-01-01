@@ -24,9 +24,9 @@ class Screens(Case):
         self.main = self.tmp / "projects" / "s1.jsonl"
 
     def hook(self, event, tool=None, **data):
-        """Runs what hooks.json runs for this event, so a missing entry fails."""
+        """Runs what table.json runs for this event, so a missing entry fails."""
         out = ""
-        for group in json.loads((PLUGIN / "hooks" / "hooks.json").read_text())["hooks"][event]:
+        for group in json.loads((PLUGIN / "hooks" / "table.json").read_text())["hooks"][event]:
             if tool and tool not in group.get("matcher", "").split("|"):
                 continue
             for h in group["hooks"]:

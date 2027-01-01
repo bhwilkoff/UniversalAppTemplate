@@ -11,6 +11,9 @@ The first line is needed once on a machine that has never added the marketplace;
 
 | Piece | What it does |
 |---|---|
+| One dispatcher (`scripts/run.py`) | `hooks/hooks.json` names only `run.py`, which runs the newest installed copy's `hooks/table.json`, so a session opened days ago runs the guards installed since. A new guard is a row in `table.json`. Agents' instructions still load at session start: the first line says when they are old |
+| Publishing (`scripts/fresh.py`) | A merge of a change to the plugin or the skills starts the marketplace's sync, waits, and updates every install on this machine. Each session start syncs in the background. A device is not taken or addressed while a merged guard is known to be missing here (`lease.py take` publishes first) |
+| Stale guard | Denies an old copy of a shared device tool (`shared.json`, from `tools/shared_hashes.py`; `fresh.py tools <repository>` replaces them), a template branch without main's last change to them, and a script in an older cached version of the plugin |
 | Session brief (`SessionStart`) | Fetches, fast-forwards a clean checkout (new sessions only, and only with no other session in the folder), and says who else is here (including sessions Claude Code records that started before the plugin), what is leased, and what is next. `/fleet:brief` runs it again |
 | `/fleet:new` | Makes your own fleet: a public repository holding your data, and its page (`kit/new_fleet.py`, which also runs without Claude) |
 | `/fleet:runner`, `mac-runner on`, `off`, `status` | Lends this Mac to your own GitHub compile jobs, one at a time. See "The Mac as a runner" |

@@ -458,7 +458,7 @@ class Grid(Case):
     # MEASURES (feature): a computer too busy to read the list in time still holds the submission and the audit, before Claude Code would drop the hook
     # IF RED (3): stop the release; a slow day would send a version to a store unseen
     # SEEN RED: fleet-plugin/scripts/grid.py: `return f"The list of screens was not read in {seconds:g} seconds,` -> `return "" and f"`
-    # SEEN RED: fleet-plugin/hooks/hooks.json: `"timeout": 90` -> `"timeout": 30`
+    # SEEN RED: fleet-plugin/hooks/table.json: `"timeout": 90` -> `"timeout": 30`
     def test_a_slow_computer_holds_and_does_not_let_go(self):
         (self.state / "ship").mkdir()
         (self.state / "ship" / "sing-1.2.3.json").write_text("{}")
@@ -468,7 +468,7 @@ class Grid(Case):
         self.assertIn("was not read in 0.01 seconds", said or "")
         os.environ["FLEET_GRID_SECONDS"] = "0.01"
         self.assertIn("was not read in", screens.unfinished(str(self.app)))
-        hooks = [h for part in json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"].values() for m in part for h in m["hooks"]]
+        hooks = [h for part in json.loads((PLUGIN / "hooks/table.json").read_text())["hooks"].values() for m in part for h in m["hooks"]]
         for script, flag, waits in (("ship_guard.py", None, 60), ("screens.py", "--stop", 30)):
             limits = [h["timeout"] for h in hooks if any(a.endswith(script) for a in h.get("args", [])) and (flag is None or flag in h["args"])]
             self.assertGreaterEqual(max(limits), waits + 30, script)
