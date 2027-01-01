@@ -1268,3 +1268,37 @@ Opus though the definition says Sonnet. The guard only checked that a model was 
 
 **How to apply**: leave the model off a fleet agent. Ask `fleet:designer` for a plan and give the plan to
 `fleet:builder`. Forks need no Opus rule: a fork from anything but Sonnet or Haiku is already refused.
+
+## 082 - The right model is chosen by a check, a wait uses none, and no guard runs old (2027-01-01)
+
+**Decision.** Four rules, each held by a hook and not by anyone remembering. Extends 081.
+
+1. **The job names the model.** A launch of `fleet:builder` or a general agent carries a `Job:` line that says what was
+   already decided and where, or which fixes were tried. New design goes to `fleet:designer`, and a third try at a bug to
+   `fleet:debugger`, whether it arrives by a launch, a message, or a workflow. An agent found running on a model its job
+   does not allow is stopped at its first tool call.
+2. **A wait uses no model.** `land.py` waits for GitHub, merges or quotes the failure, and wakes the session once. Any
+   agent or session gets a few looks at GitHub in half an hour, then is sent there.
+3. **The newest guard always runs.** A hook that a session loaded days ago runs the newest copy on disk. A merge that
+   changes the plugin publishes and installs it before the merge step ends. A device is not touched while a newer guard is
+   known to exist, or through a repository's old copy of a shared tool.
+4. **What each model did is written down.** `models.py` reads the transcripts and lists every job on the wrong model, what
+   waiting cost, and how often each guard said no.
+
+**Why**: the owner, January 1, 2027: "continue to build the tooling that will ALWAYS choose the right model for each task
+(neither too many tokens being spent, nor too few)." The week before, 222 transcripts showed turns beyond a third look at
+GitHub taking up to 24 percent of all tokens by price, `fleet:logs` not launched once, a design task sent by message to a
+running Sonnet builder, and decisions 077 to 081 each written by Sonnet with no word of the owner's quoted. Rule 081 itself
+did not run: the session had loaded 1.0.27 while 1.0.44 was on disk. The same gap left a guard that keeps test runs off
+a phone that works a garage door (#199) merged and installed nowhere.
+
+**Rejected**: a model call to sort tasks (a word rule costs nothing, and was
+wrong on about 2 of 728 briefs and messages); a cap on an
+agent's turns (the price of a turn is the same at turn 50 and turn 400); a one-hour cache for agents (writing it costs more
+than the expiries it saves); blocking raw log reads (1 of 366 was untrimmed).
+
+**How to apply**: `docs/maintaining/MODEL-ROUTING-PLAN.md` is the build plan and says what no hook can see. Change a limit or a
+word list in `fleet-plugin/models.json`, and only with `models.py report` beside you.
+
+**Who was in the room, who gains, who pays:** the owner asked; he gains usage that goes to work and devices that are left
+alone; whoever launches an agent writes one more line.
