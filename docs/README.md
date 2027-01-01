@@ -11,6 +11,8 @@ in order the first time. `path/talking-to-your-agent.md` is the companion
 to all of them: how to ask, correct, and decide, in real prompts.
 `path/showing-your-work.md` is the other: how to bring each stage's work
 back and get feedback on it, in a cohort or on your own.
+`path/lessons-from-the-apps.md` holds what the stages do not say yet: the
+moment, the move, and a short prompt to rewrite.
 
 ## Teaching
 
