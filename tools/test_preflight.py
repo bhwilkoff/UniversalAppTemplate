@@ -869,7 +869,7 @@ class KeychainInTests(Planted):
     # SEEN RED: tools/preflight.py: `bare = lease.unguarded_keychain(root) if lease else []` -> `bare = []`
     # RUN: python3 tools/test_preflight.py KeychainInTests
     def test_an_unguarded_keychain_file_stops_the_push(self):
-        self.project()
+        self.project([self.check()])
         self.commit({"app/Store.swift": "func save() { SecItemAdd(query as CFDictionary, nil) }\n"})
         code, out = self.tool()
         self.assertEqual(code, 1, out)
