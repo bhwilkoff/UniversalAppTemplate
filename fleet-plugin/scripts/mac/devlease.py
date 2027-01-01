@@ -371,6 +371,42 @@ def _stop_the_run():
     signal.pthread_kill(threading.main_thread().ident, sig)
 
 
+# ---------------------------------------------------------------- no device on an old guard
+
+# The fleet plugin's own check (scripts/fresh.py), asked where every runner takes its device.
+# The machine's build slot and browser turns are not devices.
+_ASK = ("import sys; sys.path.insert(0, sys.argv[1]); import common, fresh; "
+        "why = None if common.guards_off() else fresh.gate(); print(why or ''); sys.exit(3 if why else 0)")
+
+
+def _fleet_scripts():
+    """The newest installed copy of the fleet plugin's scripts, or None where it is not installed."""
+    claude = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    try:
+        book = json.loads((claude / "plugins" / "installed_plugins.json").read_text())
+        rows = book["plugins"]["fleet@universal-app-skills"]
+        roots = [Path(r["installPath"]) for r in rows if r.get("installPath")]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    number = lambda root: [int(n) for n in re.findall(r"\d+", root.name)]
+    return max((r / "scripts" for r in roots if (r / "scripts" / "fresh.py").is_file()),
+               key=lambda s: number(s.parent), default=None)
+
+
+def old_guard():
+    """Why no device may be taken now, or "". A check that cannot run holds nothing back."""
+    scripts = _fleet_scripts()
+    if not scripts:
+        return ""
+    try:
+        r = subprocess.run([sys.executable, "-c", _ASK, str(scripts)], capture_output=True, text=True,
+                           timeout=90, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as err:
+        print(f"the newest guard could not be asked for: {err}", file=sys.stderr)
+        return ""
+    return r.stdout.strip() if r.returncode == 3 else ""
+
+
 @contextlib.contextmanager
 def hold(devs, task="", ttl=DEFAULT_TTL, wait=0):
     """Hold EVERY device in `devs` for the whole block, renewed in the background.
@@ -381,6 +417,10 @@ def hold(devs, task="", ttl=DEFAULT_TTL, wait=0):
     count as held and are neither renewed nor released here."""
     devs = [d for d in dict.fromkeys(devs) if d]
     taken = []
+    if any(d != SLOT and not d.startswith("mac-") for d in devs):      # mac-browser-2 is a turn, not a device
+        why = old_guard()
+        if why:
+            raise RuntimeError(why)
     try:
         for d in devs:
             deadline = time.time() + wait
