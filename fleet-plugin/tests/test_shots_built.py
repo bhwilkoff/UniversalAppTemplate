@@ -44,7 +44,7 @@ class Build(Case):
     def open(self, root, bundle):
         """The lane as a run opens it, handed a build as SHOTS_APP hands it one."""
         lane = Opened(root, {"app": {"apple": {"id": "app.sing"}}})
-        with mock.patch.dict("os.environ", {"SHOTS_APP": str(bundle)}), mock.patch.object(apple, "proven"):
+        with mock.patch.dict("os.environ", {"SHOTS_APP": str(bundle), "GITHUB_ACTIONS": ""}), mock.patch.object(apple, "proven"):
             with lane:
                 return lane.commit
 

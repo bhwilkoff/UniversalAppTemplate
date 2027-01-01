@@ -6,6 +6,7 @@ no stamp, or code that differs from the checkout's. An .app holds the commit in 
 `NAME.commit` beside it, bound to its bytes."""
 from __future__ import annotations
 
+import os
 import plistlib
 import subprocess
 from pathlib import Path
@@ -68,7 +69,8 @@ def differs(root, commit, platform="apple", folder=None):
     paths = [folder] if folder else [".", *(f":(exclude){p}" for p in (*UNBUILT, *PLATFORM_FOLDERS.get(platform, ())))]
     if git(root, "diff", "--quiet", commit, "HEAD", "--", *paths).returncode:
         return f"it is from {commit[:9]}, and the checkout is at {head(root)[:9]} with other code"
-    if git(root, "diff", "--quiet", "HEAD", "--", *([folder] if folder else CODE)).returncode:
+    # A GitHub job's checkout holds only what its commit does, and a prepare step may have rewritten files for the build.
+    if not os.environ.get("GITHUB_ACTIONS") and git(root, "diff", "--quiet", "HEAD", "--", *([folder] if folder else CODE)).returncode:
         return "the checkout has screen code that is not committed, which no build of a commit holds"
     return None
 
