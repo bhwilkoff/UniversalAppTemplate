@@ -225,6 +225,23 @@ def command_refusal(tool, args):
     return None
 
 
+def runs_tests(tool, args):
+    """Whether `tool args` is an xcodebuild test run, through xcrun or not."""
+    if tool == "xcrun":
+        for at, word in enumerate(args):
+            if os.path.basename(word) == "xcodebuild":
+                return runs_tests("xcodebuild", args[at + 1:])
+    return tool == "xcodebuild" and bool({"test", "test-without-building"}.intersection(args))
+
+
+def keychain_refusal(tool, args, folder):
+    """Why this test run could raise a keychain dialog here, or None. A job's HOME has no keychain."""
+    if not runs_tests(tool, args):
+        return None
+    bare = devlease.unguarded_keychain(folder)
+    return f"{', '.join(bare)} {devlease.KEYCHAIN_FIX}" if bare else None
+
+
 def limited(args):
     """xcodebuild's arguments with its parallelism capped."""
     info = {"-version", "-showsdks", "-list", "-showBuildSettings", "-downloadComponent", "-showdestinations"}
@@ -266,7 +283,7 @@ def measure():
 
 def shim(tool, args):
     """What `xcodebuild`, `brew`, and the rest mean inside a job on this Mac."""
-    why = command_refusal(tool, args)
+    why = command_refusal(tool, args) or keychain_refusal(tool, args, os.getcwd())
     if tool == "sudo" and not why:
         return 0                                     # this Mac's Xcode is already the one selected
     if tool == "brew" and not why:

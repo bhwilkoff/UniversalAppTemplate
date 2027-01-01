@@ -34,6 +34,27 @@ def hook_env(**changes):
 EXPECT = {"repo": REPO, "run_id": 7, "owner": OWNER}
 
 
+class NoKeychainDialog(unittest.TestCase):
+    # MEASURES (function): a Mac test run whose app would touch a keychain never starts on the owner's screen
+    # IF RED (1): stop the release; a dialog with "Reset To Defaults" can reach the owner again
+    # SEEN RED: fleet-plugin/scripts/mac/devlease.py: `if KEYCHAIN_CALL.search(text) and KEYCHAIN_GUARD not in text:` -> `if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_mac_runner.py
+    def test_unguarded_keychain_code_stops_a_test_run_and_a_guard_lets_it_through(self):
+        test = ["test", "-destination", "platform=macOS"]
+        with tempfile.TemporaryDirectory() as app:
+            source = Path(app) / "app/Store.swift"
+            source.parent.mkdir()
+            source.write_text("func save() { SecItemAdd(query as CFDictionary, nil) }\n")
+            subprocess.run(["git", "init", "-q", app], check=True, timeout=60)
+            subprocess.run(["git", "-C", app, "add", "-A"], check=True, timeout=60)
+            self.assertIn("app/Store.swift", m.keychain_refusal("xcodebuild", test, app) or "")
+            self.assertTrue(m.keychain_refusal("xcrun", ["xcodebuild", *test], app))
+            self.assertIsNone(m.keychain_refusal("xcodebuild", ["build", "-destination", "platform=macOS"], app))
+            source.write_text('let underTests = env["XCTestConfigurationFilePath"] != nil\n'
+                              "func save() { SecItemAdd(query as CFDictionary, nil) }\n")
+            self.assertIsNone(m.keychain_refusal("xcodebuild", test, app))
+
+
 class WhoReachesTheMac(unittest.TestCase):
     # MEASURES (function): a fork's or an outsider's code is never given a runner on the owner's Mac
     # IF RED (3): stop the release; a stranger's code could run on the Mac

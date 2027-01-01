@@ -194,3 +194,18 @@ shipped platforms; see the vendored skills for depth):
 - **SourceKit phantom errors are stale index, not real.** Trust
   `xcodebuild`, not editor squiggles. `@Query` macro views can
   cascade unrelated "Cannot find X in scope" errors across a file.
+
+### A test run touches no keychain
+
+A file that calls `SecItem...` or `SecKeychain...` keeps its secrets in memory during a test run,
+and says so itself:
+
+```swift
+static let underTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    || NSClassFromString("XCTestCase") != nil
+```
+
+A job on `mac-runner` has no login keychain, so one write raises a dialog on the owner's screen whose
+button resets their keychains. `tools/preflight.py` and `mac-runner` refuse an app with an unguarded
+file (`unguarded_keychain` in `tools/devlease.py`). The check reads for the guard's name, not for a
+guard on every function: put it on the read, the write, and the delete.

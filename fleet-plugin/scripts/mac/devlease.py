@@ -557,6 +557,36 @@ def build(command, minutes=30, wait=600):
             family.stop()                   # only what this build started: never another daemon
 
 
+# A test run on a Mac must never touch a keychain: mac-runner's jobs have none, and one
+# write raised a dialog with "Reset To Defaults" on the owner's screen (2027-01-01).
+KEYCHAIN_CALL = re.compile(r"\bSecItem(Add|Update|CopyMatching|Delete)\s*\(|\bSecKeychain[A-Za-z]+\s*\(")
+KEYCHAIN_GUARD = "XCTestConfigurationFilePath"
+
+
+def unguarded_keychain(root):
+    """The Swift and Objective-C files under `root` that call the keychain and never ask whether
+    this is a test run. `tools/` is left out: no app or test target compiles it. Raises when git
+    cannot list the files, so that nothing passes unread."""
+    top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True,
+                         text=True, timeout=60, check=True).stdout.strip()
+    listed = subprocess.run(["git", "-C", top, "ls-files", "-z", "--", "*.swift", "*.m", "*.mm"],
+                            capture_output=True, text=True, timeout=60, check=True).stdout
+    bare = []
+    for name in filter(None, listed.split("\0")):
+        path = Path(top) / name
+        if name.startswith("tools/") or not path.is_file():
+            continue
+        text = path.read_text(errors="replace")
+        if KEYCHAIN_CALL.search(text) and KEYCHAIN_GUARD not in text:
+            bare.append(name)
+    return bare
+
+
+KEYCHAIN_FIX = ("calls the keychain without asking whether this is a test run: keep secrets in memory when "
+                'ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil '
+                "(docs/platforms/apple.md)")
+
+
 def status():
     DIR.mkdir(parents=True, exist_ok=True)
     rows = []
