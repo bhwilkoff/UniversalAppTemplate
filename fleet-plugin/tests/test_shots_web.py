@@ -42,9 +42,12 @@ class Copy(unittest.TestCase):
             (Path(tmp) / "held.dll").write_text("x")
             for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "c"]):
                 subprocess.run(["git", "-C", tmp, *args], check=True, timeout=30)
-            with mock.patch("os.unlink", held):
-                with web.committed(tmp) as copy:
-                    self.assertTrue((copy / "held.dll").is_file())
+            try:
+                with mock.patch("os.unlink", held):
+                    with web.committed(tmp) as copy:
+                        self.assertTrue((copy / "held.dll").is_file())
+            except PermissionError as e:
+                self.fail(f"the run failed on a held file: {e}")
         shutil.rmtree(copy, ignore_errors=True)
 
 
