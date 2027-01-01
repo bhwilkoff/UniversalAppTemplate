@@ -11,6 +11,7 @@ from unittest import mock
 from helpers import PLUGIN, Case
 
 sys.path[:0] = [str(PLUGIN / "scripts")]
+import compare  # noqa: E402
 from shots import cover, reading, store, verify  # noqa: E402
 
 try:
@@ -186,6 +187,34 @@ class Stored(Case):
         self.assertEqual((counts, kept["screened"], after.get("bad", "iPad").get("file")), ((1, 1), verify.COVERED, None))
         self.assertIsNone(verify.unpublishable(kept, app.folder / kept["file"]))
         self.assertEqual(len(list((app.folder / "p").rglob("*.webp"))), 1)
+
+
+@unittest.skipUnless(Image, "Pillow is not installed")
+class Compared(Case):
+    # MEASURES (function): a cover on one of two compared pictures is put on both, so it is not read as a change
+    # IF RED (2): fix it; a merge would be held for a name the cover took away
+    # SEEN RED: fleet-plugin/scripts/compare.py: `    union = sorted(set(boxes[0]) | set(boxes[1]))` -> `    union = sorted(boxes[1])`
+    def test_a_cover_is_not_a_change(self):
+        paths = []
+        for name, ink in (("before", "black"), ("after", "white")):
+            image = Image.new("RGB", (400, 400), "white")
+            image.paste(ink, (100, 100, 200, 120))
+            image.save(self.tmp / f"{name}.png")
+            paths.append(str(self.tmp / f"{name}.png"))
+        before, after = compare.level(*paths, ([], [(100, 100, 100, 20, "name")]), self.tmp / "level")
+        with Image.open(before) as one, Image.open(after) as two:
+            self.assertEqual(one.getpixel((110, 104)), two.getpixel((110, 104)))
+
+    # MEASURES (function): a stored picture's boxes reach the comparison
+    # IF RED (2): fix it; the covers would never be put on the other picture
+    # SEEN RED: fleet-plugin/scripts/compare.py: `str(path), system(row), covers(row))` -> `str(path), system(row))`
+    def test_a_stored_pictures_boxes_are_read(self):
+        path = self.tmp / "a.webp"
+        path.write_bytes(b"x")
+        store.Set(self.tmp / "set").keep("A", "iPad", path, key="k.1", commit="c", source="iPad, bench", build="b", size=[1, 1],
+                                         words="", hashed=1, screened=verify.COVERED, covered={"boxes": [[1, 2, 3, 4, "name"]]})
+        got = compare.kept(self.tmp / "set")["A", "iPad", "k"]
+        self.assertEqual(got.boxes, [(1, 2, 3, 4, "name")])
 
 
 class Published(Case):
