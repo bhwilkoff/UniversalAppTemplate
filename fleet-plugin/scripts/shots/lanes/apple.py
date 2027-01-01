@@ -115,6 +115,12 @@ def proven(bundle, config):
     return built
 
 
+def settings(config, kind):
+    """`app.apple` for one lane: a key it names for itself, such as a Mac app with a scheme of its own, counts over the app's."""
+    apple = config["app"]["apple"]
+    return {**apple, **apple.get(kind, {})}
+
+
 def build(root, config, kind):
     """The capture build of HEAD for a lane, from SHOTS_APP (or SHOTS_APP_SIM, for that lane only) when a job already made it."""
     made = os.environ.get(f"SHOTS_APP_{kind.upper()}") or os.environ.get("SHOTS_APP")
@@ -122,7 +128,7 @@ def build(root, config, kind):
         return Path(made)
     if not os.environ.get("GITHUB_ACTIONS"):
         raise RuntimeError("capture builds are made on GitHub; on this Mac give SHOTS_APP the app a job made")
-    apple = config["app"]["apple"]
+    apple = settings(config, kind)
     derived = Path(root) / "build" / f"shots-{kind}"
     destination, folder = PRODUCTS[kind]
     log = Path(root) / "build" / f"shots-{kind}.log"

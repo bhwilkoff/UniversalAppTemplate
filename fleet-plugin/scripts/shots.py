@@ -241,6 +241,8 @@ def standing(app, set_):
                 why = "no capture lane is built for this device yet"
             elif last:
                 why = f"{last['reason']} (try {last['count']} of {store.TRIES})"
+            elif broken(set_, lane_of(shape)):
+                why = f"the {lane_of(shape)} lane did not open: {broken(set_, lane_of(shape))}"
             else:
                 why = "the code changed, and it has not been taken again" if state == "stale" else "not tried yet"
                 absent = set_.manifest.get("absent", {}).get("reason")
@@ -248,6 +250,16 @@ def standing(app, set_):
                     why += f": {absent}"
         out.append((pair, state, why))
     return out
+
+
+def broken(set_, lane):
+    """Why the lane's build or machine last failed, or "" when it has taken a picture since: another writer's older note of the
+    failure can outlive the fix."""
+    said = set_.manifest.get("lanes", {}).get(lane)
+    if not said or any(r.get("file") and lane_of(r.get("shape")) == lane and store.seen_at(r) > said.get("time", 0)
+                       for r in set_.manifest["pairs"].values()):
+        return ""
+    return said["reason"]
 
 
 def device(shape):

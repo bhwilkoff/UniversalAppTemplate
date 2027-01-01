@@ -292,6 +292,37 @@ class CaptureBuild(Case):
             with self.assertRaisesRegex(RuntimeError, "never_built is empty"):
                 apple.proven(self.bundle(), {"app": {"apple": {"id": "app.sing"}}})
 
+    # MEASURES (feature): an app whose Mac app has a scheme of its own gets its Mac build, and its phones keep theirs
+    # IF RED (2): hold the merge; that app gets no Mac picture
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `    return {**apple, **apple.get(kind, {})}` -> `    return {**apple}`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_the_mac_app_has
+    def test_the_mac_app_has_a_scheme_of_its_own(self):
+        config = {"app": {"apple": {"id": "app.sing", "project": "Sing.xcodeproj", "scheme": "Sing",
+                                    "mac": {"scheme": "Sing for Mac", "product": "Sing Desk"}}}}
+        asked = {}
+
+        def xcodebuild(command, **kw):
+            scheme = asked[kw["cwd"].name] = command[command.index("-scheme") + 1]
+            derived = Path(command[command.index("-derivedDataPath") + 1])
+            folder = apple.PRODUCTS[kw["cwd"].name][1]
+            (derived / "Build" / "Products" / folder / ("Sing Desk.app" if scheme == "Sing for Mac" else "Sing.app")).mkdir(parents=True)
+            return subprocess.CompletedProcess(command, 0)
+
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), mock.patch.object(apple.subprocess, "run", xcodebuild), \
+                mock.patch.object(apple, "full_screen"):
+            for name in ("SHOTS_APP", "SHOTS_APP_SIM", "SHOTS_APP_MAC"):
+                os.environ.pop(name, None)
+            built = {}
+            for kind in ("mac", "sim"):
+                root = self.tmp / kind
+                root.mkdir()
+                try:
+                    built[kind] = apple.build(root, config, kind).name
+                except RuntimeError as err:
+                    built[kind] = str(err)
+        self.assertEqual(asked, {"mac": "Sing for Mac", "sim": "Sing"})
+        self.assertEqual(built, {"mac": "Sing Desk.app", "sim": "Sing.app"})
+
     # MEASURES (function): an iPad capture build turns sideways when asked, and an open Duo is not boxed by the same key
     # IF RED (3): the sideways iPad pictures are a portrait screen rotated, and every one is refused
     # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `    data["UIRequiresFullScreen~ipad"] = True` -> `    data["UIRequiresFullScreen"] = True`
@@ -1215,6 +1246,25 @@ class TakeWhatIsOwed(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", line + '\necho "taking"'], cwd=tmp, capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stdout.strip()), (0, "taking"), "the step ended before a picture was taken")
+
+
+class WhyNotTaken(unittest.TestCase):
+    # MEASURES (copy): a screen whose Mac build failed says so, not that GitHub gave no Mac, until a Mac picture is taken again
+    # IF RED (2): hold the merge; a broken build reads as GitHub's shortage, and nobody fixes it
+    # EXPECTS: docs/SCREEN-CAPTURE.md "says why the lane did not open"
+    # SEEN RED: fleet-plugin/scripts/shots.py: `            elif broken(set_, lane_of(shape)):` -> `            elif False:`
+    def test_a_failed_build_is_the_reason_given(self):
+        app = mock.Mock(config={"routes": {"view a": {"apple": {}, "expect": "x"}}}, pairs=[{"surface": "view a", "shape": "Mac"}],
+                        key=lambda pair: "k")
+        with tempfile.TemporaryDirectory() as tmp:
+            set_ = store.Set(Path(tmp))
+            set_.manifest["absent"] = {"time": 1, "reason": "GitHub gave no Mac to 3 of 4 jobs"}
+            set_.manifest["lanes"] = {"mac": {"count": 1, "time": 100, "reason": "the capture build failed: no such scheme"}}
+            why = cli.standing(app, set_)[0][2]
+            self.assertIn("the capture build failed: no such scheme", why)
+            self.assertNotIn("GitHub gave no Mac", why)
+            set_.manifest["pairs"]["view b|Mac"] = {"surface": "view b", "shape": "Mac", "file": "b.webp", "time": 200}
+            self.assertNotIn("capture build failed", cli.standing(app, set_)[0][2])
 
 
 class Dates(unittest.TestCase):

@@ -78,6 +78,10 @@ The capture build is another app. It is built with `APP_ID_SUFFIX=.shots` and th
 - the engine reads the built product first, and refuses it when its id does not end in `.shots`, when it
   holds a word of `never_built`, or when it is signed with an entitlement that reaches a person's data.
 
+A `mac` key inside `app.apple` names what the Mac app has of its own, and counts over the app's for that lane:
+`"mac": {"scheme": "App Mac", "product": "App"}`. `ios`, `sim`, and `tvos` work the same way. When a build or a
+machine fails, `status` says why the lane did not open, until that lane takes a picture again.
+
 `never_built` is required. A file named in `fixtures` changes every native picture's key.
 
 **The open iPhone Duo.** Only XCUITest can move a simulator's hinge (`XCUIDevice.shared.hinge`, Xcode 27.3 and
