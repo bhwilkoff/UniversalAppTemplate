@@ -1164,6 +1164,18 @@ class Run(Case):
         self.assertEqual(store.Set(app.folder).manifest["pairs"], {})
 
 
+class TakeWhatIsOwed(unittest.TestCase):
+    # MEASURES (feature): a Mac asked only for Mac pictures gets to the capture with no simulator app folder
+    # IF RED (2): hold the merge; that Mac takes no picture and the run fails
+    # SEEN RED: .github/workflows/reusable-shots.yml: `| head -1 || true)` -> `| head -1)`
+    def test_no_simulator_app_does_not_end_the_step(self):
+        flow = (PLUGIN.parent / ".github/workflows/reusable-shots.yml").read_text()
+        line = next(l.strip() for l in flow.splitlines() if l.strip().startswith('app=$(find "$PWD/build/shots-sim-app"'))
+        with tempfile.TemporaryDirectory() as tmp:
+            done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", line + '\necho "taking"'], cwd=tmp, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "taking"), "the step ended before a picture was taken")
+
+
 class Dates(unittest.TestCase):
     # MEASURES (feature): the pictures' index is written on Windows, whose dates refuse %-d
     # IF RED (2): hold the merge; every Windows picture run fails at publish
