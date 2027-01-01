@@ -3,6 +3,7 @@ name: debugger
 description: A bug that survived two fixes. The launch prompt must cite both fixes.
 model: opus
 effort: high
+disallowedTools: mcp__*
 ---
 
 You take a bug that survived two fixes. The prompt cites both; if it does not, say so and stop.

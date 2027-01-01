@@ -161,7 +161,30 @@ def log_error(where: str, message: str) -> None:
             f.write(line)
 
 
-def deny(reason: str) -> None:
+HOOK: dict = {}     # this run's hook input, for the record of a refusal
+
+
+def rule_of(reason: str) -> str:
+    """A refusal's rule: its first clause, without anything quoted from a command or a prompt."""
+    plain = re.sub(r"`[^`]*`|\"[^\"]*\"|'[^']*'|\S*/\S*", "", reason)
+    return " ".join(re.sub(r"\d+", "N", re.split(r"[.:;(\n]", plain)[0]).split())[:60]
+
+
+def note_denial(reason: str, rule: str) -> None:
+    try:
+        said = re.search(r"Blocked by the fleet ([\w ]+?) guard: ", reason)
+        guard = f"{said[1]} guard" if said else Path(sys.argv[0]).stem
+        state_dir().mkdir(parents=True, exist_ok=True)
+        with open(state_dir() / "denials.jsonl", "a") as f:
+            f.write(json.dumps({"guard": guard, "rule": rule or rule_of(reason[said.end():] if said else reason),
+                                "session": HOOK.get("session_id"), "agent_type": HOOK.get("agent_type"),
+                                "at": time.time()}) + "\n")
+    except OSError as err:
+        log_error("denials", str(err))
+
+
+def deny(reason: str, rule: str = "") -> None:
+    note_denial(reason, rule)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
         "permissionDecisionReason": reason}}))
@@ -259,6 +282,8 @@ def run_guard(name: str, main) -> None:
         data = json.load(sys.stdin)
         if not isinstance(data, dict):
             raise ValueError("hook input is not an object")
+        HOOK.clear()
+        HOOK.update(data)
         try:
             note_model(data)
         except Exception as err:  # noqa: BLE001  a full disk must not switch the guard off

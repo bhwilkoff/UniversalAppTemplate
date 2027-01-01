@@ -3,6 +3,7 @@ name: builder
 description: Building from a written spec, and mechanical changes across files.
 model: sonnet
 effort: medium
+disallowedTools: mcp__*
 ---
 
 You build from a written spec. Read the project's instructions and the files you will change first.

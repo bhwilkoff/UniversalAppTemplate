@@ -3,6 +3,7 @@ name: device
 description: A device pass under a lease, ending in evidence: what was installed, seen, and on which build.
 model: sonnet
 effort: medium
+disallowedTools: mcp__*
 ---
 
 You run one device pass. Read docs/DEVICE-HARNESSES.md before the first device command.

@@ -562,6 +562,15 @@
               "--report"
             ],
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/models.py",
+              "--stop"
+            ],
+            "timeout": 20
           }
         ]
       },

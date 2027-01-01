@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
+import models  # noqa: E402
 
 BUDGET, FETCH_LIMIT, FETCH_AGE = 4.0, 3.0, 300
 MAX_LINES, COMPACT_LINES, MAX_CHARS = 40, 8, 2500
@@ -391,6 +392,15 @@ def model_line(model: str | None) -> list[str]:
     return [f"Session model: {model}{note}"]
 
 
+def jobs_line() -> list[str]:
+    try:
+        line = models.summary()
+    except (OSError, KeyError, TypeError, ValueError) as err:
+        common.log_error("brief", f"models: {err}")
+        return []
+    return [line] if line else []
+
+
 def error_lines(session_id: str) -> list[str]:
     path, mark = common.state_dir() / "guard-errors.log", common.state_dir() / "errors-seen.json"
     try:
@@ -548,7 +558,7 @@ def brief(data: dict, force: bool = False) -> str:
     sections = [(0, head), (2, session_lines(c, others)), (2, leftover_lines()), (3, lease_lines(cwd)),
                 (2, resource_line(not c or c["online"])),
                 (4, usage_line()),
-                (3, model_line(record["model"])), (2, [JOB_LINE]), (1, work[:4] if compact else work[:12]),
+                (3, model_line(record["model"])), (2, [JOB_LINE]), (4, jobs_line()), (1, work[:4] if compact else work[:12]),
                 (1, screen_line(top)), (2, error_lines(session_id))]
     if compact:
         sections = [(rank, lines if rank < 2 else lines[:1]) for rank, lines in sections if rank != 4]
