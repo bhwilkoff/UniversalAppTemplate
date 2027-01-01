@@ -716,7 +716,7 @@ def came(app, asked, said):
     return 1 if failed else 0
 
 
-def left(app, lane=None):
+def still_missing(app, lane=None):
     """Say which of the screens asked for (`app.only`) still have no picture of this code, and why: a branch's run may end
     before all are taken, and somebody has to know whether running it again will help."""
     set_ = store.Set(app.folder)
@@ -807,7 +807,7 @@ def main(argv=None):
         if a.command == "left":
             if not a.since:
                 raise RuntimeError("name the base with --since REF")
-            left(app, a.lane)
+            still_missing(app, a.lane)
             return 0
         if a.command == "add":
             print(f"{add(app, a.folders)} pictures added to {app.folder}.")
