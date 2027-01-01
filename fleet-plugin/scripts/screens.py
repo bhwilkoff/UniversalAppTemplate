@@ -51,7 +51,7 @@ PULL = re.compile(r"([\w.-]+/[\w.-]+)(?:#|/pull/)(\d+)\b")
 TABLE = ("| Screen | Files | Picture | Verdict |\n| --- | --- | --- | --- |\n"
          "| Home, phone, dark | path/HomeView.swift | home-dark.png | Pass |\n"
          "| Settings, phone | path/Settings.swift | not seen | why there is no picture |")
-RULES = ("One row for each screen, and every row of a file counts. Picture is the name of the file that was opened with the Read tool, at full size, by an "
+RULES = ("One row for each screen, and every row of a file counts. Screen is the name of its docs/SCREENS.md section. Picture is the name of the file that was opened with the Read tool, at full size, by an "
          "agent with a design skill loaded; give more of its path when two have the same name. Verdict starts with Pass, Finding (it holds the merge when the change brought it, "
          "and goes on the fix list when it did not), or Later (it can wait). "
          "A screen nobody saw keeps its row, with `not seen` and why.")
@@ -179,15 +179,22 @@ def read_table(text):
 
 
 def rows_about(path, tables):
-    """[(commit, row)] of every row that names a file, newest table first. A newer table replaces only the screens it names."""
-    latest = {}
+    """[(commit, row)] of every row that names a file, newest table first. A newer table replaces only the screens it names:
+    by the screen's name, or, when it calls a picture something the older table never did, by the picture."""
+    bare = lambda row: row["screen"].split("(")[0].strip().lower()
+    latest, shown = {}, {}
     for at, table in reversed(tables):
-        here = {}
+        here, theirs = {}, {bare(row) for row in table}
         for row in table:
             if any(path == f or path.endswith("/" + f) for f in row["files"]):
-                here.setdefault(row["screen"].lower(), []).append((at, row))
+                here.setdefault(bare(row), []).append((at, row))
         for screen, found in here.items():
-            latest.setdefault(screen, found)
+            # One picture can draw two screens: a table that tells them apart keeps both. A replaced name stays replaced.
+            renamed = any(p in shown and not shown[p] & theirs for _, row in found for p in row["pictures"])
+            latest.setdefault(screen, [] if renamed else found)
+        for row in table:
+            for p in row["pictures"]:
+                shown.setdefault(p, set()).add(bare(row))
     return [one for found in latest.values() for one in found]
 
 

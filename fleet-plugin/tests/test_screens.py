@@ -255,6 +255,22 @@ class Screens(Case):
         self.assertEqual(self.stop("The design audit is done."), {})
 
 
+class Newest(Case):
+    # MEASURES (feature): a newer grading of the same picture replaces the older one whatever each called the screen,
+    # and an older screen the newer grading did not look at still counts
+    # IF RED (2): hold the merge; a pull request graded twice could never merge, or a screen's grade would vanish
+    # SEEN RED: fleet-plugin/scripts/screens.py: `latest.setdefault(screen, [] if renamed else found)` -> `latest.setdefault(screen, found)`
+    def test_a_newer_grading_of_a_picture_replaces_it_under_any_name(self):
+        row = lambda screen, picture: {"screen": screen, "files": ["a.css"], "pictures": [picture], "verdict": "pass", "note": ""}
+        old = [row("view dms", "dms.png"), row("Sign in", "signin.png")]
+        new = [row("Messages", "dms.png")]
+        found = screens.rows_about("a.css", [("aaaaaaa", old), ("bbbbbbb", new)])
+        self.assertEqual(sorted(r["screen"] for _, r in found), ["Messages", "Sign in"])
+        two = [row("Sing, home", "read.png"), row("Sing, join", "read.png")]
+        found = screens.rows_about("a.css", [("aaaaaaa", two), ("bbbbbbb", two[:1])])
+        self.assertEqual(sorted(r["screen"] for _, r in found), ["Sing, home", "Sing, join"])
+
+
 if __name__ == "__main__":
     import unittest
     unittest.main()

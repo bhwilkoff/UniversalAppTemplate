@@ -809,7 +809,7 @@ def unrecorded(looks, text, base="", repo="", branch=""):
     docs/SCREENS.md at the head and on the base branch."""
     record, main_record, wrong = parse(text), parse(base), {}
     for path, screen, _, _ in looks:
-        name = screen.split(",")[0].strip()
+        name = screen.split("(")[0].split(",")[0].strip()          # "Home (dark)" and "Home, phone" are Home
         said, section = wrong.setdefault(name, []), record.get(name.lower())
         if section is None or not any(path == f or path.endswith("/" + f) for f in section["files"]):
             said.append(f"{RECORD} has no section `{name}` whose Files name {path}")

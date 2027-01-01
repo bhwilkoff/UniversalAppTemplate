@@ -102,7 +102,8 @@ def serve(folder):
 @contextlib.contextmanager
 def committed(root):
     """The files of HEAD, so that a picture is of what was committed."""
-    with tempfile.TemporaryDirectory(prefix="shots-site-") as folder:
+    # Windows holds a just-built file open for a moment (WinError 32); a leftover temp folder is not a failed run.
+    with tempfile.TemporaryDirectory(prefix="shots-site-", ignore_cleanup_errors=True) as folder:
         tar = subprocess.Popen(["git", "-C", str(root), "archive", "HEAD"], stdout=subprocess.PIPE)
         subprocess.run(["tar", "-x", "-C", folder], stdin=tar.stdout, check=True, timeout=600)
         tar.stdout.close()
