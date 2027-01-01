@@ -863,6 +863,19 @@ class Pushing(Planted):
         self.assertNotIn("BrokenPipeError", errors)
 
 
+class KeychainInTests(Planted):
+    # MEASURES (function): a repository whose test run could raise a keychain dialog is stopped before the push
+    # IF RED (1): fix preflight before it is shared with the apps
+    # SEEN RED: tools/preflight.py: `bare = lease.unguarded_keychain(root) if lease else []` -> `bare = []`
+    # RUN: python3 tools/test_preflight.py KeychainInTests
+    def test_an_unguarded_keychain_file_stops_the_push(self):
+        self.project()
+        self.commit({"app/Store.swift": "func save() { SecItemAdd(query as CFDictionary, nil) }\n"})
+        code, out = self.tool()
+        self.assertEqual(code, 1, out)
+        self.assertIn("app/Store.swift", out)
+
+
 class ThisRepository(unittest.TestCase):
     # MEASURES (function): a suite left out of the local run is run by a check of its own
     # IF RED (2): add the check back; the suite would run nowhere but on GitHub
