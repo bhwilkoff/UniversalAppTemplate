@@ -3,6 +3,7 @@ import base64
 import json
 import os
 import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -16,7 +17,9 @@ if world.get("offline"):
     sys.exit(1)
 if sys.argv[1:3] == ["workflow", "run"]:
     world["ran"] = True
-    if not world.get("never_publishes"):
+    if world.get("main_moves"):
+        world["published"] = world["next"]
+    elif not world.get("never_publishes"):
         world["files"], world["published"] = [], world["next"]
     json.dump(world, open(os.environ["WORLD"], "w"))
     sys.exit(0)
@@ -156,6 +159,15 @@ class Fresh(Machine):
         out = self.script("lease.py", "", "take", "pixel", "--task", "t")
         self.assertIn("Running here: fleet 1.0.2", out)
         self.assertTrue((self.leases / "pixel.json").exists())
+
+    # MEASURES (function): a second merge landing during a publish does not leave the first uninstalled
+    # IF RED (2): fix before merging; on a busy day no merge would ever be installed
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `if published_version() != before or not template_ahead():` -> `if not template_ahead():`
+    def test_a_publish_installs_although_main_moved_again(self):
+        self.world(files=["fleet-plugin/scripts/device_guard.py"], main_moves=True)
+        subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import fresh; "
+                        "fresh.publish(0.02)", str(SCRIPTS)], env=self.env, cwd=self.tmp, check=True, timeout=50)
+        self.assertEqual(self.installed()["user"], "1.0.2")
 
     # MEASURES (function): an app's old copy of a shared tool is replaced with the template's
     # IF RED (2): fix before merging; the refusal's own command would not clear it

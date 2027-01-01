@@ -80,10 +80,14 @@ def record_path() -> Path:
     return common.state_dir() / "fresh.json"
 
 
+def published_version() -> str:
+    return json.loads(content(PUBLISHER, f"plugins/{PLUGIN_NAME}/.claude-plugin/plugin.json"))["version"]
+
+
 def look() -> dict:
     """Ask GitHub, and write down the answer."""
     ahead = template_ahead()
-    published = json.loads(content(PUBLISHER, f"plugins/{PLUGIN_NAME}/.claude-plugin/plugin.json"))["version"]
+    published = published_version()
     newest = newest_install()
     here = newest.name if newest else ""
     behind = common.version_key(published) > common.version_key(here)
@@ -116,16 +120,19 @@ def gate() -> str | None:
 
 
 def publish(minutes: float = PUBLISH_LIMIT / 60) -> tuple[bool, str]:
-    """Start the marketplace's sync, wait until main is published, then move every install."""
+    """Start the marketplace's sync, wait until main or a newer version is published, then move
+    every install. A newer version is enough: the sync took main as it was when it started, and
+    another merge since then publishes itself."""
     again = f"python3 {Path(__file__).resolve()} publish"
     deadline = time.monotonic() + minutes * 60
     try:
+        before = published_version()
         r = command(["gh", "workflow", "run", WORKFLOW, "-R", PUBLISHER], 30)
         if r.returncode:
             return False, f"pending: the marketplace's sync did not start ({(r.stderr or '').strip()[:150]}). Run `{again}`"
         while True:
             time.sleep(POLL)
-            if not template_ahead():
+            if published_version() != before or not template_ahead():
                 break
             if time.monotonic() > deadline:
                 return False, f"pending: main was not published in {minutes:.0f} minutes. Run `{again}`"
@@ -133,7 +140,7 @@ def publish(minutes: float = PUBLISH_LIMIT / 60) -> tuple[bool, str]:
         record = look()
     except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as err:
         return False, f"pending: could not publish ({str(err)[:150]}). Run `{again}`"
-    if record["ahead"]:
+    if common.version_key(record["published"]) > common.version_key(record["installed"]):
         return False, f"pending: {record['published']} is published and {record['installed'] or 'nothing'} is installed. Run `{again}`"
     return True, f"Running here: fleet {record['installed']}"
 
