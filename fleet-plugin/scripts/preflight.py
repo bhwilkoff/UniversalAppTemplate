@@ -875,10 +875,10 @@ def execute(root, check, since, venv, quiet_cpu=False):
     return code == 0, what, tail
 
 
-def load_devlease(root, needs=("mac_busy", "hold", "child_env")):
+def load_devlease(root, needs=("mac_busy", "hold", "child_env"), also=()):
     """The lease rules: the repository's copy, else the plugin's beside this file. A copy too old to
     have everything called here is passed over."""
-    for path in (Path(root) / "tools/devlease.py", Path(__file__).resolve().parent / "mac/devlease.py"):
+    for path in (Path(root) / "tools/devlease.py", Path(__file__).resolve().parent / "mac/devlease.py", *also):
         if path.is_file():
             try:
                 spec = importlib.util.spec_from_file_location("preflight_devlease", path)
@@ -959,7 +959,8 @@ def run(root, base=None, everything=False, listing=False) -> int:
         for finding in findings:
             print(f"  - {finding}")
         return 1
-    lease = load_devlease(root, needs=("unguarded_keychain",))
+    lease = load_devlease(root, needs=("unguarded_keychain",),
+                          also=[Path(__file__).resolve().parent / "devlease.py"])
     bare = lease.unguarded_keychain(root) if lease else []
     if bare:
         print("A test run could raise a keychain dialog on a Mac:")
