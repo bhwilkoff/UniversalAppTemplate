@@ -171,7 +171,7 @@ class Set:
     def get(self, surface, shape):
         return self.manifest["pairs"].get(pair_id(surface, shape))
 
-    def keep(self, surface, shape, picture, *, key, commit, source, build, size, words, hashed, now=None, screened=None):
+    def keep(self, surface, shape, picture, *, key, commit, source, build, size, words, hashed, now=None, screened=None, covered=None):
         """File a picture that passed, and save. `picture` is a WebP already written beside the set. The picture and its
         row are written under one lock, and the row names the file's bytes."""
         with self.lock():
@@ -181,14 +181,16 @@ class Set:
             self.put(picture, relative)
             row.update(surface=surface, shape=shape, file=relative, key=key, commit=commit, time=now or time.time(), source=source,
                        build=build, size=list(size), words=words, hash=hashed, sha=digest(self.folder / relative))
-            for gone in ("try", "bench", "checked", "suspect", "screened"):
+            for gone in ("try", "bench", "checked", "suspect", "screened", "covered"):
                 row.pop(gone, None)
             if screened is not None:        # of this picture, so written with it
                 row["screened"] = screened
+            if covered is not None:         # and the file it was proven on: another file is not published under it
+                row["covered"] = {**covered, "sha": row["sha"]}
             self.manifest["pairs"][pair_id(surface, shape)] = row
             self.save()
 
-    def moved(self, surface, shape, key, commit, now=None, screened=None):
+    def moved(self, surface, shape, key, commit, now=None, screened=None, covered=None):
         """The new picture matched the old: the old file stays, and only its key moves. False, and nothing is changed, when
         the file is no longer the one the row was written for."""
         with self.lock():
@@ -201,6 +203,8 @@ class Set:
                 row.pop(gone, None)
             if screened is not None:
                 row["screened"] = screened
+            if covered is not None:
+                row["covered"] = {**covered, "sha": row["sha"]}
             self.save()
             return True
 
@@ -358,9 +362,9 @@ def publish(folder, url, *, private, public="", message="Current screens", tries
         from shots import verify
         for name, row in list(mine.manifest["pairs"].items()):
             # An engine without the screening may still have taken one. It leaves the set and the branch.
-            if (row.get("file") and verify.real_device(row.get("source") or "") and row.get("time", 0) >= verify.REAL_SINCE
-                    and row.get("screened") != verify.SCREENING):
-                print(f"dropped  {name}: a real device's picture that was not screened for other people")
+            why = row.get("file") and verify.unpublishable(row, mine.folder / row["file"])
+            if why:
+                print(f"dropped  {name}: {why}")
                 del mine.manifest["pairs"][name]
                 mine.save()
         # Reasons an older engine stored hold the words it read. They are cut before the branch is replaced.

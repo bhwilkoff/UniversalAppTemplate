@@ -12,11 +12,17 @@ APART = 0.6         # of the line's height. The space inside a name is about a q
 NEAR = 0.8          # of the line's height: the most room between two lines of one block
 
 
+class Read(str):
+    """The plain text, which also says where each piece of it stands: [(text, box, how sure)]."""
+
+    pieces = ()
+
+
 def pieces(row):
-    """[(text, box)] of one read line. A gap that is unknown or negative never cuts: uncut text is refused, the safe side."""
-    words, box = row.get("words") or [], row["box"]
+    """[(text, box, how sure)] of one read line. A gap that is unknown or negative never cuts: uncut text is refused, the safe side."""
+    words, box, sure = row.get("words") or [], row["box"], row.get("sure", 1.0)
     if len(words) < 2 or not all(w.get("box") for w in words):
-        return [(row["text"], box)]
+        return [(row["text"], box, sure)]
     parts = [[words[0]]]
     for before, word in zip(words, words[1:]):
         gap = word["box"][0] - (before["box"][0] + before["box"][2])
@@ -24,11 +30,11 @@ def pieces(row):
             parts.append([])
         parts[-1].append(word)
     if len(parts) == 1:
-        return [(row["text"], box)]
+        return [(row["text"], box, sure)]
     out = []
     for part in parts:
         left, right = part[0]["box"][0], part[-1]["box"][0] + part[-1]["box"][2]
-        out.append((" ".join(w["text"] for w in part), [left, box[1], right - left, box[3]]))
+        out.append((" ".join(w["text"] for w in part), [left, box[1], right - left, box[3]], sure))
     return out
 
 
@@ -39,15 +45,15 @@ def follows(last, line):
     return aligned and -0.5 * h < y2 - (y + h) < NEAR * h and abs(h2 - h) <= 0.25 * max(h, h2)
 
 
-def blocks(found):
+def blocks_of(found):
     """The pieces gathered into blocks, each top to bottom, in the order of their first lines."""
     out = []
-    for text, box in sorted(found, key=lambda p: (p[1][1] + p[1][3] / 2, p[1][0])):
-        block = next((b for b in out if follows(b[-1][1], box)), None)
+    for piece in sorted(found, key=lambda p: (p[1][1] + p[1][3] / 2, p[1][0])):
+        block = next((b for b in out if follows(b[-1][1], piece[1])), None)
         if block is None:
-            out.append([(text, box)])
+            out.append([piece])
         else:
-            block.append((text, box))
+            block.append(piece)
     return out
 
 
@@ -59,6 +65,10 @@ def text(said):
             found += pieces(row)
         except (ValueError, TypeError, KeyError, AttributeError):
             loose.append(line)
-    if not found:
-        return said
-    return "\n\n".join(["\n".join(t for t, _ in block) for block in blocks(found)] + loose) + "\n"
+    if found:
+        plain = "\n\n".join(["\n".join(p[0] for p in block) for block in blocks_of(found)] + loose) + "\n"
+    else:
+        plain = said
+    out = Read(plain)
+    out.pieces = [] if loose and any(x.strip() for x in loose) else found       # words with no place: none can be trusted
+    return out

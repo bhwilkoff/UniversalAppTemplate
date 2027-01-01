@@ -656,6 +656,9 @@ class Lane:
         if "dumped to" not in said and sys.platform != "darwin":
             raise RuntimeError(f"its words could not be read: {said[-90:] or 'no answer from uiautomator'}")
 
+    def read(self, picture):
+        return self.words(picture)
+
     def words(self, picture):
         self.said, self.dumped = "", False
         for _ in range(0 if self.job else 2):

@@ -273,6 +273,11 @@ class Lane:
         with Image.open(io.BytesIO(raw)) as im:
             im.save(path)
 
+    alone = True        # the channel's own picture: no status bar or banner is in it
+
+    def read(self, picture):
+        return self.words(picture)
+
     def words(self, picture):
         done = run(self.ocr, picture, timeout=180)
         return reading.text(done.stdout.decode(errors="replace"))

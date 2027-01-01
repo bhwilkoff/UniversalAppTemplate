@@ -1,6 +1,7 @@
 """Is a picture the right screen, and safe to keep? No model decides. The first thing wrong is the reason."""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -110,7 +111,9 @@ SYSTEM_SHEET = re.compile(r"\b(?:UIActivityViewController|UIDocumentPickerViewCo
 SYSTEM_WORDS = ("airdrop", "add to contacts", "edit actions", "suggestions", "recents")     # only the system writes these
 NAME = re.compile(r"\b[A-Z][a-z]+(?:[ \t]+[A-Z]\.?)?[ \t]+[A-Z][a-z]+\b")
 REAL_SINCE = 1798686000      # December 30, 2026, about 8 PM Mountain: a real device's picture from then on must be screened
-SCREENING = 1
+SCREENING = 1               # a person looked, or the lane refused every name
+COVERED = 2                 # covered and read again (shots/cover.py)
+COVERED_SINCE = 1798848000  # January 1, 2027, about 5 PM Mountain: a phone's or tablet's picture from then on must be covered
 
 
 def shows_others(surface, found):
@@ -173,3 +176,16 @@ def real_device(source):
     """Whether a picture's recorded source is a device a person could be using."""
     source = source.split(", still moving")[0]
     return source.endswith(", bench") or (", Android " in source and not source.startswith("GitHub"))
+
+
+def unpublishable(row, path):
+    """Why a stored picture does not leave this computer, or None."""
+    covered = row.get("covered")
+    if covered and (not Path(path).is_file() or covered.get("sha") != hashlib.sha256(Path(path).read_bytes()).hexdigest()):
+        return "its file is not the one that was covered"
+    if not real_device(row.get("source") or "") or row.get("time", 0) < REAL_SINCE:
+        return None
+    # A television's picture is looked at by a person, and a Windows PC reads words with no places.
+    by_hand = row.get("shape") in ("Apple TV", "Android TV") or row.get("source", "").startswith("Windows")
+    allowed = (COVERED,) if row.get("time", 0) >= COVERED_SINCE and not by_hand else (SCREENING, COVERED)
+    return None if row.get("screened") in allowed else "a real device's picture that was not screened for other people"
