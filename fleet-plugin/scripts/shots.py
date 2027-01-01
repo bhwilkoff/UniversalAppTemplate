@@ -860,9 +860,10 @@ def reachable(names, rows, found):
 
 
 def devices(app, max_minutes=20, lanes=None, make_lane=None, away=None, send=True):
-    """Take everything owed on every device here. A lane that cannot be had is skipped with its reason. -> {lane: said}"""
+    """Take everything owed on every device here. A lane that cannot be had is skipped with its reason. The Duo is the
+    owner's own phone, so it is taken only when named (`--lane duo`). -> {lane: said}"""
     set_ = store.Set(app.folder)
-    wanted = [lane for lane, needs in HERE_LANES if (lanes is None or lane in lanes)
+    wanted = [lane for lane, needs in HERE_LANES if (lane != "duo" if lanes is None else lane in lanes)
               and needs in app.config.get("app", {}) and owed(app, set_, lane)]
     names = {ATTACHED[lane] for lane in wanted if lane in ATTACHED}
     away = (apple_away(names) if names else {}) if away is None else away

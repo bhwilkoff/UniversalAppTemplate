@@ -246,6 +246,20 @@ class Devices(Case):
         self.assertEqual(benchjob.lanes_wanted({}), ["ios", "ipad"])
         self.assertEqual(benchjob.lanes_wanted({"devices": ["duo", "ipad"]}), ["ipad"])
 
+    # MEASURES (function): the one command leaves the owner's own phone alone unless the Duo is named
+    # IF RED (3): stop using the command; it opens apps on a phone that is in the owner's pocket
+    # SEEN RED: fleet-plugin/scripts/shots.py: `(lane != "duo" if lanes is None else lane in lanes)` -> `(lanes is None or lane in lanes)`
+    def test_the_duo_is_taken_only_when_named(self):
+        app = mock.Mock(folder=self.tmp / "set", config={"app": {"apple": {}}})
+        ran = []
+        with mock.patch.object(cli, "owed", return_value=[1]), \
+                mock.patch.object(cli, "run", lambda app, lane, **kw: ran.append(lane) or (1, 0)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            cli.devices(app, away={}, send=False)
+            self.assertNotIn("duo", ran)
+            cli.devices(app, lanes=["duo"], away={}, send=False)
+        self.assertIn("duo", ran)
+
     # MEASURES (feature): one command goes on to the other devices when one is away, and says why that one was skipped
     # IF RED (2): fix it; one unplugged iPad ends the pictures of every device
     # SEEN RED: fleet-plugin/scripts/shots.py: `        if gone:` -> `        if False:`

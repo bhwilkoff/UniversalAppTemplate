@@ -163,8 +163,8 @@ Two in a row end that machine's part.
 One command, in a checkout of the app at the commit to picture (the default branch, so the pictures are published):
 
 ```bash
-python3 SHOTS devices                     # iPhone, iPad, Duo, Mac, Apple TV, Android, Roku: whatever is attached and owed
-python3 SHOTS devices --lane ipad,duo     # only these
+python3 SHOTS devices                     # iPhone, iPad, Mac, Apple TV, Android, Roku: whatever is attached and owed
+python3 SHOTS devices --lane duo          # the Duo, only when named and the owner has set it down
 ```
 
 A device that is away, locked, or leased is skipped, with the reason, and uses up no try. Pictures taken from a checkout
