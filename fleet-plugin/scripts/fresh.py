@@ -23,7 +23,29 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import common  # noqa: E402
+
+
+def _another_copy() -> None:
+    """This copy will not load, so it cannot even update itself: become the newest other copy
+    in the plugin cache (cache/<marketplace>/<plugin>/<version>/scripts/) that does load."""
+    own = Path(__file__).resolve()
+    if len(own.parents) < 5 or own.parents[4].name != "cache":
+        return
+    number = lambda root: [int(n) for n in re.findall(r"\d+", root.name)]
+    for root in sorted((p for p in own.parents[2].iterdir() if p != own.parents[1]), key=number, reverse=True):
+        script = root / "scripts" / own.name
+        if script.is_file() and subprocess.run(
+                [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import common, " + own.stem,
+                 str(script.parent)], capture_output=True, timeout=20, stdin=subprocess.DEVNULL).returncode == 0:
+            os.execv(sys.executable, [sys.executable, str(script), *sys.argv[1:]])
+
+
+try:
+    import common  # noqa: E402
+except Exception:  # noqa: BLE001  a syntax error in common.py
+    if __name__ == "__main__":
+        _another_copy()
+    raise
 
 PLUGIN_NAME, MARKET = "fleet", "universal-app-skills"
 KEY = f"{PLUGIN_NAME}@{MARKET}"
@@ -219,11 +241,16 @@ def tools(repository: str) -> int:
     return 0
 
 
+def loads(scripts: Path) -> bool:
+    return command([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import common, fresh",
+                    str(scripts)], 20).returncode == 0
+
+
 def main(argv: list[str]) -> int:
     action = argv[0] if argv else ""
     if action == "sync":
         newest = common.newest_root(ROOT)
-        if newest != ROOT:                      # a session's loaded copy hands over to the newest
+        if newest != ROOT and loads(newest / "scripts"):  # the loaded copy hands over to the newest, unless it is broken
             os.execv(sys.executable, [sys.executable, str(newest / "scripts" / "fresh.py"), "sync"])
         if not common.guards_off():
             try:

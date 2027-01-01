@@ -228,6 +228,22 @@ class EveryEntryPoint(Machine):
         self.assertEqual(self.hold("mac-heavy"), "held")
 
 
+class BrokenNewest(Machine):
+    # MEASURES (function): a published copy that will not compile does not stop a session from fetching the fix
+    # IF RED (3): hold the release; one syntax error would stay on the machine until someone updated by hand
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `os.execv(sys.executable, [sys.executable, str(script), *sys.argv[1:]])` -> `pass`
+    def test_a_sync_from_a_copy_that_will_not_compile_still_updates(self):
+        cache = self.claude / "plugins" / "cache" / "universal-app-skills" / "fleet"
+        for version in ("1.0.0", "1.0.1"):
+            shutil.copytree(SCRIPTS, cache / version / "scripts", dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        (cache / "1.0.1" / "scripts" / "common.py").write_text("def (:\n")
+        self.world(published="1.0.2")
+        r = subprocess.run([sys.executable, str(cache / "1.0.1" / "scripts" / "fresh.py"), "sync"], env=self.env,
+                           cwd=self.tmp, capture_output=True, text=True, timeout=60)
+        self.assertEqual(self.installed()["user"], "1.0.2", r.stderr)
+
+
 class MergePublishes(Machine):
     def publish_after(self, *paths):
         sys.path.insert(0, str(SCRIPTS))

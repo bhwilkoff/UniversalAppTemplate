@@ -60,13 +60,72 @@ class Cache(Case):
 
     # MEASURES (function): a newest copy that is broken leaves the refusal the session had
     # IF RED (3): hold the release; one bad merge would switch every guard off
-    # SEEN RED: fleet-plugin/scripts/run.py: `printed += run_all([hook], OWN, payload, env)` -> `pass`
+    # SEEN RED: fleet-plugin/scripts/run.py: `printed += run_all(same or [hook], OWN, payload, env)` -> `pass`
     def test_a_newest_copy_that_will_not_load_is_answered_by_the_loaded_one(self):
         self.table(self.new, PreToolUse=[("SendMessage", "guard.py")])
         self.script_in(self.old, "guard.py", self.DENY % "loaded")
         (self.new / "scripts" / "guard.py").write_text("def (:\n")
         self.assertIn("no: loaded", self.run_hook(self.message()))
         self.assertIn("exited", self.errors())
+
+    # MEASURES (function): one bad row in a table switches off no other guard, and its guard still runs
+    # IF RED (3): hold the release; one typo in the table would turn every guard off
+    # SEEN RED: fleet-plugin/scripts/run.py: `if not usable(hook):` -> `if False:`
+    def test_a_bad_row_takes_no_other_guard_with_it(self):
+        self.table(self.old, PreToolUse=[("SendMessage", "lost.py")])
+        self.script_in(self.old, "lost.py", self.DENY % "loaded")
+        self.script_in(self.new, "no.py", self.DENY % "newer")
+        good = {"type": "command", "command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/no.py"], "timeout": 20}
+        for bad in ({"type": "command", "args": ["x"]}, {**good, "timeout": "20"}, "a string"):
+            (self.new / "hooks" / "table.json").write_text(json.dumps({"hooks": {"PreToolUse": [
+                {"matcher": "SendMessage", "hooks": [bad]}, {"matcher": "SendMessage", "hooks": [good]}]}}))
+            out = self.run_hook(self.message())
+            self.assertIn("no: newer", out, bad)
+            self.assertIn("no: loaded", out, bad)
+        self.assertIn("table.json", self.errors())
+
+    # MEASURES (function): a table that names no guard is not believed
+    # IF RED (3): hold the release; an emptied table would allow everything without a word
+    # SEEN RED: fleet-plugin/scripts/run.py: `if not isinstance(table, dict) or not table.get("PreToolUse"):` -> `if False:`
+    def test_an_empty_table_is_answered_by_the_loaded_one(self):
+        self.table(self.old, PreToolUse=[("SendMessage", "guard.py")])
+        self.script_in(self.old, "guard.py", self.DENY % "loaded")
+        (self.new / "hooks" / "table.json").write_text('{"hooks":{}}')
+        self.assertIn("no: loaded", self.run_hook(self.message()))
+        self.assertIn("names no guard", self.errors())
+
+    # MEASURES (function): a newest guard that raises while it runs leaves the refusal the session had
+    # IF RED (3): hold the release; one slip in a guard would switch it off on every open session
+    # SEEN RED: fleet-plugin/scripts/common.py: `sys.exit(FELL)` -> `pass`
+    def test_a_newest_guard_that_raises_is_answered_by_the_loaded_one(self):
+        self.table(self.old, PreToolUse=[("SendMessage", "guard.py")])
+        self.table(self.new, PreToolUse=[("SendMessage", "guard.py")])
+        self.script_in(self.old, "guard.py", self.DENY % "loaded")
+        (self.new / "scripts" / "guard.py").write_text(
+            "import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).parent))\n"
+            "import common\ncommon.run_guard('guard', lambda data: data['nothing'])\n")
+        self.assertIn("no: loaded", self.run_hook(self.message()))
+        self.assertIn("KeyError", self.errors())
+
+    # MEASURES (function): a session that loaded a copy whose common.py will not compile still has guards
+    # IF RED (3): hold the release; every event would fail, and no session could fetch the fix
+    # SEEN RED: fleet-plugin/scripts/run.py: `os.execv(sys.executable, [sys.executable, str(script), *sys.argv[1:]])` -> `pass`
+    def test_a_copy_whose_common_will_not_compile_hands_over_to_one_that_does(self):
+        self.table(self.old, PreToolUse=[("SendMessage", "no.py")])
+        self.script_in(self.old, "no.py", self.DENY % "older")
+        self.table(self.new, PreToolUse=[("SendMessage", "no.py")])
+        (self.new / "scripts" / "common.py").write_text("def (:\n")
+        self.assertIn("no: older", self.run_hook(self.message(), root=self.new))
+
+    # MEASURES (function): a broken models.json is said, and the loaded copy's rules still hold a launch
+    # IF RED (2): fix before merging; the job rules would vanish and nobody would know
+    # SEEN RED: fleet-plugin/scripts/common.py: `log_error("models.json", f"{root}: {err}")` -> `pass`
+    def test_a_broken_models_json_is_logged_and_the_loaded_one_used(self):
+        (self.new / "models.json").write_text("{")
+        launch = {"hook_event_name": "PreToolUse", "tool_name": "Agent", "session_id": "s1", "tool_use_id": "t1",
+                  "tool_input": {"subagent_type": "fleet:builder", "prompt": "p"}}
+        self.assertIn("no `Job:` line", self.run_hook(launch))
+        self.assertIn("models.json", self.errors())
 
     # MEASURES (function): one guard's refusal stands, and another's note is not lost beside it
     # IF RED (2): fix before merging; a refusal could be dropped, or a runbook note with it
@@ -123,7 +182,7 @@ class Cache(Case):
     # IF RED (2): fix before merging; the owner could not know to reload
     # SEEN RED: fleet-plugin/scripts/run.py: `if notice:` -> `if False:`
     def test_the_first_line_says_the_session_loaded_an_older_copy(self):
-        self.table(self.new)
+        self.table(self.new, PreToolUse=[("Bash", "x.py")])
         data = {"hook_event_name": "SessionStart", "source": "startup", "session_id": "s1"}
         out = self.run_hook(data)
         self.assertIn("Fleet 1.0.2 runs here; this session loaded 1.0.1", out)

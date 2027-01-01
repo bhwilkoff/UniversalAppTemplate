@@ -20,7 +20,29 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import common  # noqa: E402
+
+
+def _another_copy() -> None:
+    """This copy will not load, so it cannot even update itself: become the newest other copy
+    in the plugin cache (cache/<marketplace>/<plugin>/<version>/scripts/) that does load."""
+    own = Path(__file__).resolve()
+    if len(own.parents) < 5 or own.parents[4].name != "cache":
+        return
+    number = lambda root: [int(n) for n in re.findall(r"\d+", root.name)]
+    for root in sorted((p for p in own.parents[2].iterdir() if p != own.parents[1]), key=number, reverse=True):
+        script = root / "scripts" / own.name
+        if script.is_file() and subprocess.run(
+                [sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import common, " + own.stem,
+                 str(script.parent)], capture_output=True, timeout=20, stdin=subprocess.DEVNULL).returncode == 0:
+            os.execv(sys.executable, [sys.executable, str(script), *sys.argv[1:]])
+
+
+try:
+    import common  # noqa: E402
+except Exception:  # noqa: BLE001  a syntax error in common.py
+    if __name__ == "__main__":
+        _another_copy()
+    raise
 
 OWN = Path(__file__).resolve().parent.parent
 # What a matcher is compared with, by event (hooks reference). Other events have no matcher.
@@ -50,12 +72,34 @@ def allowed_by_if(rule: str | None, data: dict) -> bool:
     return re.fullmatch(pattern, str((data.get("tool_input") or {}).get("file_path") or "").lstrip("/")) is not None
 
 
-def rows(root: Path, data: dict) -> list[dict]:
+def usable(hook) -> bool:
+    limit = hook.get("timeout", 60)
+    return (isinstance(hook.get("command"), str) and bool(hook["command"])
+            and isinstance(hook.get("args", []), list) and all(isinstance(a, str) for a in hook.get("args", []))
+            and isinstance(limit, (int, float)) and not isinstance(limit, bool) and limit > 0)
+
+
+def rows(root: Path, data: dict) -> tuple[list[dict], list[str]]:
+    """(the rows to run, what is wrong with those that cannot be run). One bad row takes no
+    other with it. Raises when the table as a whole holds no guard."""
     event = data.get("hook_event_name") or ""
     table = json.loads((root / "hooks" / "table.json").read_text())["hooks"]
+    if not isinstance(table, dict) or not table.get("PreToolUse"):
+        raise ValueError("its table names no guard before a tool")
     value = str(data.get(SUBJECT.get(event, "")) or "")
-    return [hook for group in table.get(event, []) if event not in SUBJECT or matches(group.get("matcher"), value)
-            for hook in group["hooks"] if allowed_by_if(hook.get("if"), data)]
+    good, bad = [], []
+    for number, group in enumerate(table.get(event, [])):
+        try:
+            if event in SUBJECT and not matches(group.get("matcher"), value):
+                continue
+            for hook in group["hooks"]:
+                if not usable(hook):
+                    bad.append(f"{event} row {number}: {json.dumps(hook)[:120]}")
+                elif allowed_by_if(hook.get("if"), data):
+                    good.append(hook)
+        except (AttributeError, KeyError, TypeError, ValueError, re.error) as err:
+            bad.append(f"{event} row {number}: {type(err).__name__}: {err}")
+    return good, bad
 
 
 def argv(hook: dict, root: Path) -> list[str]:
@@ -71,18 +115,20 @@ def start(hook: dict, root: Path, payload: str, env: dict):
     given.seek(0)
     with given:
         process = subprocess.Popen(argv(hook, root), stdin=given, stdout=out, stderr=err,
-                                   env={**env, "CLAUDE_PLUGIN_ROOT": str(root)})
+                                   env={**env, "CLAUDE_PLUGIN_ROOT": str(root),
+                                        # so that a guard that raises says so, and the loaded copy answers
+                                        "FLEET_FALLBACK": "1" if root != OWN else ""})
     return process, out, err
 
 
-def run_all(hooks: list[dict], root: Path, payload: str, env: dict) -> list[str]:
+def run_all(hooks: list[dict], root: Path, payload: str, env: dict, spares: list[dict] = ()) -> list[str]:
     """What each row printed, in table order."""
     began = time.monotonic()
     running = []
     for hook in hooks:
         try:
             running.append((hook, start(hook, root, payload, env)))
-        except OSError as err:
+        except (OSError, ValueError) as err:
             common.log_error("run", f"{hook.get('args')}: {err}")
     printed = []
     for hook, (process, out, err) in running:
@@ -99,8 +145,11 @@ def run_all(hooks: list[dict], root: Path, payload: str, env: dict) -> list[str]
                 err.seek(0)
                 said = err.read().decode(errors="replace").strip().splitlines()
                 common.log_error("run", f"{name} in {root.name} exited {code}: {said[-1] if said else ''}")
-                if root != OWN:                       # it will not load: the loaded copy's answers
-                    printed += run_all([hook], OWN, payload, env)
+                if root != OWN:                       # it will not load or it raised: the loaded copy's answers
+                    out.seek(0)
+                    printed.append(out.read().decode(errors="replace"))
+                    same = [s for s in spares if s.get("args") == hook.get("args")]
+                    printed += run_all(same or [hook], OWN, payload, env)
                 continue
             out.seek(0)
             printed.append(out.read().decode(errors="replace"))
@@ -166,15 +215,26 @@ def main() -> int:
     try:
         data = json.loads(payload)
         event = data.get("hook_event_name") or ""
-        newest = common.newest_root(OWN)
+        installed = newest = common.newest_root(OWN)
         try:
-            hooks = rows(newest, data)
-        except (OSError, ValueError, KeyError, TypeError, re.error) as err:
+            hooks, bad = rows(newest, data)
+        except Exception as err:  # noqa: BLE001  whatever is wrong with it, the loaded copy still works
             common.log_error("run", f"{newest.name} cannot be read, so {OWN.name} runs: {err}")
-            newest, hooks = OWN, rows(OWN, data)
+            newest, (hooks, bad) = OWN, rows(OWN, data)
+        for why in bad:
+            common.log_error("run", f"{newest.name}/hooks/table.json: {why}")
+        spares = []
+        if newest != OWN:
+            try:
+                spares = rows(OWN, data)[0]
+            except Exception as err:  # noqa: BLE001
+                common.log_error("run", f"{OWN.name} cannot be read: {err}")
         env = {**os.environ, "FLEET_LOADED_ROOT": str(OWN), "FLEET_SESSION_PID": str(common.session_pid())}
-        printed = run_all(hooks, newest, payload, env)
-        notice = stale_notice(data, newest)
+        printed = run_all(hooks, newest, payload, env, spares)
+        if bad:                              # a guard may be missing: the loaded copy's rows for it run
+            named = [h.get("args") for h in hooks]
+            printed += run_all([h for h in spares if h.get("args") not in named], OWN, payload, env)
+        notice = stale_notice(data, installed)
         if notice:
             first = {"hookSpecificOutput": {"additionalContext": notice}, "systemMessage": notice}
             printed.insert(0, json.dumps(first))

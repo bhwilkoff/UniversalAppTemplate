@@ -581,6 +581,8 @@ def main(argv: list[str]) -> int:
             print(brief(data, force="--refresh" in argv))
     except Exception as err:  # noqa: BLE001  a session must open even when the brief breaks
         common.log_error("brief", f"{type(err).__name__}: {err}")
+        if os.environ.get("FLEET_FALLBACK"):     # run.py then asks the loaded copy
+            return common.FELL
         if "--end" not in argv and "--model" not in argv:
             print(f"The session brief failed ({type(err).__name__}). Read the state files by hand.")
     return 0
