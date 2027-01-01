@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import roster
-from shots import benchrow, store, verify
+from shots import benchrow, firewall, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
@@ -99,13 +99,13 @@ def capture_id(config):
 MAC_RIGHTS = {"com.apple.security.app-sandbox": True, "com.apple.security.network.client": True}
 
 
-# Firewalls that put an alert on the screen the first time an app they do not know connects.
-ASKING = "com.objective-see.lulu|/LuLu.app/|at.obdev.littlesnitch|/Little Snitch"
-
-
-def asking_firewall():
-    """Whether such a firewall runs here. No answer counts as yes."""
-    return run("pgrep", "-f", ASKING, check=False).returncode != 1
+def firewall_key(app):
+    """What LuLu keeps this build's rule under, or None when it is signed with no certificate (its rule would follow its path)."""
+    said = run("codesign", "-dvv", app, check=False).stderr
+    signer = re.search(r"^Authority=(.+)$", said, re.M)
+    if not signer:
+        return None
+    return f"{plistlib.loads((Path(app) / 'Contents' / 'Info.plist').read_bytes())['CFBundleIdentifier']}:{signer[1]}"
 
 
 def sandbox(app, identity=None, network=True):
@@ -633,12 +633,49 @@ class MacLane(Native):
         if self.here:
             if not may_photograph():        # `screencapture` would put a prompt on the owner's screen
                 raise away("this process may not record the screen (System Settings, Privacy & Security, Screen Recording)")
-            asking = asking_firewall()      # it would put an alert on the owner's screen and wait for them
-            if asking and not self.config["app"]["apple"].get("mac_offline"):
-                raise away("a firewall here would ask about this build's network, and with none its screens show what did not "
-                           "load: GitHub's Mac takes these. An app whose Mac screens need no network says `mac_offline`")
-            sandbox(self.app, network=not asking)
+            sandbox(self.app)
+            asking = firewall.asking()      # it would put an alert on the owner's screen and wait for them
+            key = firewall_key(self.app) if asking else None
+            if asking and not (asking == "LuLu" and key and firewall.allowed(key)):
+                if not self.config["app"]["apple"].get("mac_offline"):
+                    raise away(f"{asking} has no rule that lets {key or self.build} connect, and it would ask on the owner's "
+                               "screen. Once for good: `shots.py mac-approve` in this app's folder, then Allow. An app whose Mac "
+                               "screens need no network says `mac_offline` instead")
+                sandbox(self.app, network=False)
             proven(self.app, self.config)
+
+    def approve(self, minutes=10):
+        """Open this app's capture build once, behind, so that the owner can answer the firewall for good. -> whether LuLu now
+        lets it connect"""
+        if os.environ.get("GITHUB_ACTIONS") or not lent():
+            raise away("this Mac is not lent out (`mac-runner status`), so no window opens on the owner's screen")
+        app = build(self.root, self.config, self.kind)
+        sandbox(app)
+        proven(app, self.config)
+        key = firewall_key(app)
+        if not key:
+            raise away("this Mac has no Apple Development identity, so a rule would not last past the next build")
+        if firewall.asking() != "LuLu":
+            print(f"{self.build}: no LuLu runs here that would have to be told", flush=True)
+            return True
+        if firewall.allowed(key):
+            print(f"{self.build}: LuLu already allows {key}", flush=True)
+            return True
+        binary = app / "Contents" / "MacOS" / plistlib.loads((app / "Contents" / "Info.plist").read_bytes())["CFBundleExecutable"]
+        print(f"{self.build}: opening it once. Click Allow in the LuLu alert (leave its duration as it is); waiting {minutes} "
+              "minutes", flush=True)
+        run("open", "-g", "-n", app)
+        try:
+            end = time.time() + minutes * 60
+            while time.time() < end:
+                if firewall.allowed(key):
+                    print(f"{self.build}: allowed. Every later build with this id and certificate is covered", flush=True)
+                    return True
+                time.sleep(3)
+            print(f"{self.build}: no Allow was seen for {key}", flush=True)
+            return False
+        finally:
+            run("pkill", "-f", re.escape(str(binary)), check=False)
 
     @contextlib.contextmanager
     def showing(self, surface, how, shape):
