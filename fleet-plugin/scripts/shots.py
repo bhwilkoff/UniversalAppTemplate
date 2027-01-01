@@ -3,6 +3,7 @@
 
     shots.py setup                          the Python it needs, and the private words it refuses
     shots.py check [--base REF]             every screen of the roster has a route, or exit 1
+    shots.py mac-approve [--minutes 10]     open this app's Mac capture build once, for the owner to Allow it in LuLu for good
     shots.py before --base REF              the screens this commit changed, as REF drew them, taken on this system
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
     shots.py run --lane web|sim|mac|ios|ipad|duo|tvos|android|androidtv|roku|windows [--only NAME] [--max-minutes 20] [--again]
@@ -900,7 +901,8 @@ def devices(app, max_minutes=20, lanes=None, make_lane=None, away=None, send=Tru
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
-                                            "publish", "bench", "devices", "kinds", "add", "looked", "left", "lend"])
+                                             "publish", "bench", "devices", "kinds", "add", "looked", "left", "lend",
+                                             "mac-approve"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -919,7 +921,7 @@ def main(argv=None):
     parser.add_argument("--why", action="store_true")
     parser.add_argument("--install", action="store_true", help="bench: start it every 30 minutes by itself")
     parser.add_argument("--uninstall", action="store_true", help="bench: stop starting it")
-    parser.add_argument("--minutes", type=int, default=60, help="lend: how long")
+    parser.add_argument("--minutes", type=int, help="lend: how long (60); mac-approve: how long to wait for the click (10)")
     parser.add_argument("--end", action="store_true", help="lend: take the loan back")
     a = parser.parse_args(argv)
     try:
@@ -931,7 +933,7 @@ def main(argv=None):
                 lent.end(a.screen)
                 print(f"The loan of the {a.screen} is over.")
             else:
-                until = lent.give(a.screen, a.minutes)
+                until = lent.give(a.screen, a.minutes or 60)
                 print(f"The {a.screen} is lent until {time.strftime('%I:%M %p', time.localtime(until)).lstrip('0')}. `--end` takes it back.")
             return 0
         if a.command == "bench":
@@ -943,6 +945,9 @@ def main(argv=None):
         if a.kind:
             app.only = {(p["surface"], p["shape"]) for p in app.pairs if device(p["shape"]) == a.kind
                         and (app.only is None or (p["surface"], p["shape"]) in app.only)}
+        if a.command == "mac-approve":
+            from shots.lanes import apple
+            return 0 if apple.MacLane(app.root, app.config).approve(a.minutes or 10) else 1
         if a.command == "devices":
             devices(app, a.max_minutes, lanes=a.lane.split(",") if a.lane else None)
             return 0
