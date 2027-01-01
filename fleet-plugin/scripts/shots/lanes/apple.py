@@ -664,7 +664,11 @@ class MacLane(Native):
         binary = app / "Contents" / "MacOS" / plistlib.loads((app / "Contents" / "Info.plist").read_bytes())["CFBundleExecutable"]
         print(f"{self.build}: opening it once. Click Allow in the LuLu alert (leave its duration as it is); waiting {minutes} "
               "minutes", flush=True)
-        run("open", "-g", "-n", app)
+        # With a screen's own door, as a capture opens it: without one the app starts as a person's copy would.
+        ways = [(s, r.get("mac") or r.get("apple")) for s, r in self.config.get("routes", {}).items()]
+        surface, how = next(((s, r) for s, r in ways if r), ("", {}))
+        run("open", "-g", "-n", *[part for key, value in door(self.config, surface, how, "Mac").items()
+                                  for part in ("--env", f"{key}={value}")], app)
         try:
             end = time.time() + minutes * 60
             while time.time() < end:
@@ -672,7 +676,8 @@ class MacLane(Native):
                     print(f"{self.build}: allowed. Every later build with this id and certificate is covered", flush=True)
                     return True
                 time.sleep(3)
-            print(f"{self.build}: no Allow was seen for {key}", flush=True)
+            print(f"{self.build}: no Allow was seen for {key}. If no alert came up, the app connects to nothing: give its "
+                  "tools/shots.json `app.apple.mac_offline` instead", flush=True)
             return False
         finally:
             run("pkill", "-f", re.escape(str(binary)), check=False)

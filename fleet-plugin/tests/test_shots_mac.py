@@ -176,6 +176,20 @@ class Sandbox(Case):
         with mock.patch.object(apple, "run", lambda *a, **k: mock.Mock(stderr="Signature=adhoc\n")):
             self.assertIsNone(apple.firewall_key(app))
 
+    # MEASURES (function): mac-approve opens the build as a capture would, with a screen's own door, and waits for the Allow
+    # IF RED (2): fix it; the app starts as a person's copy would, and may ask to sign in on the owner's screen
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `                                  for part in ("--env", f"{key}={value}")], app)` -> `                                  for part in ()], app)`
+    def test_approving_opens_a_screens_door(self):
+        lane, opened, answers = self.lane(), [], iter([False, True])
+        lane.config = {**lane.config, "routes": {"Home": {"mac": {"door": {"APP_START_TAB": "home"}}}}}
+        with mock.patch.object(apple, "build", lambda *a, **k: lane.app), mock.patch.object(apple, "sandbox"), \
+                mock.patch.object(apple, "proven"), mock.patch.object(apple, "firewall_key", lambda app: KEY), \
+                mock.patch.object(firewall, "asking", lambda: "LuLu"), \
+                mock.patch.object(firewall, "allowed", lambda *a, **k: next(answers)), \
+                mock.patch.object(apple, "run", lambda *a, **k: opened.append([str(x) for x in a])):
+            self.assertTrue(lane.approve(minutes=1))
+        self.assertIn("APP_START_TAB=home", opened[0])
+
     # MEASURES (function): a capture build that takes the owner's focus is stopped, and no further screen is opened
     # IF RED (2): fix it; screen after screen would jump in front of what the owner is typing
     # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `                if self.here and before != process.pid and front_pid() == process.pid:` -> `                if False:`

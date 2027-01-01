@@ -208,7 +208,8 @@ that is ahead of the default branch are kept here and not published.
   it. With no such rule it takes nothing and says so. **Once for each app:** in its folder,
   `shots.py mac-approve --minutes 10` opens the build behind everything, the owner clicks Allow in the alert, and the command
   ends when the rule is there. Little Snitch's rules cannot be read, so under it nothing is opened. An app whose Mac screens
-  need no network may say `"mac_offline": true` under `app.apple`: its build then gets none.
+  need no network may say `"mac_offline": true` under `app.apple`: its build then gets none. `mac-approve` opens the
+  build with a screen's own door; when no alert comes up, the app connects to nothing and this is what it needs.
 
 **The iPhone Duo is the owner's own phone.** Its row is `use: app-only` with an `apps` list, and only the owner changes it.
 
