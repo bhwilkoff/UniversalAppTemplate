@@ -371,6 +371,10 @@ state.
 There is no remote wake on iOS and no Companion protocol to borrow. The
 arrangement is physical: **passcode off, Auto-Lock never, on a charger.**
 
+**Turn it from here, not by hand** (Xcode 27, checked on the bench iPad, January 1, 2027):
+`xcrun devicectl device orientation get --device UDID`, then `set --device UDID portrait` or `landscapeLeft`, and `set` it
+back to what `get` said. An app fills the screen the way it was set, and its screenshot's size follows.
+
 A locked device installs fine and refuses to launch
 (`FBSOpenApplicationErrorDomain` error 7, "Locked"). That arrives as an
 empty console and a black screenshot, which reads as several unrelated
