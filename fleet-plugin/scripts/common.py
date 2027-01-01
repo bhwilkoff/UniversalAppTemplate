@@ -20,6 +20,33 @@ def state_dir() -> Path:
     return Path(os.environ.get("FLEET_STATE_DIR") or Path.home() / ".humanshaped" / "fleet")
 
 
+def claude_dir() -> Path:
+    """Where Claude Code keeps a person's own agents and plugins."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def version_key(version) -> tuple:
+    return tuple(int(n) for n in re.findall(r"\d+", str(version)))
+
+
+def newest_root(own: Path) -> Path:
+    """The newest installed copy of the plugin that `own` is a copy of: a session keeps the
+    hooks it loaded, and this is how they reach what was installed since. `own` itself when it
+    is not in the plugin cache (.../plugins/cache/<marketplace>/<plugin>/<version>), or
+    nothing there is newer."""
+    own = Path(own).resolve()
+    if len(own.parents) < 4 or own.parents[2].name != "cache":
+        return own
+    plugin, market = own.parent.name, own.parents[1].name
+    installed = read_json(claude_dir() / "plugins" / "installed_plugins.json", {}) or {}
+    best = own
+    for install in (installed.get("plugins") or {}).get(f"{plugin}@{market}") or []:
+        path = Path(str(install.get("installPath") or "/")).resolve()
+        if path.parent == own.parent and (path / "scripts").is_dir() and version_key(path.name) > version_key(best.name):
+            best = path
+    return best
+
+
 def lease_dir() -> Path:
     return Path(os.environ.get("DEVICE_LEASE_DIR") or Path.home() / ".device-lease")
 

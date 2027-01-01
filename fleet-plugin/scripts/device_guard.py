@@ -577,6 +577,7 @@ def device_rules(data: dict, cmds) -> str | None:
     cwd, command = data.get("cwd") or "", (data.get("tool_input") or {}).get("command") or ""
     groups = common.device_groups(cwd)
     lease_tool = Path(__file__).resolve().parent / "lease.py"
+    touched = False
     for argv, env in cmds:
         if not argv:
             continue
@@ -593,6 +594,7 @@ def device_rules(data: dict, cmds) -> str | None:
             hit, refusal = targets(prog, args, env, groups)
         else:
             continue
+        touched = touched or bool(hit)
         for g in hit:
             name = g["name"]
             if g["never"]:
@@ -610,6 +612,9 @@ def device_rules(data: dict, cmds) -> str | None:
                         f"first: python3 {shlex.quote(str(lease_tool))} take {shlex.quote(name)} --task '<what for>'")
         if refusal:
             return refusal
+    if touched:                          # every rule above passed: is it the newest rule?
+        import fresh
+        return fresh.gate()
     return None
 
 

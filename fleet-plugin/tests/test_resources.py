@@ -239,11 +239,11 @@ class DirectBuilds(Mac):
 
     # MEASURES (function): the plugin runs the build guard before every shell command
     # IF RED (2): hold the plugin release; the guard would never be asked
-    # SEEN RED: fleet-plugin/hooks/hooks.json: `/scripts/build_guard.py"` -> `/scripts/nothing.py"`
+    # SEEN RED: fleet-plugin/hooks/table.json: `/scripts/build_guard.py"` -> `/scripts/nothing.py"`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_resources.py -k test_the_plugin_starts_it
-    # SOURCE RULE: Claude Code reads hooks.json; nothing else shows which guard it starts.
+    # SOURCE RULE: Claude Code reads table.json; nothing else shows which guard it starts.
     def test_the_plugin_starts_it(self):
-        groups = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"]
+        groups = json.loads((PLUGIN / "hooks/table.json").read_text())["hooks"]["PreToolUse"]
         self.assertTrue([h for g in groups if g["matcher"] == "Bash" for h in g["hooks"]
                          if h["args"][0].endswith("/build_guard.py")])
 

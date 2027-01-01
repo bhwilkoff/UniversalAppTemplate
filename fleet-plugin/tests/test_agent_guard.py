@@ -61,7 +61,7 @@ class Launch(Case):
 
     # MEASURES (function): a person who keeps Claude Code's files in another folder can still launch their own fixed-model agents
     # IF RED (2): fix before merging; every launch of those agents would be refused for no reason they could see
-    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")` -> `return Path.home() / ".claude"`
+    # SEEN RED: fleet-plugin/scripts/common.py: `return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")` -> `return Path.home() / ".claude"`
     def test_agents_and_plugins_are_found_in_the_claude_config_folder(self):
         config = self.tmp / "config"
         (config / "agents").mkdir(parents=True)

@@ -71,9 +71,16 @@ def find_agent(folder: Path, name: str) -> dict | None:
     return None
 
 
-def claude_dir() -> Path:
-    """Where Claude Code keeps a person's own agents and plugins."""
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+claude_dir = common.claude_dir
+
+
+def loaded_model(agent_type: str) -> str | None:
+    """The model in the definition this session loaded, when a newer copy is what runs."""
+    loaded = os.environ.get("FLEET_LOADED_ROOT")
+    if not loaded or Path(loaded).resolve() == plugin_roots("fleet")[0].resolve():
+        return None
+    found = find_agent(Path(loaded) / "agents", agent_type.split(":")[-1])
+    return (found or {}).get("model")
 
 
 def plugin_roots(plugin: str) -> list[Path]:
@@ -192,6 +199,9 @@ def check(data: dict) -> None:
         model = ti.get("model")
         fixed = definition_model(agent_type, data.get("cwd") or "")
         if not model or model == "inherit":
+            old = loaded_model(agent_type) if agent_type.startswith("fleet:") else None
+            if old and fixed and family(old) != family(fixed):
+                return deny(f"name `model: {fixed}` on this launch; this session loaded an older copy.")
             model = fixed
         if not model:
             return deny(f"the launch of {agent_type} names no model. {FIX}")

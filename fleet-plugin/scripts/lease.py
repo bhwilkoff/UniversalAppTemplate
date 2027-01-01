@@ -89,6 +89,15 @@ def main(argv=None) -> int:
                 print(f"{name} is not held by this session")
         return 0
     code = 0
+    import fresh
+    if a.names and fresh.gate():            # no device on an old guard
+        print("A newer fleet guard was merged; publishing it before any device is touched (a few minutes).", flush=True)
+        ok, line = fresh.publish()
+        print(line)
+        why = fresh.gate()
+        if not ok or why:
+            print(f"Not taken: {why or line}")
+            return 1
     for name in a.names:
         try:
             ok, message = take(name, a.task, a.minutes, session, pid)

@@ -1,0 +1,201 @@
+"""fresh.py against stand-ins for `claude` and `gh`, and the device guard that asks it."""
+import base64
+import json
+import os
+import shutil
+import sys
+import unittest
+from pathlib import Path
+
+from helpers import PLUGIN, SCRIPTS, Case, decision
+
+FAKE_GH = r"""#!/usr/bin/env python3
+import base64, json, os, sys
+world = json.load(open(os.environ["WORLD"]))
+if world.get("offline"):
+    sys.exit(1)
+if sys.argv[1:3] == ["workflow", "run"]:
+    world["ran"] = True
+    if not world.get("never_publishes"):
+        world["files"], world["published"] = [], world["next"]
+    json.dump(world, open(os.environ["WORLD"], "w"))
+    sys.exit(0)
+path = sys.argv[2].split("?")[0]
+if path.endswith("universal-app-skills/commits"):
+    print(json.dumps([{"commit": {"message": "Sync from UniversalAppTemplate abc1234\n\nfleet"}}]))
+elif "/compare/" in path:
+    print(json.dumps({"files": [{"filename": f} for f in world["files"]]}))
+elif path.endswith("plugin.json"):
+    print(json.dumps({"content": base64.b64encode(json.dumps({"version": world["published"]}).encode()).decode()}))
+elif "/contents/tools/" in path:
+    print(json.dumps({"content": base64.b64encode(b"the template's").decode()}))
+else:
+    sys.exit(1)
+"""
+
+FAKE_CLAUDE = r"""#!/usr/bin/env python3
+import json, os, sys
+world = json.load(open(os.environ["WORLD"]))
+claude = os.environ["CLAUDE_CONFIG_DIR"]
+cache = f"{claude}/plugins/cache/universal-app-skills/fleet"
+if sys.argv[1:4] == ["plugin", "marketplace", "update"]:
+    folder = f"{claude}/plugins/marketplaces/universal-app-skills/plugins/fleet/.claude-plugin"
+    os.makedirs(folder, exist_ok=True)
+    json.dump({"version": world["published"]}, open(f"{folder}/plugin.json", "w"))
+elif sys.argv[1:3] == ["plugin", "update"]:
+    book = f"{claude}/plugins/installed_plugins.json"
+    data = json.load(open(book))
+    for i in data["plugins"]["fleet@universal-app-skills"]:
+        if i["scope"] == sys.argv[5] and i.get("projectPath", os.environ["HOME"]) == os.getcwd():
+            i["version"] = world["published"]
+            i["installPath"] = f"{cache}/{world['published']}"
+            os.makedirs(i["installPath"] + "/scripts", exist_ok=True)
+    json.dump(data, open(book, "w"))
+"""
+
+
+class Machine(Case):
+    def setUp(self):
+        super().setUp()
+        self.claude = self.tmp / "claude"
+        binaries = self.tmp / "bin"
+        binaries.mkdir()
+        for name, body in (("gh", FAKE_GH), ("claude", FAKE_CLAUDE)):
+            (binaries / name).write_text(body)
+            (binaries / name).chmod(0o755)
+        self.world_file = self.tmp / "world.json"
+        self.env.update(PATH=f"{binaries}{os.pathsep}{self.env['PATH']}", CLAUDE_CONFIG_DIR=str(self.claude),
+                        WORLD=str(self.world_file), FLEET_PUBLISH_POLL="0.05")
+        self.projects = [self.tmp / "one", self.tmp / "two"]
+        for p in self.projects:
+            p.mkdir()
+        self.world(files=[], published="1.0.1", next="1.0.2")
+        root = self.claude / "plugins" / "cache" / "universal-app-skills" / "fleet" / "1.0.1"
+        (root / "scripts").mkdir(parents=True)
+        rows = [{"scope": "user", "version": "1.0.1", "installPath": str(root)}]
+        rows += [{"scope": "project", "version": "1.0.1", "installPath": str(root), "projectPath": str(p)}
+                 for p in [*self.projects, self.tmp / "gone"]]
+        (self.claude / "plugins" / "installed_plugins.json").write_text(
+            json.dumps({"plugins": {"fleet@universal-app-skills": rows}}))
+
+    def world(self, **facts):
+        old = json.loads(self.world_file.read_text()) if self.world_file.exists() else {}
+        self.world_file.write_text(json.dumps({**old, **facts}))
+
+    def installed(self):
+        book = json.loads((self.claude / "plugins" / "installed_plugins.json").read_text())
+        return {i.get("projectPath", "user"): i["version"] for i in book["plugins"]["fleet@universal-app-skills"]}
+
+    def device_command(self):
+        self.bench(pixel={"platform": "android", "serial": "ABC1234567"})
+        self.lease("pixel", session="s1")
+        data = {"session_id": "s1", "tool_name": "Bash", "cwd": str(self.tmp),
+                "tool_input": {"command": "adb -s ABC1234567 shell input tap 1 1"}}
+        return decision(self.script("device_guard.py", data))[0] or ""       # "" when it is let through
+
+
+class Fresh(Machine):
+    # MEASURES (function): after a sync no repository on the machine is left on an older plugin
+    # IF RED (2): fix before merging; some repositories would keep running old guards
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `folder = install.get("projectPath") or str(Path.home())` -> `folder = str(Path.home())`
+    def test_every_install_ends_at_the_newest(self):
+        self.world(published="1.0.2")
+        self.script("fresh.py", "{}", "sync")
+        now = self.installed()
+        self.assertEqual([now[k] for k in ("user", str(self.projects[0]), str(self.projects[1]))], ["1.0.2"] * 3)
+        self.assertEqual(now[str(self.tmp / "gone")], "1.0.1")
+
+    # MEASURES (function): something merged without merge.py is published by the next session
+    # IF RED (2): fix before merging; a merge made on GitHub would wait for the slow schedule
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `if template_ahead():` -> `if False:`
+    def test_a_template_that_is_ahead_is_published_by_a_sync(self):
+        self.world(files=["fleet-plugin/scripts/run.py"])
+        self.script("fresh.py", "{}", "sync")
+        self.assertEqual(self.installed()["user"], "1.0.2")
+
+    # MEASURES (function): no device is touched while a merged guard is known to be missing here
+    # IF RED (3): hold the release; a phone that does a job could be driven by a rule already replaced
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `if record and record.get("ahead"):` -> `if False:`
+    def test_a_device_command_waits_for_a_merged_guard(self):
+        self.assertEqual(self.device_command(), "")
+        (self.state / "fresh.json").unlink()
+        self.world(files=["fleet-plugin/scripts/device_guard.py"])
+        self.assertIn("fresh.py publish", self.device_command())
+
+    # MEASURES (function): a published guard this machine has not installed counts as missing
+    # IF RED (2): fix before merging; a scheduled publish would go unnoticed here
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `"ahead": ahead or behind,` -> `"ahead": ahead,`
+    def test_a_published_version_not_installed_here_holds_a_device(self):
+        self.world(published="1.0.2")
+        self.assertIn("newer fleet guard", self.device_command())
+
+    # MEASURES (function): a change to the plugin's tests or a doc holds no device
+    # IF RED (2): fix before merging; devices would be refused after every merge
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `return path.startswith("fleet-plugin/") and not path.startswith("fleet-plugin/tests/")` -> `return True`
+    def test_tests_and_docs_are_not_a_new_guard(self):
+        self.world(files=["docs/TESTING.md", "fleet-plugin/tests/test_run.py"])
+        self.assertEqual(self.device_command(), "")
+
+    # MEASURES (function): offline work goes on for a day on the last good look, and no longer
+    # IF RED (2): fix before merging; either a train ride stops all device work, or a week offline passes unnoticed
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `if age >= OFFLINE_OK:` -> `if False:`
+    def test_offline_allows_for_a_day(self):
+        self.world(offline=True)
+        import time
+        (self.state / "fresh.json").write_text(json.dumps({"looked": time.time() - 2 * 3600, "ahead": False}))
+        self.assertEqual(self.device_command(), "")
+        (self.state / "fresh.json").write_text(json.dumps({"looked": time.time() - 30 * 3600, "ahead": False}))
+        self.assertIn("has not answered for a day", self.device_command())
+
+    # MEASURES (feature): taking a device publishes a waiting guard and then takes it
+    # IF RED (2): fix before merging; a session would be stuck holding no device
+    # SEEN RED: fleet-plugin/scripts/lease.py: `ok, line = fresh.publish()` -> `ok, line = True, ""`
+    def test_taking_a_device_publishes_first(self):
+        self.world(files=["fleet-plugin/scripts/device_guard.py"])
+        self.bench(pixel={"platform": "android", "serial": "ABC1234567"})
+        out = self.script("lease.py", "", "take", "pixel", "--task", "t")
+        self.assertIn("Running here: fleet 1.0.2", out)
+        self.assertTrue((self.leases / "pixel.json").exists())
+
+    # MEASURES (function): an app's old copy of a shared tool is replaced with the template's
+    # IF RED (2): fix before merging; the refusal's own command would not clear it
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `path.write_bytes(fresh)` -> `pass`
+    def test_tools_replaces_what_the_repository_has(self):
+        folder = self.tmp / "app" / "tools"
+        folder.mkdir(parents=True)
+        (folder / "adb_run.py").write_text("old")
+        self.script("fresh.py", "", "tools", str(self.tmp / "app"))
+        self.assertEqual((folder / "adb_run.py").read_text(), "the template's")
+        self.assertEqual([p.name for p in folder.iterdir()], ["adb_run.py"])
+
+
+class MergePublishes(Machine):
+    def publish_after(self, *paths):
+        sys.path.insert(0, str(SCRIPTS))
+        code = ("import sys, json; sys.path.insert(0, sys.argv[1]); import merge; "
+                "merge.pages = lambda *a, **k: [{'filename': p} for p in json.loads(sys.argv[2])]; "
+                "merge.publish_after('bhwilkoff/UniversalAppTemplate', 1)")
+        import subprocess
+        self.world(ran=False)
+        r = subprocess.run([sys.executable, "-c", code, str(SCRIPTS), json.dumps(paths)], env=self.env,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout, json.loads(self.world_file.read_text())["ran"]
+
+    # MEASURES (function): a merged plugin change is published and installed by the merge step itself
+    # IF RED (2): fix before merging; guards would sit merged and running nowhere for hours
+    # SEEN RED: fleet-plugin/scripts/merge.py: `print(fresh.publish()[1])` -> `pass`
+    def test_a_plugin_change_is_published(self):
+        out, ran = self.publish_after("fleet-plugin/scripts/run.py")
+        self.assertTrue(ran)
+        self.assertIn("Running here: fleet 1.0.2", out)
+
+    # MEASURES (function): a merge of a document or a test starts no publish
+    # IF RED (2): fix before merging; every merge would wait minutes for nothing
+    # SEEN RED: fleet-plugin/scripts/merge.py: `if not publishes(repo, paths):` -> `if False:`
+    def test_a_doc_or_test_change_is_not_published(self):
+        self.assertFalse(self.publish_after("docs/TESTING.md", "fleet-plugin/tests/test_run.py")[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

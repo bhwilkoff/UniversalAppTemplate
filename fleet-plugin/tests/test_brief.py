@@ -453,7 +453,7 @@ class ClaudesOwnRecords(Repo):
 
 class Wiring(unittest.TestCase):
     def test_every_hook_names_a_script_that_exists(self):
-        hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text())["hooks"]
+        hooks = json.loads((PLUGIN / "hooks" / "table.json").read_text())["hooks"]
         for event in ("SessionStart", "SessionEnd", "PreToolUse", "SubagentStart", "SubagentStop",
                       "PostToolUse", "PostModelSwitch"):
             self.assertIn(event, hooks)

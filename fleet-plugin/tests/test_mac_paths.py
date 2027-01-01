@@ -48,7 +48,7 @@ class MacPaths(unittest.TestCase):
     # SEEN RED: .github/workflows/fleet-plugin-mac.yml: `- 'fleet-plugin/agents/**'` -> `- 'fleet-plugin/**'`
     # SOURCE RULE: GitHub reads the paths list; no run shows a missing entry.
     def test_the_files_they_open_boot_it_and_the_page_does_not(self):
-        for path in [*(PLUGIN / "agents").glob("*.md"), PLUGIN / "hooks/hooks.json", *(PLUGIN / "scripts").rglob("*.py")]:
+        for path in [*(PLUGIN / "agents").glob("*.md"), PLUGIN / "hooks/hooks.json", PLUGIN / "hooks/table.json", *(PLUGIN / "scripts").rglob("*.py")]:
             self.assertTrue(self.boots(path.relative_to(REPO).as_posix()), path)
         for path in (PLUGIN / "kit").rglob("*"):
             self.assertFalse(self.boots(path.relative_to(REPO).as_posix()), path)
