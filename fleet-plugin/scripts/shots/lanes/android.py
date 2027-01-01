@@ -264,8 +264,9 @@ def visible(said):
     """The packages with a window showing on the device's own screen, from `dumpsys window windows`."""
     shown = set()
     for block in re.split(r"(?m)^\s*Window #\d+ ", said)[1:]:
-        if re.search(r"mDisplayId=0\b", block) and "isVisible=true" in block:
-            shown.update(re.findall(r"\bpackage=([\w.]+)", block))
+        own = re.search(r"mDisplayId=(\d+)", block)       # the first: the last block carries the rest of the dump
+        if own and own[1] == "0" and "isVisible=true" in block and not re.search(r" ty=(?:NAVIGATION_BAR|STATUS_BAR)", block):
+            shown.update(re.findall(r"\bpackage=([\w.]+)", block)[:1])
     return shown
 
 
@@ -321,8 +322,9 @@ class Lane:
         if "mInputShown=true" in self.shell("dumpsys input_method | grep mInputShown"):
             raise RuntimeError("the keyboard was up")
         if self.job:        # no tree there: the window list says whose windows show on the device's own screen
-            if visible(self.shell("dumpsys window windows")) - {self.build, "com.android.systemui"}:
-                raise RuntimeError("another app was on the screen")
+            others = visible(self.shell("dumpsys window windows")) - {self.build, "com.android.systemui"}
+            if others:
+                raise RuntimeError(f"another app was on the screen ({', '.join(sorted(others))})")
         elif "dumped to" in self.shell("uiautomator dump /sdcard/shots-ui.xml", timeout=60):
             xml = self.adb("exec-out", "cat", "/sdcard/shots-ui.xml", binary=True).stdout
             others = {n.get("package") for n in ElementTree.fromstring(xml).iter("node")} - {self.build, "com.android.systemui", None, ""}

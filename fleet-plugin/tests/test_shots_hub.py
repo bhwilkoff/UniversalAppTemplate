@@ -24,8 +24,11 @@ FOCUS = """  Display: mDisplayId=3 (organized)
 WINDOW = """  Window #%d Window{3 u0 w}:
     mDisplayId=%d mSession=Session{4}
     mOwnerUid=1 showForAllUsers=false package=%s appop=NONE
+    mAttrs={(0,0) ty=%s}
     isVisible=%s
 """
+# As the phone printed it: the system's bars (the launcher draws one), and the dump's tail after the last window.
+TAIL = "  Display #0: mDisplayId=0\n"
 
 
 class Hub(unittest.TestCase):
@@ -33,8 +36,11 @@ class Hub(unittest.TestCase):
         """The lane's search over one bench phone whose enabled services are `services`. -> (lane, what adb was asked)"""
         self.tmp = tmp = Path(tempfile.mkdtemp())
         log, adb, bench = tmp / "asked.log", tmp / "adb", tmp / "bench.json"
-        windows = WINDOW % (0, 0, "org.example.app.shots", "true") + WINDOW % (1, 3, "org.example.door", "true") \
-            + WINDOW % (2, 0, "org.example.mail", "false") + (WINDOW % (3, 0, over, "true") if over else "")
+        windows = WINDOW % (0, 0, "org.example.app.shots", "BASE_APPLICATION", "true") \
+            + WINDOW % (1, 0, "org.example.launcher", "NAVIGATION_BAR", "true") \
+            + WINDOW % (2, 0, "org.example.mail", "BASE_APPLICATION", "false") \
+            + (WINDOW % (3, 0, over, "APPLICATION_OVERLAY", "true") if over else "") \
+            + WINDOW % (4, 3, "org.example.door", "BASE_APPLICATION", "true") + TAIL
         (tmp / "focus").write_text(FOCUS % front)
         (tmp / "windows").write_text(windows)
         adb.write_text(f'''#!/bin/sh
@@ -81,7 +87,7 @@ esac
 
     # MEASURES (function): on such a phone another app's window over ours throws the picture out, and the driven screen does not
     # IF RED (2): stop the Android lane; a person's banner or call could be published
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            if visible(self.shell("dumpsys window windows")) - {self.build, "com.android.systemui"}:` -> `            if False:`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            others = visible(self.shell("dumpsys window windows")) - {self.build, "com.android.systemui"}` -> `            others = set()`
     def test_a_window_over_ours_is_caught(self):
         lane, _ = self.find(AGENT, over="org.example.chat")
         with self.assertRaisesRegex(RuntimeError, "another app was on the screen"):
