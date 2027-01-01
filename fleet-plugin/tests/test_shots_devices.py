@@ -110,7 +110,7 @@ class Duo(Case):
 class Phone(Case):
     # MEASURES (function): an app with a space in its name is seen running on the test iPhone, and its widget is not it
     # IF RED (2): fix it; every picture of that app is thrown away as if it had crashed (Bsky Dreams, January 1, 2027)
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `unquote(str(p.get("executable", ""))).rstrip("/")` -> `str(p.get("executable", "")).rstrip("/")`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `unquote(str(p.get("executable", ""))).rstrip("/")) for p in found]` -> `str(p.get("executable", "")).rstrip("/")) for p in found]`
     def test_an_app_with_a_space_is_seen_running(self):
         running = [{"processIdentifier": 7, "executable": "file:///private/var/x/My%20App.app/My%20App"},
                    {"processIdentifier": 8, "executable": "file:///private/var/x/My%20App.app/PlugIns/W.appex/W"}]
