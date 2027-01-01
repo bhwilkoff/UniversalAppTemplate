@@ -173,6 +173,8 @@ that is ahead of the default branch are kept here and not published.
 - **Lanes.** `ios` (bench `iphone`), `ipad`, `duo`, and `mac`. The iPhone and iPad lanes ask `devicectl` themselves and read
   `~/.device-bench.json`, so an app needs none of the template's device tools for them. Only a row with the role `test`
   takes a capture build there.
+- **The iPad is taken as it lies.** Nothing turns it from here, so one pass gives `iPad sideways` and another, after it is
+  stood up, gives `iPad`. The other is left owed.
 - **A real device retakes a simulator's picture once,** on the iPhone, iPad, and Duo.
 - **Tries are counted apart.** What a real device refuses is kept under `bench` in the manifest and takes none of the three
   tries a simulator has. Screens that can show another person are left to simulators before anything opens.

@@ -117,6 +117,17 @@ class Phone(Case):
         self.assertEqual(ctl.app_pids("U", "My App"), [7])
 
 
+class Pad(Case):
+    # MEASURES (function): an iPad lying sideways takes the sideways pictures, and leaves the upright ones owed
+    # IF RED (2): fix it; every upright frame is refused for its shape, and a run ends with nothing kept (January 1, 2027)
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `self.held.startswith("landscape") == shape.endswith("sideways")` -> `True`
+    def test_an_ipad_takes_only_the_way_it_lies(self):
+        lane = object.__new__(apple.PadLane)
+        lane.held = "landscapeLeft"
+        self.assertIsNone(lane.takes("iPad sideways"))
+        self.assertIn("lying sideways", lane.takes("iPad") or "")
+
+
 class Costs(Case):
     # MEASURES (function): a screen a real device could not take keeps all three of its tries for a simulator
     # IF RED (2): hold the merge; one phone's name screening would end a screen on every machine

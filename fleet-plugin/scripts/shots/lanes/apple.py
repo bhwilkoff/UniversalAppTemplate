@@ -671,6 +671,15 @@ class Devicectl:
         paths = [(p["processIdentifier"], unquote(str(p.get("executable", ""))).rstrip("/")) for p in found]
         return [pid for pid, path in paths if path.endswith(f"{executable}.app/{executable}") and "/PlugIns/" not in path]
 
+    def lying(self, udid):
+        """`landscapeLeft`, `portrait`, and so on: how the device is held, or "" when it does not say."""
+        with tempfile.TemporaryDirectory() as temp:
+            said = Path(temp) / "d.json"
+            self.devicectl("device", "info", "displays", "--device", udid, "-j", str(said))
+            if not said.is_file():
+                return ""
+            return json.loads(said.read_text()).get("result", {}).get("orientation", {}).get("currentDeviceNonFlatOrientation", "")
+
     def terminate_verified(self, udid, executable):
         pids = self.app_pids(udid, executable)
         if pids is None:
@@ -828,9 +837,21 @@ class PadLane(DeviceLane):
     """The bench iPad, under its lease. It is used as the iPhone is; only its shapes differ."""
 
     platform = "ipados"
+    held = ""       # how it is lying, read when the lane opens
 
     def __init__(self, root, config, device=None):
         super().__init__(root, config, device or "ipad")
+
+    def put_on(self, entry):
+        super().put_on(entry)
+        self.held = self.ad.lying(self.udid)
+
+    def takes(self, shape):
+        """Nothing turns a real iPad from here, and an app fills the screen as it lies."""
+        if not self.held or self.held.startswith("landscape") == shape.endswith("sideways"):
+            return None
+        how = "sideways" if self.held.startswith("landscape") else "upright"
+        return f"the iPad is lying {how}; turn it to take this one"
 
 
 BENCH_FILE = Path.home() / ".device-bench.json"
