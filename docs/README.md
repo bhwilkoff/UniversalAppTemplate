@@ -101,4 +101,5 @@ fits.
 `maintaining/` holds the writing guide (`WRITING.md`), the plan and
 record of the September 2026 reorganization, the audits it was built
 from, and `AGENTS-MD-MAP.md`, which says where each rule went when
-`AGENTS.md` was cut, in October and again in December 2026.
+`AGENTS.md` was cut, in October and again in December 2026. `LOCAL-DEVICES-PLAN.md`
+is the January 2027 plan for taking screenshots on the devices of this desk.
