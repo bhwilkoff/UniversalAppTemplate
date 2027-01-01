@@ -306,9 +306,9 @@ DURATION = re.compile(r"(\d+(?:\.\d+)?)([smhd]?)")
 def longest(command: str, cwd: str = "", cap: float = float("inf"), depth: int = 0, env: dict | None = None) -> float:
     """The longest a loop, sleep, or watcher in this line can wait, in seconds. A `timeout`
     around a loop or a sleep ends it; a `timeout` around work is no wait and counts nothing."""
-    text, bodies = shell.heredocs(prepared(command))
+    text, here = shell.heredocs(prepared(command))
     text, nested = shell.scan(text)
-    nested += [body for _, body in bodies]
+    nested += [body for _, body in here]
     toks = shell.tokens(text)
     best = 0.0
     for a, b in spans(toks):
@@ -341,8 +341,8 @@ def longest(command: str, cwd: str = "", cap: float = float("inf"), depth: int =
                 nested.append(" ".join(words[1:]))
             elif code is not None:
                 nested.append(code)
-            elif script := next((w for w in words[1:] if not w.startswith("-")), None):
-                nested += read(shell.expand(script, env), cwd)
+            elif named := next((w for w in words[1:] if not w.startswith("-")), None):
+                nested += read(shell.expand(named, env), cwd)
             cap_inside = under
             best = max([best, *(longest(n, cwd, cap_inside, depth + 1, env) for n in nested)])
             nested = []
