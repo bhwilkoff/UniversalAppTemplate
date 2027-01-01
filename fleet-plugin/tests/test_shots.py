@@ -856,6 +856,43 @@ class Run(Case):
             self.assertNotIn("contents: write", jobs[name])
             self.assertNotRegex(jobs[name], r"shots\.py (publish|work|came)")
 
+    # MEASURES (feature): a branch's next run starts from what its earlier runs took, so a large change gets all its pictures
+    # IF RED (2): hold the merge; each run would take the same first screens again and never finish
+    # SEEN RED: .github/workflows/reusable-shots.yml: `          restore-keys: shots-branch-${{ matrix.kind }}-` -> `          lookup-only: false`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_a_branch_run_starts_from
+    def test_a_branch_run_starts_from_what_the_last_one_took(self):
+        # SOURCE RULE: only GitHub runs a workflow, so its cache steps are read
+        text = (PLUGIN.parent / ".github/workflows/reusable-shots.yml").read_text()
+        job = re.search(r"(?ms)^  branchmac:\n(.*?)(?=^  [a-z]+:\n)", text).group(1)
+        steps = job.split("\n      - ")
+        at = lambda what: next(i for i, step in enumerate(steps) if what in step)
+        restore, take, save = steps[at("actions/cache/restore@")], at("shots.py run "), steps[at("actions/cache/save@")]
+        self.assertLess(at("actions/cache/restore@"), take)
+        self.assertGreater(at("actions/cache/save@"), take)
+        self.assertIn("always()", save, "a run that failed or ran out of time would lose its pictures")
+        key = re.search(r"\n          key: (.*)", restore).group(1)
+        self.assertEqual(re.search(r"\n          key: (.*)", save).group(1), key)
+        self.assertIn("github.run_id", key, "a cache is never overwritten, so each run needs its own")
+        prefix = re.search(r"\n          restore-keys: (.*)", restore)
+        self.assertTrue(prefix and key.startswith(prefix.group(1)), "an earlier run's set would not be found")
+        paths = lambda step: re.search(r"(?s)path: \|\n(.*?)\n          key:", step).group(1)
+        self.assertEqual(paths(save), paths(restore), "GitHub gives a cache back only for the same paths")
+
+    # MEASURES (function): a run that ends short names the changed screens that still have no picture, and only those
+    # IF RED (2): hold the merge; nobody could tell whether to run it again
+    # SEEN RED: fleet-plugin/scripts/shots.py: `if state != "current"]` -> `if state == "never"]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_what_is_still_missing
+    def test_what_is_still_missing_is_named(self):
+        app = self.app(CONFIG)
+        cli.run(app, "web", make_lane=Fake)                                 # view home is kept, view about refused
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+            count = cli.left(app, "web")
+        named = [line for line in out.getvalue().splitlines() if line.startswith("missing  ")]
+        self.assertEqual(count, 2)
+        self.assertEqual([line.split(" |")[0] for line in named], ["missing  view about"] * 2, out.getvalue())
+        self.assertIn("wrong screen", named[0])
+
     # MEASURES (feature): a run files each screen that shows its own words and says why another was refused
     # IF RED (3): stop; nothing could be trusted
     # SEEN RED: fleet-plugin/scripts/shots.py: `        elif reason:` -> `        elif not words:`

@@ -136,8 +136,10 @@ jobs:
             !shots-set/*.git/**
           retention-days: 7
 
-  # A branch's Apple pictures: only the screens it changed, one Mac for each device. Nothing is published, so no job can
-  # take what another left; one that GitHub never starts is taken back below, and `gh run rerun RUN --failed` asks again.
+  # A branch's Apple pictures: only the screens it changed, one Mac for each device. Nothing is published, so each device's set is
+  # kept in the branch's cache, and the next dispatch or rerun takes only what is still missing. A cache needs no permission a
+  # caller would have to grant, where another run's artifact needs `actions: read`. A screen that fails waits and is given up
+  # after three tries. A Mac that GitHub never starts is taken back below, and `gh run rerun RUN --failed` asks again.
   choose:
     if: github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
@@ -176,7 +178,7 @@ jobs:
     needs: choose
     if: ${{ !cancelled() && needs.choose.outputs.kinds != '' && needs.choose.outputs.kinds != '[]' }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -215,9 +217,20 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
+      - name: What earlier runs of this branch took
+        if: runner.environment == 'github-hosted'
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            shots-set/*
+            !shots-set/venv
+            !shots-set/*.git
+          key: shots-branch-${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: shots-branch-${{ matrix.kind }}-
       - name: Take the changed screens
         if: runner.environment == 'github-hosted'
-        timeout-minutes: 45
+        timeout-minutes: 55
         env:
           BASE: ${{ github.event.repository.default_branch }}
           KIND: ${{ matrix.kind }}
@@ -226,7 +239,26 @@ jobs:
           if jq -e '.app.apple.prepare // "" | contains("xcodegen")' tools/shots.json > /dev/null; then command -v xcodegen || brew install xcodegen; fi
           python3 .engine/fleet-plugin/scripts/shots.py pull
           if [ "$KIND" = Mac ]; then lane=mac; else lane=sim; fi
-          python3 .engine/fleet-plugin/scripts/shots.py run --lane "$lane" --since "origin/$BASE" --kind "$KIND" --max-minutes 25
+          python3 .engine/fleet-plugin/scripts/shots.py run --lane "$lane" --since "origin/$BASE" --kind "$KIND" --max-minutes 35
+      # Also after a failure or a step that ran out of time: each picture is filed as it is taken.
+      - name: Keep them for the next run
+        if: ${{ always() && runner.environment == 'github-hosted' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            shots-set/*
+            !shots-set/venv
+            !shots-set/*.git
+          key: shots-branch-${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: What is still missing
+        if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
+        env:
+          BASE: ${{ github.event.repository.default_branch }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          if [ "$KIND" = Mac ]; then lane=mac; else lane=sim; fi
+          python3 .engine/fleet-plugin/scripts/shots.py left --lane "$lane" --since "origin/$BASE" --kind "$KIND"
       - name: Keep the pictures, publish nothing
         if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
         uses: actions/upload-artifact@v7

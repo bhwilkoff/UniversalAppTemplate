@@ -145,6 +145,10 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
   checkout of that commit `shots.py add --from DIR/shots-native-iPad --from ...` files them beside the published set,
   where `merge.py` finds them. A Mac that GitHub never starts is taken back after 13 minutes, and
   `gh run rerun RUN --failed` asks again.
+- A large change does not fit in one run. Each device's set is kept in the branch's Actions cache, so dispatching or rerunning
+  adds to what earlier runs took, and the newest run's artifacts hold all of it. Each job ends by naming what is still missing
+  (`shots.py left`). A failed screen waits an hour, then a day, and is given up after three tries. GitHub drops a cache nobody
+  has read for seven days.
 
 ## Apple TV
 
