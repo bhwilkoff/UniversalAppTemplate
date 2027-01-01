@@ -200,6 +200,8 @@ published.
   with the frame, when it still holds any of that, when more than a quarter of its lines or a tenth of its area is covered,
   or when the screen's own words are gone. Publishing takes only the file that was proven. A television's picture is still
   looked at by a person, and a Windows PC's names are still refused. `shots.py rescreen` covers the pictures stored before.
+  Measured on Ear Drama's 44 real pictures (January 1, 2027): 37 covered and kept, 7 refused for more than a tenth or a
+  quarter covered, nearly all pages of a catalog script, which the app's source does not hold (step 5B).
 - **Labels are read apart** (`shots/reading.py`): a line is cut where two words are 0.6 of its height apart, and an empty line
   ends a block, so two labels side by side are not read as a name. A name is known only as whole words of the app's own, and
   an Android build's `assets/` and `res/raw/` count as the app's own, as an Apple build's data does. A name or a system word

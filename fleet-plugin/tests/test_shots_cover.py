@@ -132,6 +132,23 @@ class Painted(Case):
         result, _ = self.applied(self.LINES, reader=lambda path: read_of(*self.LINES))
         self.assertEqual(("still holds" in str(result), list(self.tmp.glob("*.png"))), (True, []))
 
+    # MEASURES (function): a name the reader finds only once the rest is covered is covered too
+    # IF RED (2): fix it; pictures would be dropped that could be published safely
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `            boxes += again` -> `            pass`
+    def test_a_name_seen_late_is_covered_too(self):
+        lines = self.LINES + [("Orson Welles", 50, 1600)]
+
+        def shy(path):
+            with Image.open(path) as image:
+                whole = [line for line in lines if image.getpixel((line[1] + 2, line[2] + 5))[:3] == (0, 0, 0)]
+            if len(whole) == len(lines):
+                whole = whole[:-1]          # the last name is missed on the first reading
+            return read_of(*whole)
+
+        result, _ = self.applied(lines, reader=shy)
+        self.assertIsInstance(result, tuple, result)
+        self.assertEqual(sorted(b[4] for b in result[2]["boxes"]), ["name", "name", "strip"])
+
     # MEASURES (function): a picture a third covered, or one whose own words are gone, is not kept
     # IF RED (2): fix it; pictures that show nothing of the app would be published as the screen
     # SEEN RED: fleet-plugin/scripts/shots/cover.py: `    if lines > LINES or area > AREA:` -> `    if False:`

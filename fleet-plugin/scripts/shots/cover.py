@@ -70,6 +70,9 @@ def names(block, known):
     return out
 
 
+ROUNDS = 3
+
+
 def find(read, size, shape, public, alone=False):
     """[(x, y, width, height, why)] of what is covered, in pixels. `read` is what `reading.text` gave. `alone` is a lane that
     photographs one window or channel: no status bar and no banner is in its picture."""
@@ -161,8 +164,13 @@ def apply(picture, read, shape, public, private=(), expect="", alone=False):
     boxes = find(read(picture), size, shape, public, alone)
     into = Path(picture).with_name(Path(picture).stem + "-covered.png")
     try:
-        paint(picture, boxes, into)
-        words = read(into)
+        for _ in range(ROUNDS):     # with the rest of a line gone, the reader can find words it did not read the first time
+            paint(picture, boxes, into)
+            words = read(into)
+            again = [b for b in find(words, size, shape, public, alone) if b[4] != "strip"]
+            if not again:
+                break
+            boxes += again
         return into, words, seal(words, boxes, size, shape, public, private, expect, alone)
     except BaseException:
         into.unlink(missing_ok=True)
