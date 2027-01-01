@@ -15,7 +15,7 @@
     shots.py due --lane L                   how many pictures a run of the lane would take now
     shots.py left --since REF [--lane L] [--kind iPad]   the screens this branch changed that still have no picture, and why
     shots.py build --lane sim|mac|ios|tvos      the capture build a lane opens, proven; prints where it is
-    shots.py devices [--lane ios,ipad,duo]  everything owed, on every device here (iPhone, iPad, Duo, Mac, TVs, Android, Roku)
+    shots.py devices [--lane ios,ipad,duo]  everything owed on every device here; the Duo only when named
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
     shots.py looked SCREEN                  a television's picture was looked at and shows only the app: it may be published
     shots.py status [--why]                 current, stale, refused, and never, for each device
