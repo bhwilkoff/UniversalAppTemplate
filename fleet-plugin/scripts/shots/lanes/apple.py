@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import roster
-from shots import benchrow, firewall, store, verify
+from shots import benchrow, built, firewall, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
@@ -195,12 +195,12 @@ def lent():
     return benchjob.runner_on()
 
 
-def source_copy(root, into):
-    """HEAD of the app, unpacked afresh into a folder of the engine's own."""
+def source_copy(root, into, commit="HEAD"):
+    """A commit of the app, unpacked afresh into a folder of the engine's own."""
     shutil.rmtree(into, ignore_errors=True)
     into.mkdir(parents=True)
     packed = into.parent / "head.tar"
-    run("git", "-C", root, "archive", "-o", packed, "HEAD", timeout=300)
+    run("git", "-C", root, "archive", "-o", packed, commit, timeout=300)
     run("tar", "-xf", packed, "-C", into, timeout=300)
     packed.unlink(missing_ok=True)
     return into
@@ -232,11 +232,21 @@ def build(root, config, kind):
         asked = (str(root), kind)
         if asked in BUILT:
             return BUILT[asked]
-    apple = settings(config, kind)
-    kept, env = Path(root) / "build", None
-    if here:        # a copy of HEAD, as GitHub's checkout is: a prepare step may rewrite files, and a person's are not touched
-        kept = store.home() / "build" / Path(root).name
-        root, env = source_copy(root, kept / "src"), {**os.environ, "SHOTS_COPY": "1"}
+    commit = built.head(root)       # before anything is copied or built, so the stamp names what was compiled
+    if not here:
+        return made_app(root, Path(root) / "build", config, kind, commit, None)
+    kept = store.home() / "build" / Path(root).name
+    # Two checkouts of one folder name share this copy, so it is held from the unpacking to the built app.
+    with store.locked(kept / "src", wait=5400):
+        # A copy of HEAD, as GitHub's checkout is: a prepare step may rewrite files, and a person's are not touched.
+        tree = source_copy(root, kept / "src", commit or "HEAD")
+        BUILT[asked] = made_app(tree, kept, config, kind, commit, {**os.environ, "SHOTS_COPY": "1"})
+    return BUILT[asked]
+
+
+def made_app(root, kept, config, kind, commit, env):
+    """Compile the capture build of `root`, and stamp it with the commit it is from."""
+    here, apple = env is not None, settings(config, kind)
     derived = kept / f"shots-{kind}"
     destination, folder = PRODUCTS[kind]
     log = kept / f"shots-{kind}.log"
@@ -262,8 +272,7 @@ def build(root, config, kind):
         raise RuntimeError(f"no {apple['scheme']}.app was built")
     if kind in ("sim", "ios"):
         full_screen(named[0])
-    if here:
-        BUILT[asked] = named[0]
+    built.stamp(named[0], commit)
     return named[0]
 
 
@@ -364,6 +373,7 @@ class Native:
             with self.timed("building the app"):
                 self.app = build(self.root, self.config, self.kind)
                 proven(self.app, self.config)
+                self.commit = built.checked(self.root, self.app)
             self.public = bundled(self.app)
             self.open()
         except BaseException:

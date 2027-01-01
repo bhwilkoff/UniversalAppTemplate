@@ -4,6 +4,8 @@ The branch is `screens`, one commit with no history, replaced by a push that nam
 anything else."""
 from __future__ import annotations
 
+import contextlib
+import copy
 import hashlib
 import json
 import os
@@ -52,41 +54,143 @@ def day(at):
     return f"{time.strftime('%b', then)} {then.tm_mday}"
 
 
+HELD = {}       # lock files this process holds, and how deep
+
+
+@contextlib.contextmanager
+def locked(folder, wait=600):
+    """One writer at a time for a folder, across processes. Every session on a computer shares one set for each app, so a
+    write reads and changes it under this. The system drops the lock of a process that dies."""
+    name = str(Path(folder).resolve()) + ".lock"
+    if name in HELD:
+        HELD[name] += 1
+        try:
+            yield
+        finally:
+            HELD[name] -= 1
+        return
+    Path(name).parent.mkdir(parents=True, exist_ok=True)
+    handle = open(name, "a+b")
+    end = time.time() + wait
+    while True:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if time.time() > end:
+                handle.close()
+                raise RuntimeError(f"another run has held {name} for {wait}s")
+            time.sleep(0.1)
+    HELD[name] = 1
+    try:
+        yield
+    finally:
+        del HELD[name]
+        handle.close()          # closing it lets go
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+GONE = object()
+
+
+def changes(mine, was, disk):
+    """`disk` with what this writer changed since it read `was`, and nothing else."""
+    for name in {*mine, *was}:
+        new, old = mine.get(name, GONE), was.get(name, GONE)
+        if new == old:
+            continue
+        if new is GONE:
+            disk.pop(name, None)
+        elif isinstance(new, dict) and isinstance(old, dict) and isinstance(disk.get(name), dict):
+            changes(new, old, disk[name])
+        else:
+            disk[name] = copy.deepcopy(new)
+    return disk
+
+
 class Set:
     def __init__(self, folder):
         self.folder = Path(folder)
         self.path = self.folder / "manifest.json"
-        self.manifest = json.loads(self.path.read_text()) if self.path.is_file() else {"version": 1, "pairs": {}}
+        self.manifest = self.read()
+        self.was = copy.deepcopy(self.manifest)
+
+    def read(self):
+        return json.loads(self.path.read_text()) if self.path.is_file() else {"version": 1, "pairs": {}}
+
+    def lock(self):
+        return locked(self.folder)
 
     def save(self):
-        self.folder.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
-        temp.write_text(json.dumps(self.manifest, indent=1, sort_keys=True) + "\n")
-        temp.replace(self.path)
+        """Write what this object changed over the file as it is now. A run holds its object for an hour, and writing the
+        whole of it once put back rows that another session had replaced, beside pictures that session had overwritten."""
+        with self.lock():
+            self.folder.mkdir(parents=True, exist_ok=True)
+            now = self.read() if self.path.is_file() else copy.deepcopy(self.was)
+            self.manifest = changes(self.manifest, self.was, now)
+            temp = self.path.with_suffix(f".{os.getpid()}.tmp")
+            temp.write_text(json.dumps(self.manifest, indent=1, sort_keys=True) + "\n")
+            temp.replace(self.path)
+            self.was = copy.deepcopy(self.manifest)
+
+    def intact(self, row):
+        """Whether the row's file is there and is the picture the row was written for."""
+        if not row or not row.get("file") or not (self.folder / row["file"]).is_file():
+            return False
+        return not row.get("sha") or digest(self.folder / row["file"]) == row["sha"]
+
+    def put(self, source, relative):
+        """Replace one picture whole: a reader never sees half a file."""
+        target = self.folder / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temp = target.with_name(f".{os.getpid()}.{target.name}")
+        shutil.copyfile(source, temp)
+        temp.replace(target)
 
     def get(self, surface, shape):
         return self.manifest["pairs"].get(pair_id(surface, shape))
 
-    def keep(self, surface, shape, picture, *, key, commit, source, build, size, words, hashed, now=None):
-        """File a picture that passed. `picture` is a WebP already written beside the set."""
-        row = self.get(surface, shape) or {}
-        relative = f"p/{slug(surface)}/{shape_file(shape)}"
-        target = self.folder / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(picture, target)
-        row.update(surface=surface, shape=shape, file=relative, key=key, commit=commit, time=now or time.time(), source=source,
-                   build=build, size=list(size), words=words, hash=hashed)
-        row.pop("try", None)
-        row.pop("bench", None)
-        row.pop("checked", None)
-        self.manifest["pairs"][pair_id(surface, shape)] = row
+    def keep(self, surface, shape, picture, *, key, commit, source, build, size, words, hashed, now=None, screened=None):
+        """File a picture that passed, and save. `picture` is a WebP already written beside the set. The picture and its
+        row are written under one lock, and the row names the file's bytes."""
+        with self.lock():
+            self.save()             # what others wrote is read before this row is changed
+            row = self.get(surface, shape) or {}
+            relative = f"p/{slug(surface)}/{shape_file(shape)}"
+            self.put(picture, relative)
+            row.update(surface=surface, shape=shape, file=relative, key=key, commit=commit, time=now or time.time(), source=source,
+                       build=build, size=list(size), words=words, hash=hashed, sha=digest(self.folder / relative))
+            for gone in ("try", "bench", "checked", "suspect", "screened"):
+                row.pop(gone, None)
+            if screened is not None:        # of this picture, so written with it
+                row["screened"] = screened
+            self.manifest["pairs"][pair_id(surface, shape)] = row
+            self.save()
 
-    def moved(self, surface, shape, key, commit, now=None):
-        """The new picture matched the old: the old file stays, and only its key moves."""
-        row = self.get(surface, shape)
-        row.update(key=key, commit=commit, checked=now or time.time())     # checked: so that publish keeps this row
-        row.pop("try", None)
-        row.pop("bench", None)
+    def moved(self, surface, shape, key, commit, now=None, screened=None):
+        """The new picture matched the old: the old file stays, and only its key moves. False, and nothing is changed, when
+        the file is no longer the one the row was written for."""
+        with self.lock():
+            self.save()
+            row = self.get(surface, shape)
+            if not self.intact(row):
+                return False
+            row.update(key=key, commit=commit, checked=now or time.time(), sha=digest(self.folder / row["file"]))     # checked: so that publish keeps this row
+            for gone in ("try", "bench", "suspect"):
+                row.pop(gone, None)
+            if screened is not None:
+                row["screened"] = screened
+            self.save()
+            return True
 
     def failed(self, surface, shape, key, reason, now=None, real=False):
         """A try that did not give a picture. The last good picture is left as it is. A real device's (`real`) is counted
@@ -103,7 +207,7 @@ class Set:
     def due(self, surface, shape, key, now=None):
         """Whether to take it now: owed, and not waiting after a failed try."""
         row = self.get(surface, shape)
-        if row and row.get("key") == key and row.get("file") and (self.folder / row["file"]).is_file():
+        if row and row.get("key") == key and self.intact(row):
             return False
         return self.waited((row or {}).get("try"), key, now)
 
@@ -121,7 +225,7 @@ class Set:
         """current, stale, refused, or never."""
         row = self.get(surface, shape)
         if row and row.get("file"):
-            return "current" if row.get("key") == key else "stale"
+            return "current" if row.get("key") == key and self.intact(row) else "stale"
         return "refused" if row and row.get("try") else "never"
 
     def prune(self, pairs):
@@ -149,15 +253,12 @@ class Set:
             mine = self.manifest["pairs"].get(name)
             tries = [r["try"] for r in (mine, theirs) if r and r.get("try")]
             benched = max((r["bench"] for r in (mine, theirs) if r and r.get("bench")), key=lambda t: t["time"], default=None)
-            if theirs.get("file") and (not mine or not mine.get("file")
+            if theirs.get("file") and (not mine or not mine.get("file") or not self.intact(mine) and other.intact(theirs)
                                        or (rank(name, theirs), seen_at(theirs)) > (rank(name, mine), seen_at(mine))):
-                source = other.folder / theirs["file"]
-                if not source.is_file():
+                if not other.intact(theirs):        # a file that is not what its row says is not taken
                     continue
-                target = self.folder / theirs["file"]
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
-                self.manifest["pairs"][name] = dict(theirs)
+                self.put(other.folder / theirs["file"], theirs["file"])
+                self.manifest["pairs"][name] = {**theirs, "sha": digest(self.folder / theirs["file"])}
             elif not mine:
                 self.manifest["pairs"][name] = dict(theirs)
             row = self.manifest["pairs"].get(name)
@@ -210,18 +311,20 @@ def pull(folder, url, rank=None):
     git(repo, "fetch", "-q", "--depth=1", url, f"refs/heads/{BRANCH}")
     with tempfile.TemporaryDirectory() as theirs:
         git(repo, f"--work-tree={theirs}", "checkout", "-f", head, "--", ".", env={"GIT_INDEX_FILE": str(Path(theirs) / ".index")})
-        mine = Set(folder)
-        mine.merge(Set(theirs), rank)
-        mine.save()
+        with locked(folder):
+            mine = Set(folder)
+            mine.merge(Set(theirs), rank)
+            mine.save()
     return head
 
 
 def commit(folder, message):
     """One commit with no parent of everything the set holds: its manifest, the pictures it names, and its sheets."""
-    repo, mine = work(folder), Set(folder)
-    wanted = ["manifest.json", "README.md", *sorted(r["file"] for r in mine.manifest["pairs"].values() if r.get("file"))]
-    wanted += sorted(str(p.relative_to(folder)) for p in (Path(folder) / "sheets").glob("*.webp"))
-    with tempfile.TemporaryDirectory() as temp:
+    repo = work(folder)
+    with locked(folder), tempfile.TemporaryDirectory() as temp:         # the rows and their files, as one writer left them
+        mine = Set(folder)
+        wanted = ["manifest.json", "README.md", *sorted(r["file"] for r in mine.manifest["pairs"].values() if r.get("file"))]
+        wanted += sorted(str(p.relative_to(folder)) for p in (Path(folder) / "sheets").glob("*.webp"))
         env = {"GIT_INDEX_FILE": str(Path(temp) / "index")}
         git(repo, f"--work-tree={Path(folder).resolve()}", "add", "-f", "--", *[w for w in wanted if (Path(folder) / w).is_file()], env=env)
         tree = git(repo, "write-tree", env=env).stdout.strip()

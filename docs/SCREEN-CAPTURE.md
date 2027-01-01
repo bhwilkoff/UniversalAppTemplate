@@ -223,6 +223,16 @@ that is ahead of the default branch are kept here and not published.
 - iOS cannot say which app is in front. A notification or another app over ours can only be caught by its words, so take
   the Duo when it is set down and not in use. A text field brings up the keyboard, whose suggestions are the owner's.
 
+## A picture is of the build it says
+
+- **Every build carries its commit.** The engine writes it when it builds: `ShotsCommit` in an app's `Info.plist`, and
+  `NAME.commit` beside an APK or `.exe`, bound to its bytes. A lane reads it before it opens anything and refuses a build
+  with none, or one whose code differs from the checkout's (`shots/built.py`), and no try is used up. So a `SHOTS_APP`
+  left over from an earlier commit takes no pictures. The row's `commit` is the build's.
+- **One set, many sessions.** A save writes only what that run changed, over the manifest as it is then. A picture and its
+  row are written under one lock, and the row holds the file's hash: a file that is not its row's is stale. Before this,
+  a `pull` during a long run left new rows beside old files (January 1, 2027: 117 in Tidbits, 12 in CentMemo).
+
 ## Apple TV
 
 `shots.py run --lane tvos` takes them on a bench Apple TV (`atv`, or `SHOTS_TV`) from the capture build GitHub made

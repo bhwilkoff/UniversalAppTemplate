@@ -205,15 +205,17 @@ def kinds(app):
 
 def add(app, folders):
     """File the sets that branch runs kept as artifacts with the one here. Returns how many pictures they brought."""
-    mine, count = store.Set(app.folder), 0
-    for folder in folders:
-        theirs = Path(folder) / app.name
-        if not (theirs / "manifest.json").is_file():
-            raise RuntimeError(f"{folder} holds no set of {app.name}")
-        before = {name: row.get("key") for name, row in mine.manifest["pairs"].items() if row.get("file")}
-        mine.merge(store.Set(theirs), this_code(app))
-        count += sum(bool(row.get("file")) and before.get(name) != row.get("key") for name, row in mine.manifest["pairs"].items())
-    mine.save()
+    code, count = this_code(app), 0
+    with store.locked(app.folder):
+        mine = store.Set(app.folder)
+        for folder in folders:
+            theirs = Path(folder) / app.name
+            if not (theirs / "manifest.json").is_file():
+                raise RuntimeError(f"{folder} holds no set of {app.name}")
+            before = {name: row.get("key") for name, row in mine.manifest["pairs"].items() if row.get("file")}
+            mine.merge(store.Set(theirs), code)
+            count += sum(bool(row.get("file")) and before.get(name) != row.get("key") for name, row in mine.manifest["pairs"].items())
+        mine.save()
     return count
 
 
@@ -423,6 +425,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
                 set_.save()
                 return 0, 0
         taker = opened.__enter__()
+        commit = getattr(taker, "commit", None) or commit       # a build's pictures are of its commit, whatever is checked out
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
         if lane not in (*BENCH_APPLE, "tvos") and not getattr(err, "away", False):
@@ -546,14 +549,12 @@ def capture(app, set_, taker, todo, commit, end, tally):
         old = set_.get(surface, shape)
         # The old file stays only when not one part of the picture changed. A new tile color and a symbol are under half a percent
         # of it, and a share that large once kept the old pixels under the new code's key (CentMemo, January 1, 2027).
-        if old and old.get("file") and (app.folder / old["file"]).is_file() and verify.same(app.folder / old["file"], webp) == 1.0 \
-                and old.get("words") == verify.flat(words):
-            set_.moved(surface, shape, key, commit)
-        else:
+        screened = verify.SCREENING if bench and not getattr(taker, "unseen", False) else None
+        same = set_.intact(old) and verify.same(app.folder / old["file"], webp) == 1.0 and old.get("words") == verify.flat(words)
+        if not (same and set_.moved(surface, shape, key, commit, screened=screened)):
             set_.keep(surface, shape, webp, key=key, commit=commit, source=taker.source + (", still moving" if moving else ""),
-                      build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture))
-        if bench and not getattr(taker, "unseen", False):
-            set_.get(surface, shape)["screened"] = verify.SCREENING
+                      build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture),
+                      screened=screened)
         tally["kept"] += 1
         print(f"kept     {surface} | {shape} [{took:.0f}s]", flush=True)
         set_.save()
@@ -812,12 +813,13 @@ def still_missing(app, lane=None):
 
 def looked(app, surface, shape):
     """Somebody looked at a television's picture and it shows only the app. Nothing else publishes it."""
-    set_ = store.Set(app.folder)
-    row = set_.get(surface, shape or "Apple TV")
-    if not row or not row.get("file"):
-        raise RuntimeError(f"there is no picture of {surface} to have looked at")
-    row["screened"] = verify.SCREENING
-    set_.save()
+    with store.locked(app.folder):
+        set_ = store.Set(app.folder)
+        row = set_.get(surface, shape or "Apple TV")
+        if not set_.intact(row):
+            raise RuntimeError(f"there is no picture of {surface} to have looked at")
+        row["screened"] = verify.SCREENING
+        set_.save()
 
 
 def publish(app):

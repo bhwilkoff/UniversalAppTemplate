@@ -88,11 +88,11 @@ jobs:
       - name: The capture APK
         run: |
           apk=$(python3 .engine/fleet-plugin/scripts/shots.py build --lane android | tail -1)
-          mkdir -p "$RUNNER_TEMP/shots-apk" && cp "$apk" "$RUNNER_TEMP/shots-apk/capture.apk"
+          mkdir -p "$RUNNER_TEMP/shots-apk" && cp "$apk" "$RUNNER_TEMP/shots-apk/capture.apk" && cp "$apk.commit" "$RUNNER_TEMP/shots-apk/capture.apk.commit"
       - uses: actions/upload-artifact@v7
         with:
           name: shots-apk
-          path: ${{ runner.temp }}/shots-apk/capture.apk
+          path: ${{ runner.temp }}/shots-apk/
           retention-days: 14
 
   # Several emulators on one list (`shots.py work`): each takes its part, publishes, and goes on with what the others left.

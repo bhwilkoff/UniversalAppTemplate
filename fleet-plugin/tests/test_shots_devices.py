@@ -211,7 +211,8 @@ class LocalBuild(Case):
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "", "SHOTS_APP": "", "SHOTS_APP_IOS": "", "SHOTS_APP_SIM": ""}), \
                 mock.patch.object(apple, "lent", lambda: lent), mock.patch.object(apple.subprocess, "run", xcodebuild), \
                 mock.patch.object(apple.store, "home", lambda: self.tmp / "home"), \
-                mock.patch.object(apple, "source_copy", lambda root, into: self.tmp):
+                mock.patch.object(apple, "source_copy", lambda root, into, commit: self.tmp), \
+                mock.patch.object(apple.built, "head", lambda root: ""):
             apple.build(self.tmp / "app", config, kind)
             apple.build(self.tmp / "app", config, kind)
         return ran

@@ -30,7 +30,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-from shots import benchrow, store, verify
+from shots import benchrow, built, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SHAPES = {"android": ("Android phone", "Android phone sideways", "Android tablet"), "androidtv": ("Android TV",)}
@@ -146,7 +146,7 @@ def fetch(root, into, folder="android"):
             continue
         run("gh", "run", "download", artifact["workflow_run"]["id"], "-R", repo, "-n", ARTIFACT, "-D", into, timeout=600)
         apk = next(Path(into).rglob("*.apk"), None)
-        if apk:
+        if apk and built.stamped(apk) and not built.differs(root, built.stamped(apk), "android", folder):
             return apk
     raise Away("GitHub has no capture APK for this code yet")
 
@@ -178,11 +178,11 @@ def lent():
     return benchjob.runner_on()
 
 
-def copy_of_head(root, into):
+def copy_of_head(root, into, commit="HEAD"):
     tree = Path(into) / "head"
     tree.mkdir(parents=True, exist_ok=True)
     packed = Path(into) / "head.tar"
-    run("git", "-C", root, "archive", "-o", packed, "HEAD", timeout=300)
+    run("git", "-C", root, "archive", "-o", packed, commit, timeout=300)
     run("tar", "-xf", packed, "-C", tree, timeout=300)
     packed.unlink()
     return tree
@@ -194,11 +194,12 @@ def build(root, config, into=None):
     if os.environ.get("SHOTS_APP"):
         return Path(os.environ["SHOTS_APP"])
     here = not os.environ.get("GITHUB_ACTIONS")
+    commit = built.head(root)
     if here and not lent():
         return fetch(root, into or tempfile.mkdtemp(prefix="shots-apk-"), config["app"]["android"].get("folder", "android"))
     android = config["app"]["android"]
     if here:        # a copy of HEAD: the build writes invented service files, and a person's checkout is not written to
-        root = copy_of_head(root, into or tempfile.mkdtemp(prefix="shots-apk-"))
+        root = copy_of_head(root, into or tempfile.mkdtemp(prefix="shots-apk-"), commit or "HEAD")
     folder = Path(root) / android.get("folder", "android")
     task = android.get("build")
     extra = []
@@ -226,6 +227,7 @@ def build(root, config, into=None):
         raise RuntimeError("the capture build failed: " + (" | ".join(errors) or text[-500:]))
     for apk in sorted((folder / "app/build/outputs/apk").rglob("*.apk"), key=lambda p: -p.stat().st_mtime):
         if apk.stat().st_mtime >= began - 1 and package_of(apk) == capture_id(config):
+            built.stamp(apk, commit)
             return apk
     raise RuntimeError(f"no APK with the id {capture_id(config)} was built")
 
@@ -317,6 +319,7 @@ class Lane:
         try:
             self.apk = build(self.root, self.config, self.out / "apk")
             proven(self.apk, self.config)
+            self.commit = built.checked(self.root, self.apk, "android", self.android.get("folder", "android"))
             if threading_main():
                 self.old_term = signal.signal(signal.SIGTERM, stopped)
             self.find()

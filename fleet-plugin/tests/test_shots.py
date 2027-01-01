@@ -309,7 +309,7 @@ class CaptureBuild(Case):
             return subprocess.CompletedProcess(command, 0)
 
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), mock.patch.object(apple.subprocess, "run", xcodebuild), \
-                mock.patch.object(apple, "full_screen"):
+                mock.patch.object(apple, "full_screen"), mock.patch.object(apple.built, "head", lambda root: ""):
             for name in ("SHOTS_APP", "SHOTS_APP_SIM", "SHOTS_APP_MAC"):
                 os.environ.pop(name, None)
             built = {}
