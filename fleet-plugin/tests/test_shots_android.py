@@ -226,6 +226,25 @@ class Capture(unittest.TestCase):
             self.assertIn(f"pm set-permission-flags com.sam.sing.shots android.permission.{name} user-set user-fixed 2>&1", asked)
         self.assertEqual({c.split()[2] for c in asked if c.startswith(("pm revoke", "pm set-permission"))}, {"com.sam.sing.shots"})
 
+    # MEASURES (function): Android's "Viewing full screen" notice is off while pictures are taken, and a phone's own answer comes back
+    # IF RED (2): fix it; a full-screen view is photographed under the notice, or a person's phone is left changed
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        self.shell("settings put secure immersive_mode_confirmations confirmed")` -> `        pass`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `                "secure immersive_mode_confirmations": get("secure", "immersive_mode_confirmations"),` -> ``
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_the_full_screen_notice
+    def test_the_full_screen_notice(self):
+        name = "secure immersive_mode_confirmations"
+        for before in (None, "com.sam.other"):
+            lane, device = android.Lane(self.tmp, CONFIG, "androidtv"), Device()
+            if before:
+                device.settings[name] = before
+            lane.shell = lambda command, **kw: f"package:{lane.build}" if command.startswith("pm list") else device.shell(command)
+            lane.adb, lane.emulator, lane.apk, lane.key = mock.Mock(), False, "a.apk", f"tv-{before}"      # its own saved state
+            with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp)}), mock.patch("time.sleep"):
+                lane.open()
+            self.assertEqual(device.settings.get(name), "confirmed")
+            self.assertEqual(lane.put_back(lane.was), [])
+            self.assertEqual(device.settings.get(name), before)
+
     # MEASURES (function): a sick emulator uses up no screen's tries, and a blank screen says what was in front
     # IF RED (2): fix it; three bad emulators would stop a screen from ever being photographed
     # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            raise Sick(f"the emulator showed an error box: {focus[-90:]}")` -> `            pass`

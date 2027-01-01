@@ -5,7 +5,7 @@ app a person keeps on a device is never opened, replaced, or read. The build is 
 never runs an emulator.
 
 A bench device is leased for the whole run and put back as it was found: its size, density, rotation, screen timeout, heads-up
-notices, demo mode, volume, and sleep. What it was is written down before anything changes, so a run that dies is undone by the
+notices, the full-screen notice, demo mode, volume, and sleep. What it was is written down before anything changes, so a run that dies is undone by the
 next one. The capture build is removed at the end.
 
     "android": {"id": "com.example.app.shots", "build": "assembleShots", "gallery": "com.example.app.shots.GalleryActivity",
@@ -329,6 +329,7 @@ class Lane:
                 "system screen_off_timeout": get("system", "screen_off_timeout"),
                 "global heads_up_notifications_enabled": get("global", "heads_up_notifications_enabled"),
                 "global sysui_demo_allowed": get("global", "sysui_demo_allowed"),
+                "secure immersive_mode_confirmations": get("secure", "immersive_mode_confirmations"),
                 "volume": next(iter(re.findall(r"volume is (\d+)", self.shell("cmd media_session volume --stream 3 --get"))), None),
                 "asleep": "mWakefulness=Awake" not in self.shell("dumpsys power | grep mWakefulness=")}
 
@@ -374,6 +375,8 @@ class Lane:
             self.shell("settings put global hide_error_dialogs 1")
             self.shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         self.shell("settings put global heads_up_notifications_enabled 0")
+        # A fresh device covers an app's first full-screen view with "Viewing full screen"; this says it has been read.
+        self.shell("settings put secure immersive_mode_confirmations confirmed")
         self.shell("cmd media_session volume --stream 3 --set 0")
         if self.lane == "android":
             if self.shell("settings get system screen_off_timeout").isdigit() and \
