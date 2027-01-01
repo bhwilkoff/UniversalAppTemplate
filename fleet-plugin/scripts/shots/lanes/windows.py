@@ -206,8 +206,6 @@ def bench():
     name = "windows"
     if named and (found.get(name) or {}).get("ssh", named) != named:
         name = next((n for n, row in found.items() if row.get("ssh") == named), None)
-        if not name:
-            raise benchrow.Refused(f"{named} is not on this Mac's bench")
     if name not in found:
         if named:
             raise benchrow.Refused(f"{named} is not on this Mac's bench")

@@ -109,7 +109,7 @@ class Gate(Bench):
 
     # MEASURES (function): a PC named by WIN_HOST with no row of its own is refused
     # IF RED (3): stop the Windows lane; it drives a PC nobody put on the bench
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/windows.py: `        if not name:` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/windows.py: `        if named:` -> `        if False:`
     def test_a_named_pc_needs_a_row(self):
         with mock.patch.dict(os.environ, {"WIN_HOST": "someone@else", "WIN_KEY": "/k"}):
             with self.assertRaisesRegex(benchrow.Refused, "not on this Mac's bench"):
@@ -148,7 +148,7 @@ class InUse(Bench):
     # IF RED (2): fix it; a run opens our app over what a person is doing, or no picture is ever taken
     # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        if focus[1] in (launcher[-1], self.build):` -> `        if True:`
     def test_a_phone_in_somebodys_hand_is_left_alone(self):
-        self.assertIn("org.example.mail", self.lane("android", dict(self.HOME, **{"dumpsys window": self.front("org.example.mail")})))
+        self.assertIn("org.example.mail", str(self.lane("android", dict(self.HOME, **{"dumpsys window": self.front("org.example.mail")}))))
         self.assertIsNone(self.lane("android", dict(self.HOME, **{"dumpsys window": self.front("com.android.launcher3")})))
         self.assertIsNone(self.lane("android", dict(self.HOME, **{"dumpsys power": "mWakefulness=Asleep"})))
 
@@ -157,9 +157,9 @@ class InUse(Bench):
     # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `(?:PLAYING|BUFFERING|3\b|6\b)` -> `(?:PAUSED)`
     def test_something_playing_is_left_alone(self):
         for state in ("state=PlaybackState {state=PLAYING(3), position=1}", "state=PlaybackState {state=3, position=1}"):
-            self.assertIn("playing", self.lane("androidtv", {"media_session": state}))
+            self.assertIn("playing", str(self.lane("androidtv", {"media_session": state})))
         self.assertIsNone(self.lane("androidtv", {"media_session": "state=PlaybackState {state=PAUSED(2), position=1}"}))
-        self.assertIn("did not say", self.lane("androidtv", {}))
+        self.assertIn("did not say", str(self.lane("androidtv", {})))
 
 
 if __name__ == "__main__":
