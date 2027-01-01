@@ -17,6 +17,7 @@
     shots.py build --lane sim|mac|ios|tvos      the capture build a lane opens, proven; prints where it is
     shots.py devices [--lane ios,ipad,duo]  everything owed on every device here; the Duo only when named
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
+    shots.py lend duo --minutes 60 | --end  the owner's phone, only after they say it is set down; 240 minutes at most
     shots.py looked SCREEN                  a television's picture was looked at and shows only the app: it may be published
     shots.py status [--why]                 current, stale, refused, and never, for each device
     shots.py sheet SCREEN                   the contact sheet of one screen
@@ -47,7 +48,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import roster  # noqa: E402
 import skill_routes  # noqa: E402
-from shots import ENGINE, routes, store, verify  # noqa: E402
+from shots import ENGINE, benchrow, lent, routes, store, verify  # noqa: E402
 from shots.lanes import android, roku, windows  # noqa: E402
 
 PILLOW = "pillow==12.3.0"
@@ -838,8 +839,7 @@ ATTACHED = {"ios": "iphone", "ipad": "ipad", "duo": "duo", "tvos": "atv"}
 
 def apple_away(names):
     """{bench name: why it cannot be had} for the Apple devices asked about, from `devicectl list devices`."""
-    bench = Path.home() / ".device-bench.json"
-    rows = json.loads(bench.read_text()).get("devices", {}) if bench.is_file() else {}
+    rows = benchrow.rows()
     with tempfile.TemporaryDirectory() as temp:
         said = Path(temp) / "devices.json"
         subprocess.run(["xcrun", "devicectl", "list", "devices", "-j", str(said)], capture_output=True, timeout=60)
@@ -900,7 +900,7 @@ def devices(app, max_minutes=20, lanes=None, make_lane=None, away=None, send=Tru
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
-                                            "publish", "bench", "devices", "kinds", "add", "looked", "left"])
+                                            "publish", "bench", "devices", "kinds", "add", "looked", "left", "lend"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -919,10 +919,20 @@ def main(argv=None):
     parser.add_argument("--why", action="store_true")
     parser.add_argument("--install", action="store_true", help="bench: start it every 30 minutes by itself")
     parser.add_argument("--uninstall", action="store_true", help="bench: stop starting it")
+    parser.add_argument("--minutes", type=int, default=60, help="lend: how long")
+    parser.add_argument("--end", action="store_true", help="lend: take the loan back")
     a = parser.parse_args(argv)
     try:
         if a.command == "setup":
             setup()
+            return 0
+        if a.command == "lend":
+            if a.end:
+                lent.end(a.screen)
+                print(f"The loan of the {a.screen} is over.")
+            else:
+                until = lent.give(a.screen, a.minutes)
+                print(f"The {a.screen} is lent until {time.strftime('%I:%M %p', time.localtime(until)).lstrip('0')}. `--end` takes it back.")
             return 0
         if a.command == "bench":
             from shots import benchjob

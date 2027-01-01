@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import roster
-from shots import store, verify
+from shots import benchrow, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
@@ -721,14 +721,10 @@ class Background:
             time.sleep(0.2)
 
 
-def test_device(name, platform, path=None):
+def test_device(name, platform, lane="ios"):
     """The row of a test device on this Mac's own bench. Anything marked as a person's is refused."""
-    path = Path(path or BENCH_FILE)
-    rows = json.loads(path.read_text()) if path.is_file() else {}
-    entry = rows.get("devices", rows).get(name)
-    if not entry:
-        raise away(f"{name} is not on this Mac's bench")
-    if entry.get("role") != "test" or entry.get("use") or entry.get("never"):
+    entry = benchrow.may(name, benchrow.LANE_ACTS[lane], lane)
+    if entry.get("role") != "test" or entry.get("use"):
         raise RuntimeError(f"{name} is not a test device, so no capture build goes on it")
     if platform == "tvos" or platform == entry.get("platform"):
         return entry
@@ -797,7 +793,8 @@ class DeviceLane(Native):
 
     def open(self):
         from mac import devlease
-        self.ad, entry = Devicectl(), test_device(self.device, self.platform)     # the owner's own phone is refused here
+        # The owner's own phone is refused here.
+        self.ad, entry = Devicectl(), test_device(self.device, self.platform, "ipad" if self.platform == "ipados" else "ios")
         self.udid = entry["udid"]
         self.lease = devlease.hold([self.device], task="screen pictures", wait=0)
         try:
@@ -940,19 +937,17 @@ class PadLane(DeviceLane):
         return f"the iPad is lying {how}; turn it to take this one"
 
 
-BENCH_FILE = Path.home() / ".device-bench.json"
 # The only things the Duo is ever asked. It is the owner's own phone.
 DUO_VERBS = (("install", "app"), ("process", "launch"), ("process", "terminate"), ("capture", "screenshot"),
              ("info", "processes"), ("info", "displays"))
 
 
-def duo_row(path=None):
-    """The app-only phone's row of this Mac's own bench. Only the owner's file says what may run on it."""
-    data = json.loads(Path(path or BENCH_FILE).read_text())
-    for name, row in data.get("devices", data).items():
-        if name == "duo" and row.get("use") == "app-only":
-            return row
-    raise RuntimeError("this Mac's bench names no app-only `duo`")
+def duo_row():
+    """The app-only phone's row of this Mac's own bench, inside the owner's loan. Only the owner's file says what may run on it."""
+    row = benchrow.may("duo", benchrow.LANE_ACTS["duo"], "duo")
+    if row.get("use") != "app-only":
+        raise away("this Mac's bench names no app-only `duo`")
+    return row
 
 
 def unlisted(row, build):
@@ -960,7 +955,7 @@ def unlisted(row, build):
     own id does not allow it."""
     if build.endswith(".shots") and build in row.get("apps", []):
         return None
-    return f"{build} is not in `apps` of `duo` in ~/.device-bench.json. Only the owner adds it"
+    return f"{build} is not in `apps` of `duo` on this Mac's bench. Only the owner adds it"
 
 
 def active_display(said):
@@ -1133,6 +1128,7 @@ class TvLane(DeviceLane):
             import bench
             import devlease
             self.ad = apple_device
+            benchrow.may(self.device, benchrow.LANE_ACTS["tvos"], "tvos")
             entry = bench.require(self.device, platforms=(self.platform,))     # an owner's personal device is refused here
             if entry.get("role") != "test":
                 raise RuntimeError(f"{self.device} is not a test device, so no capture build goes on it")

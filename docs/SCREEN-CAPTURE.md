@@ -164,8 +164,18 @@ One command, in a checkout of the app at the commit to picture (the default bran
 
 ```bash
 python3 SHOTS devices                     # iPhone, iPad, Mac, Apple TV, Android, Roku: whatever is attached and owed
-python3 SHOTS devices --lane duo          # the Duo, only when named and the owner has set it down
+python3 SHOTS lend duo --minutes 60       # only after the owner said the Duo is set down
+python3 SHOTS devices --lane duo          # the Duo, only when named and lent
 ```
+
+**One gate for every device** (`shots/benchrow.py`, the only code of the engine that reads the bench). Before a lane sends a
+device anything, its row must pass. `never: true` or the role `owner-personal-never-touch` refuses it always, in the file in
+force or in this Mac's own, under its name or another for the same serial or address. `use: app-only` passes only the Duo's
+lane, and `owner-watches` only inside a loan (`shots.py lend duo --minutes 60`, 240 at most, `--end` takes it back); the
+Mac's own row needs none. A job on the row that the lane's acts would disturb refuses it, and the reason names the job.
+
+**In use now.** An Android phone with its screen on and an app in front that is not its launcher, or anything playing on an
+Android device, a television, or the Roku, is left alone: "somebody is using it". iOS cannot be asked.
 
 A device that is away, locked, or leased is skipped, with the reason, and uses up no try. Pictures taken from a checkout
 that is ahead of the default branch are kept here and not published.
@@ -300,7 +310,7 @@ its own. `shots/windows.ps1` photographs that window alone (`PrintWindow`) and r
   refuses one that holds a `never_built` word or does not name that folder.
 - **On GitHub** a workflow calls `reusable-shots-windows.yml`; the machine is made for the job.
 - **On a PC of the bench**, from the Mac: `WIN_HOST` and `WIN_KEY`, or `ssh` and `key` on `windows` in
-  `~/.device-bench.json`. It is a person's PC, so it is leased, screened like any real device, and left as it was found: the
+  `~/.device-bench.json`; a PC named by `WIN_HOST` needs a row too. It is a person's PC, so it is leased, screened like any real device, and left as it was found: the
   lane's process, scheduled task, folder, and capture data are removed. It works while the PC is locked. The PC needs no .NET;
   the Mac publishes the build, or `SHOTS_WINDOWS_BUILD` names one already published.
 
