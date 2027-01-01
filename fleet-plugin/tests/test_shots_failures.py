@@ -140,7 +140,7 @@ class Builds(Case):
 
     # MEASURES (function): a second run on one app is away, and touches nothing
     # IF RED (3): stop running two; one run deletes the source the other is building from
-    # SEEN RED: fleet-plugin/scripts/shots.py: `    held = store.locked(f"{app.folder}-run", wait=0)` -> `    held = contextlib.nullcontext()`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `    held = store.locked(f"{app.folder}-run", wait=0)` -> `    held = store.locked(f"{app.folder}-other", wait=0)`
     @unittest.skipIf(os.name == "nt", "flock")
     def test_a_second_run_is_away(self):
         import fcntl
