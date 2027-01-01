@@ -1,11 +1,12 @@
-"""`shots.py bench`: take what a bench iPhone owes, by itself. It runs only from 9 AM to 9 PM Mountain while the Mac runner
+"""`shots.py bench`: take what the bench iPhone, iPad, and other test devices owe, by itself. It runs only from 9 AM to 9 PM Mountain while the Mac runner
 is on and the Mac has room, and it leaves within seconds when any of those is not so. A device leased elsewhere is a skip.
 
-~/.humanshaped/shots/bench.json: {"apps": ["owner/repo"], "device": "iphone"}. When the owner allows a night, add
+~/.humanshaped/shots/bench.json: {"apps": ["owner/repo"], "devices": ["ios", "ipad"]} (those two when not said; also mac,
+android, androidtv, roku, tvos). The owner's own Duo is never taken by this job, whatever the file says. When the owner allows a night, add
 "any_hour_until": "2027-01-02T09:00:00-07:00": the hours are not checked before that moment, and are again after it,
 with nothing to undo. Everything else still holds. The job works in clones of its own under
-~/.humanshaped/shots/src, never in a checkout anyone works in, and builds nothing here: the capture build is the one the
-app's GitHub job made for the same commit."""
+~/.humanshaped/shots/src, never in a checkout anyone works in. The iPhone and iPad use the capture build the app's GitHub
+job made for the same commit when there is one, and otherwise build it here, through the Mac's one build slot."""
 from __future__ import annotations
 
 import contextlib
@@ -25,6 +26,11 @@ from shots import store
 LABEL = "org.humanshaped.shots"
 ZONE, OPENS, CLOSES, SWAP_GB = "America/Denver", 9, 21, 6.0
 ARTIFACT = "shots-ios"
+LANES = ("ios", "ipad", "mac", "tvos", "android", "androidtv", "roku")      # never duo: it is the owner's own phone
+
+
+def lanes_wanted(wanted):
+    return [lane for lane in wanted.get("devices") or ("ios", "ipad") if lane in LANES]
 
 
 def say(line):
@@ -139,25 +145,23 @@ def main(add, remove, cli):
         return 0
     wanted = json.loads(settings.read_text())
     cli.with_pillow()
-    from shots.lanes import apple
+    lanes = lanes_wanted(wanted)
     for repo in wanted["apps"]:
         try:
             app = cli.App(clone(repo))
             store.pull(app.folder, app.url, cli.this_code(app))
-            if not cli.owed(app, store.Set(app.folder), "ios"):
+            set_ = store.Set(app.folder)
+            if not any(cli.owed(app, set_, lane) for lane in lanes):
                 say(f"{app.name}: the bench owes nothing")
                 continue
             with tempfile.TemporaryDirectory(prefix="shots-build-") as into:
                 found = build_for(repo, app.git("rev-parse", "HEAD"), into)
-                if not found:
-                    say(f"{app.name}: GitHub has no capture build for this commit yet")
-                    continue
-                os.environ["SHOTS_APP"] = str(found)
-                device = wanted.get("device", "iphone")
-                cli.run(app, "ios", max_minutes=20, make_lane=lambda root, config: apple.DeviceLane(root, config, device))
-                cli.publish(app)
+                if found:
+                    os.environ["SHOTS_APP_IOS"] = str(found)
+                for lane, said in cli.devices(app, max_minutes=20, lanes=lanes).items():
+                    say(f"{app.name} {lane}: {said}")
         except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as err:
             say(f"{repo}: {str(err)[:300]}")
         finally:
-            os.environ.pop("SHOTS_APP", None)
+            os.environ.pop("SHOTS_APP_IOS", None)
     return 0

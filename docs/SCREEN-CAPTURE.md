@@ -5,8 +5,8 @@ current set for each app. No model runs in it. `roster.py` says which pictures a
 there is no second list.
 
 **Built now:** the web at 375 and 1440 wide and TV web (pages, views, and dialogs), and Apple's native
-screens: iPhone, iPad, and iPhone Duo in GitHub's simulators, the Mac app on GitHub's Mac, and a bench
-iPhone; Android phones, tablets, and TVs (below); Apple TV and Roku on a bench one (below); and Windows (below). Watches
+screens: iPhone, iPad, and iPhone Duo in GitHub's simulators and on the bench's real ones, the Mac app on GitHub's Mac or on
+this Mac; Android phones, tablets, and TVs (below); Apple TV and Roku on a bench one (below); and Windows (below). Watches
 and the audit are not built: their screens are listed in an app's `owed` or `cannot`, and `status` says so.
 
 ## Use it
@@ -15,6 +15,7 @@ and the audit are not built: their screens are listed in an app's `owed` or `can
 python3 SHOTS setup            # once: Pillow, and the private words it refuses
 python3 SHOTS check            # every screen has a route, or says why not
 python3 SHOTS run --lane web   # take what the code changed (also android, androidtv, roku)
+python3 SHOTS devices          # everything owed, on every device attached here
 python3 SHOTS status --why     # current, stale, refused, never; for each device
 python3 SHOTS sheet "view ledger"
 python3 SHOTS pull | publish
@@ -114,6 +115,9 @@ ends `cancelled`, not failed, and the Macs that came go on. Each Mac that ends l
 (`shots.py came`): one that came and failed turns the run red. `shots.py status --why` gives a missing Mac as the reason
 its pictures are still owed.
 
+**An unchanged picture.** The old file stays only when not one pixel of the new one differs by more than noise. A small
+mark is less than half a percent of a screen, and a share of pixels once kept old pixels under new code.
+
 **Two looks at a screen.** The first photographs it as soon as two frames match, and its words are read while the
 next screen opens. One that lacks its words, or still moves, gets a second, patient look, which waits up to 25 seconds.
 Both are judged by the same rules. A run ends by saying where its time went and how many screens an hour it kept;
@@ -124,9 +128,9 @@ there (`quiet`), and never on the owner's Mac. A simulator that stops answering 
 Two in a row end that machine's part.
 
 **The bench.** `shots.py bench --install` asks every 30 minutes, from 9 AM to 9 PM Mountain, only while
-`mac-runner` is on and the Mac has room. It retakes iPhone pictures that came from a simulator, on the
-test iPhone under its lease, from the capture build GitHub made. `~/.humanshaped/shots/bench.json` names
-the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes it.
+`mac-runner` is on and the Mac has room. It does what `shots.py devices` does, for the test iPhone and iPad.
+`~/.humanshaped/shots/bench.json` names the apps and may name more lanes:
+`{"apps": ["owner/repo"], "devices": ["ios", "ipad", "mac", "android"]}`. It never takes the Duo. `--uninstall` removes it.
 
 ## Rules
 
@@ -153,6 +157,46 @@ the apps: `{"apps": ["owner/repo"], "device": "iphone"}`. `--uninstall` removes 
   adds to what earlier runs took, and the newest run's artifacts hold all of it. Each job ends by naming what is still missing
   (`shots.py left`). A failed screen waits an hour, then a day, and is given up after three tries. GitHub drops a cache nobody
   has read for seven days.
+
+## The devices on this desk
+
+One command, in a checkout of the app at the commit to picture (the default branch, so the pictures are published):
+
+```bash
+python3 SHOTS devices                     # iPhone, iPad, Mac, Apple TV, Android, Roku: whatever is attached and owed
+python3 SHOTS devices --lane duo          # the Duo, only when named and the owner has set it down
+```
+
+A device that is away, locked, or leased is skipped, with the reason, and uses up no try. Pictures taken from a checkout
+that is ahead of the default branch are kept here and not published.
+
+- **Lanes.** `ios` (bench `iphone`), `ipad`, `duo`, and `mac`. The iPhone and iPad lanes ask `devicectl` themselves and read
+  `~/.device-bench.json`, so an app needs none of the template's device tools for them. Only a row with the role `test`
+  takes a capture build there.
+- **The iPad is taken as it lies.** Nothing turns it from here, so one pass gives `iPad sideways` and another, after it is
+  stood up, gives `iPad`. The other is left owed.
+- **A real device retakes a simulator's picture once,** on the iPhone, iPad, and Duo.
+- **Tries are counted apart.** What a real device refuses is kept under `bench` in the manifest and takes none of the three
+  tries a simulator has. Screens that can show another person are left to simulators before anything opens.
+- **The build** comes from `SHOTS_APP` (or `SHOTS_APP_IOS`, `SHOTS_APP_MAC`) when given. Otherwise, while `mac-runner
+  status` says On, it is built here: a throwaway copy of HEAD under `~/.humanshaped/shots/build/APP/`, one build at a time
+  through `mac/devlease.py build`, for a device and never a simulator, and proven as any other. The copy is marked
+  `SHOTS_COPY=1`, for a `prepare` script that refuses to rewrite a person's checkout. Android is built the same way. When
+  the Mac is not lent, an app GitHub made is needed, as before.
+- **The Mac app** is opened behind what the owner is doing (`open -g`), photographed by its window's id, never the screen or
+  a region, and quit after each screen.
+
+**The iPhone Duo is the owner's own phone.** Its row is `use: app-only` with an `apps` list, and only the owner changes it.
+
+- The capture build's own id, ending `.shots`, must be in that list. Listing the app's id does not allow it.
+- The lane asks the phone for six things only: install, open our build, screenshot the lit display, list processes, list
+  displays, and stop the one process it opened.
+- Only the pose the phone is in can be taken, since the hinge cannot be set from here. The other is left owed.
+- A frame is kept only while our process is still running, the phone has not turned, folded, or gone dark, and the screen's
+  own words are on it. Otherwise the frame is deleted and the run ends. A frame with the screen's words and a name the app
+  does not know is deleted, and the run goes on. A run that ended on a screen is tried again with the others first.
+- iOS cannot say which app is in front. A notification or another app over ours can only be caught by its words, so take
+  the Duo when it is set down and not in use. A text field brings up the keyboard, whose suggestions are the owner's.
 
 ## Apple TV
 
@@ -257,7 +301,8 @@ other people's may not. So a bench lane takes only the app's own screens, from t
   decides over the name: true for a sheet the app draws itself, false for a screen with other people's content.
 - A screen whose own declaration puts a system sheet up (share, document or contact picker, Safari, mail, print) is left
   to simulators, whatever it is named and whatever its route says.
-- A picture with a word only the system writes, or a name that is nowhere in the app's code and invented data, is refused.
+- A picture with a word only the system writes, or a name that is nowhere in the app's code, invented data (its fixtures,
+  `Shots/` folders, and `#if SHOTS` files), and the data the capture build ships, is refused. Dates are not names.
 - A system prompt's picture is deleted, and the bench iPhone takes no more; the capture build is removed, which takes the
   prompt down.
 - The words read off a refused screen are not kept in `manifest.json`, and publishing cuts them from reasons already there.
@@ -265,4 +310,4 @@ other people's may not. So a bench lane takes only the app's own screens, from t
 - Publishing drops a real device's picture that was not screened.
 
 iOS gives no way to ask what else is on the screen, so there the name, the words, and the route are the whole check. A
-lane that is neither a bench lane nor made for the run (the owner's Mac) takes nothing.
+lane that is neither a bench lane nor made for the run takes nothing. The Mac here is a bench lane: one window, screened.

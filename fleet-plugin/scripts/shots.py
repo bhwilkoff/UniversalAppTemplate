@@ -5,7 +5,7 @@
     shots.py check [--base REF]             every screen of the roster has a route, or exit 1
     shots.py before --base REF              the screens this commit changed, as REF drew them, taken on this system
     shots.py plan [--lane L] [--json]       what is owed and why. Changes nothing
-    shots.py run --lane web|sim|mac|ios|tvos|android|androidtv|roku|windows [--only NAME] [--max-minutes 20] [--again]
+    shots.py run --lane web|sim|mac|ios|ipad|duo|tvos|android|androidtv|roku|windows [--only NAME] [--max-minutes 20] [--again]
                  [--since REF] [--kind iPad]     only the screens this branch changed, of one kind
     shots.py kinds --since REF              the Apple devices a branch's screens need, as a list for a job's matrix
     shots.py add --from DIR [--from DIR]    file a branch run's downloaded pictures with this computer's set
@@ -14,7 +14,8 @@
     shots.py came --asked N --said DIR      after the Mac jobs: exit 1 when one that came failed; one that never came is only noted
     shots.py due --lane L                   how many pictures a run of the lane would take now
     shots.py left --since REF [--lane L] [--kind iPad]   the screens this branch changed that still have no picture, and why
-    shots.py build --lane sim|mac|ios|tvos      the capture build a lane opens, proven; prints where it is (on GitHub)
+    shots.py build --lane sim|mac|ios|tvos      the capture build a lane opens, proven; prints where it is
+    shots.py devices [--lane ios,ipad,duo]  everything owed on every device here; the Duo only when named
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
     shots.py looked SCREEN                  a television's picture was looked at and shows only the app: it may be published
     shots.py status [--why]                 current, stale, refused, and never, for each device
@@ -58,6 +59,8 @@ LANES = {"web": ("web, 375 wide", "web, 1440 wide", "TV web"),
          "sim": ("iPhone", "iPhone sideways", "iPad", "iPad sideways", "Duo closed", "Duo open"),
          "mac": ("Mac",),
          "ios": ("iPhone", "iPhone sideways"),
+         "ipad": ("iPad", "iPad sideways"),
+         "duo": ("Duo closed", "Duo open"),
          "tvos": ("Apple TV",)}
 LANES.update(android.SHAPES)
 LANES.update(roku.SHAPES)
@@ -137,7 +140,15 @@ class App:
         return f"{pair['look']}.{routes.mark(found) if found else '-'}.{version}.{ENGINE}"
 
     def public(self):
-        return "\n".join(self.files.values())
+        """The app's own committed words: its code, and the fixtures a capture build is made with. The invented people live
+        in the fixtures, which are `#if SHOTS` and so are cut from the code a survey reads."""
+        named = [f for kind in ("apple", "android", "windows") for f in self.config.get("app", {}).get(kind, {}).get("fixtures", [])]
+        # Also what a survey never reads: the capture build's own folders (`Shots/`, `src/shots/`) and `#if SHOTS` files.
+        listed = self.git("ls-files").splitlines()
+        named += [f for f in listed if re.search(r"(?:^|/)shots/[^.]*.*\.(?:swift|kt|kts|json|xml)$", f, re.I) and not f.startswith("tools/")]
+        named += self.git("grep", "-l", "-w", "SHOTS", "HEAD", "--", "*.swift").replace("HEAD:", "").splitlines()
+        invented = [self.git("show", f"HEAD:{f}") for f in dict.fromkeys(named)] + [json.dumps(self.config.get("fixture", {}))]
+        return "\n".join([*self.files.values(), *invented])
 
 
 def earlier(app, base, max_minutes=18, make_lane=None):
@@ -232,7 +243,8 @@ def standing(app, set_):
         why = ""
         if state != "current":
             gap = routes.without(app.config, surface, shape)
-            last = (set_.get(surface, shape) or {}).get("try")
+            row = set_.get(surface, shape) or {}
+            last = row.get("try") or row.get("bench")
             if gap and gap[0] == "cannot":
                 why = f"cannot: {gap[1]}"
             elif gap:
@@ -308,6 +320,9 @@ def share(app, set_, lane, worker, tried=(), now=None, used=()):
     return next(parts[other] for other in ((k + step - 1) % n + 1 for step in range(1, n)) if parts[other])[-HELP:]
 
 
+BENCH_APPLE = ("ios", "ipad", "duo")
+
+
 def owed(app, set_, lane, only=None, again=False, shape_only=None):
     out = []
     for pair in app.pairs:
@@ -319,9 +334,16 @@ def owed(app, set_, lane, only=None, again=False, shape_only=None):
         if shape not in LANES[lane] or (only and only.lower() != surface.lower()) or not routes.route(app.config, surface, shape):
             continue
         key = app.key(pair)
+        here = not os.environ.get("GITHUB_ACTIONS")
+        bench = lane in BENCH_APPLE or here and (lane in android.SHAPES or lane == "mac")      # its own count of tries
         # A real device's picture is better than a simulator's, so the bench takes those again, once.
-        real = (lane == "ios" or lane in android.SHAPES and not os.environ.get("GITHUB_ACTIONS")) and set_.state(surface, shape, key) == "current" and (set_.get(surface, shape) or {}).get("source", "").startswith("GitHub")
-        if set_.due(surface, shape, key) or real or (again and set_.state(surface, shape, key) != "current"):
+        real = bench and lane != "mac" and set_.state(surface, shape, key) == "current" and (set_.get(surface, shape) or {}).get("source", "").startswith("GitHub")
+        # A real device keeps its own count of tries: what it could not take says nothing about a simulator, and the other way.
+        if bench:
+            want = (set_.state(surface, shape, key) != "current" or real) and set_.bench_due(surface, shape, key)
+            if want or (again and set_.state(surface, shape, key) != "current"):
+                out.append(pair)
+        elif set_.due(surface, shape, key) or (again and set_.state(surface, shape, key) != "current"):
             out.append(pair)
     return sorted(out, key=lambda p: LANES[lane].index(p["shape"]))        # one device after another: starting one takes minutes
 
@@ -379,7 +401,6 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             from shots.lanes import apple
             make_lane = apple.LANES[lane]
     tally, tried = collections.Counter(), set()
-    end = time.time() + max_minutes * 60
     began = time.time()
     try:
         opened = make_lane(app.root, app.config)
@@ -402,16 +423,29 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
         taker = opened.__enter__()
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
-        if lane not in ("ios", "tvos") and not getattr(err, "away", False):
+        if lane not in (*BENCH_APPLE, "tvos") and not getattr(err, "away", False):
             count = broke.get("count", 0) + 1 if broke.get("commit") == commit else 1
             set_.manifest.setdefault("lanes", {})[lane] = {"count": count, "time": time.time(), "commit": commit,
                                                            "reason": verify.flat(str(err))[:300]}
             set_.save()
         raise
+    end = time.time() + max_minutes * 60       # the minutes are for pictures: a build here can take several by itself
     try:
         set_.manifest.get("lanes", {}).pop(lane, None)
         print(f"the {lane} lane opened in {time.time() - began:.0f}s")
-        control(app, taker, todo, lane)
+        takes = getattr(taker, "takes", None)
+        if takes:       # only what the device is physically set up for; the rest stays owed, with no try used
+            for shape, why in sorted({(p["shape"], takes(p["shape"])) for p in todo if takes(p["shape"])}):
+                print(f"owed  {sum(p['shape'] == shape for p in todo)} pictures of {shape}: {why}", flush=True)
+            todo = [p for p in todo if not takes(p["shape"])]
+        if todo:
+            try:
+                control(app, taker, todo, lane)
+            except Exception:
+                if getattr(taker, "spoiled", None):     # noted, so that the next run starts with another screen
+                    set_.failed(todo[0]["surface"], todo[0]["shape"], app.key(todo[0]), taker.spoiled, real=True)
+                    set_.save()
+                raise
         while todo:
             for kind, screens in itertools.groupby(todo, key=lambda p: device(p["shape"])):
                 used.add(kind)
@@ -439,6 +473,16 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
 
 
 TROUBLE = (RuntimeError, TimeoutError, ValueError, subprocess.SubprocessError)
+
+
+# Refusals of a frame that still showed the screen asked for (its words were on it): on the owner's phone the frame is deleted
+# and the run goes on. Any other refusal means it may not be ours, and the run ends.
+OURS = ("it shows a name that is not", "same as ", "error on screen", "blank")
+
+
+class Worn(RuntimeError):
+    """This device takes no more pictures in this run."""
+    stuck = over = True
 
 
 def surface_of(pair):
@@ -482,7 +526,7 @@ def capture(app, set_, taker, todo, commit, end, tally):
 
     def refuse(pair, reason, picture, took):
         surface, shape = pair["surface"], pair["shape"]
-        set_.failed(surface, shape, app.key(pair), reason)
+        set_.failed(surface, shape, app.key(pair), reason, real=bench)
         kept_aside = os.environ.get("SHOTS_REFUSED")        # to look at why; never published
         if kept_aside and reason != "private" and picture and Path(picture).is_file():
             Path(kept_aside).mkdir(parents=True, exist_ok=True)
@@ -498,7 +542,9 @@ def capture(app, set_, taker, todo, commit, end, tally):
             webp = Path(picture).with_suffix(".webp")
             im.convert("RGB").save(webp, "WEBP", quality=88)
         old = set_.get(surface, shape)
-        if old and old.get("file") and (app.folder / old["file"]).is_file() and verify.same(app.folder / old["file"], webp) >= verify.SETTLED \
+        # The old file stays only when not one part of the picture changed. A new tile color and a symbol are under half a percent
+        # of it, and a share that large once kept the old pixels under the new code's key (CentMemo, January 1, 2027).
+        if old and old.get("file") and (app.folder / old["file"]).is_file() and verify.same(app.folder / old["file"], webp) == 1.0 \
                 and old.get("words") == verify.flat(words):
             set_.moved(surface, shape, key, commit)
         else:
@@ -511,7 +557,9 @@ def capture(app, set_, taker, todo, commit, end, tally):
         set_.save()
 
     patient, over = list(todo), None
-    if hasattr(taker, "snap"):
+    personal = getattr(taker, "personal", False)        # the owner's phone: one patient look, and stop at the first doubt
+    quick = hasattr(taker, "snap") and not personal
+    if quick:
         patient, waiting = [], collections.deque()
 
         def answer():
@@ -554,7 +602,7 @@ def capture(app, set_, taker, todo, commit, end, tally):
             return
         found, started = route(pair), time.time()
         stuck = False
-        for _ in range(1 if hasattr(taker, "snap") else 2):         # two looks at each screen, whichever way the first was
+        for _ in range(1 if quick or personal else 2):         # two looks at each screen, whichever way the first was
             picture = None
             try:
                 picture, words, errors, moving = taker.take(pair["surface"], found["how"], pair["shape"], found["expect"])
@@ -565,6 +613,13 @@ def capture(app, set_, taker, todo, commit, end, tally):
                 picture, reason, stuck = None, unopened(err), getattr(err, "stuck", False)
             if not reason or reason == "private":
                 break
+        if personal and reason:
+            if picture:
+                Path(picture).unlink(missing_ok=True)
+            refuse(pair, reason, None, time.time() - started)
+            if not reason.startswith(OURS):
+                raise Worn(f"the Duo is left alone from here: {reason}")
+            continue
         if stuck:
             print(f"left     {surface_of(pair)}: {reason}", flush=True)
         elif reason:
@@ -775,10 +830,77 @@ def publish(app):
     print(f"Published {made[:10]} to the screens branch of {app.name}.")
 
 
+# What can be on this desk, and what an app must ship for a lane to be worth opening.
+HERE_LANES = (("ios", "apple"), ("ipad", "apple"), ("duo", "apple"), ("mac", "apple"), ("tvos", "apple"),
+              ("android", "android"), ("androidtv", "android"), ("roku", "roku"))
+ATTACHED = {"ios": "iphone", "ipad": "ipad", "duo": "duo", "tvos": "atv"}
+
+
+def apple_away(names):
+    """{bench name: why it cannot be had} for the Apple devices asked about, from `devicectl list devices`."""
+    bench = Path.home() / ".device-bench.json"
+    rows = json.loads(bench.read_text()).get("devices", {}) if bench.is_file() else {}
+    with tempfile.TemporaryDirectory() as temp:
+        said = Path(temp) / "devices.json"
+        subprocess.run(["xcrun", "devicectl", "list", "devices", "-j", str(said)], capture_output=True, timeout=60)
+        found = json.loads(said.read_text())["result"]["devices"] if said.is_file() else []
+    return reachable(names, rows, found)
+
+
+def reachable(names, rows, found):
+    up = {d.get("hardwareProperties", {}).get("udid") for d in found
+          if d.get("connectionProperties", {}).get("tunnelState") != "unavailable"}
+    out = {}
+    for name in names:
+        if name not in rows:
+            out[name] = "it is not on this Mac's bench"
+        elif rows[name].get("udid") not in up:
+            out[name] = "it is away (devicectl does not reach it)"
+    return out
+
+
+def devices(app, max_minutes=20, lanes=None, make_lane=None, away=None, send=True):
+    """Take everything owed on every device here. A lane that cannot be had is skipped with its reason. The Duo is the
+    owner's own phone, so it is taken only when named (`--lane duo`). -> {lane: said}"""
+    set_ = store.Set(app.folder)
+    wanted = [lane for lane, needs in HERE_LANES if (lane != "duo" if lanes is None else lane in lanes)
+              and needs in app.config.get("app", {}) and owed(app, set_, lane)]
+    names = {ATTACHED[lane] for lane in wanted if lane in ATTACHED}
+    away = (apple_away(names) if names else {}) if away is None else away
+    said, kept_all = {}, 0
+    for lane in wanted:
+        gone = away.get(ATTACHED.get(lane))
+        if gone:
+            said[lane] = f"skipped: {gone}"
+        else:
+            try:
+                kept, refused = run(app, lane, max_minutes=max_minutes, make_lane=make_lane and make_lane(lane))
+                kept_all += kept
+                left = len(owed(app, store.Set(app.folder), lane))
+                said[lane] = f"{kept} kept, {refused} refused, {left} still owed"
+            except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as err:
+                said[lane] = f"skipped: {verify.flat(str(err))[:300]}"
+        print(f"== {lane}: {said[lane]}", flush=True)
+    for lane, line in said.items():
+        print(f"{lane:10} {line}")
+    if not wanted:
+        print(f"{app.name}: nothing is owed on any device here.")
+    if send and kept_all:
+        # Nothing is published from a branch: only code the default branch holds.
+        head, default = app.git("rev-parse", "HEAD"), app.git("ls-remote", "origin", "HEAD").split()
+        app.git("fetch", "-q", "origin", "HEAD")
+        if default and subprocess.run(["git", "-C", str(app.root), "merge-base", "--is-ancestor", head, default[0]],
+                                      capture_output=True, timeout=60).returncode == 0:
+            publish(app)
+        else:
+            print("Not published: this checkout is ahead of the default branch.")
+    return said
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
-                                            "publish", "bench", "kinds", "add", "looked", "left"])
+                                            "publish", "bench", "devices", "kinds", "add", "looked", "left"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -811,6 +933,9 @@ def main(argv=None):
         if a.kind:
             app.only = {(p["surface"], p["shape"]) for p in app.pairs if device(p["shape"]) == a.kind
                         and (app.only is None or (p["surface"], p["shape"]) in app.only)}
+        if a.command == "devices":
+            devices(app, a.max_minutes, lanes=a.lane.split(",") if a.lane else None)
+            return 0
         if a.command == "kinds":
             if not a.since:
                 raise RuntimeError("name the base with --since REF")
