@@ -262,16 +262,37 @@ def said_by(xml, package):
 SCREEN_READERS = ("com.google.android.marvin.talkback", "com.android.talkback", "com.amazon.logan")
 
 
+def visible(said):
+    """The packages with a window showing on the device's own screen, from `dumpsys window windows`."""
+    shown = set()
+    for block in re.split(r"(?m)^\s*Window #\d+ ", said)[1:]:
+        own = re.search(r"mDisplayId=(\d+)", block)       # the first: the last block carries the rest of the dump
+        if own and own[1] == "0" and "isVisible=true" in block and not re.search(r" ty=(?:NAVIGATION_BAR|STATUS_BAR)", block):
+            shown.update(re.findall(r"\bpackage=([\w.]+)", block)[:1])
+    return shown
+
+
 def hub(said, ours=""):
-    """Why a device is to be left alone, or None. `said` is what `settings get secure enabled_accessibility_services`
-    printed, or None when it could not be asked. A phone with such a service does a job with it: `uiautomator` suspends
-    every accessibility service, and a new size, rotation, or app in front disturbs what it drives (a garage door would
-    not close, January 1, 2027). `ours` is the screen reader we turned on ourselves."""
+    """The job a device does through accessibility services, or None. `said` is what `settings get secure
+    enabled_accessibility_services` printed, or None when it could not be asked. `uiautomator` suspends every accessibility
+    service while it runs (a garage door would not close, January 1, 2027), so a device with one is never asked for its tree:
+    its words are read from the picture, and taps, keys, and `am start` suspend nothing. `ours` is the screen reader we turned
+    on ourselves."""
     if said is None or not said.strip():
         return "it did not say which accessibility services are on"
     on = [s for s in said.strip().split(":") if s and s != "null"]
     others = [s for s in on if not (s == ours and s.split("/")[0] in SCREEN_READERS)]
-    return f"an accessibility service is on ({', '.join(others)}), so it is doing a job and is left alone" if others else None
+    return f"an accessibility service is on ({', '.join(others)})" if others else None
+
+
+def focused(said):
+    """The window in front on the device's own screen, from `dumpsys window`. A virtual display (what a service drives) has
+    its own, which is not what a person sees."""
+    for part in said.split("Display: mDisplayId=")[1:]:
+        if re.match(r"0\b", part):
+            said = part
+            break
+    return "\n".join(re.findall(r"mCurrentFocus=.*", said))
 
 
 class Lane:
@@ -284,6 +305,7 @@ class Lane:
         self.emulator = bool(os.environ.get("GITHUB_ACTIONS"))
         self.source, self.serial, self.key, self.was, self.shape = "", None, None, None, None
         self.lease = self.ocr = None
+        self.job = self.services = None     # a bench device that does a job through accessibility services
 
     @property
     def sealed(self):
@@ -296,12 +318,16 @@ class Lane:
     def only_ours(self):
         """On a bench device: raise when the window in front is not the capture build's, the keyboard is up (it suggests the
         person's words), or another app has a window on the screen."""
-        focus = self.shell("dumpsys window | grep -E 'mCurrentFocus'")
-        if f" {self.build}/" not in focus:
+        windows = self.shell("dumpsys window")
+        if f" {self.build}/" not in focused(windows):
             raise RuntimeError("something else was in front of the app")
         if "mInputShown=true" in self.shell("dumpsys input_method | grep mInputShown"):
             raise RuntimeError("the keyboard was up")
-        if "dumped to" in self.shell("uiautomator dump /sdcard/shots-ui.xml", timeout=60):
+        if self.job:        # no tree there: the window list says whose windows show on the device's own screen
+            others = visible(self.shell("dumpsys window windows")) - {self.build, "com.android.systemui"}
+            if others:
+                raise RuntimeError(f"another app was on the screen ({', '.join(sorted(others))})")
+        elif "dumped to" in self.shell("uiautomator dump /sdcard/shots-ui.xml", timeout=60):
             xml = self.adb("exec-out", "cat", "/sdcard/shots-ui.xml", binary=True).stdout
             others = {n.get("package") for n in ElementTree.fromstring(xml).iter("node")} - {self.build, "com.android.systemui", None, ""}
             if others:
@@ -365,10 +391,19 @@ class Lane:
                 # Asked before anything else touches it. `self.serial` stays unset for a hub, so nothing is cleaned up on it.
                 asked = run(adb_path(), "-s", serial, "shell", "settings get secure enabled_accessibility_services",
                             check=False, timeout=30)
-                left = hub(None if asked.returncode else asked.stdout, os.environ.get("A11Y_WE_TURNED_ON", ""))
-                left = left or self.in_use(serial)
+                said = "" if asked.returncode else asked.stdout.strip()
+                job = hub(said, os.environ.get("A11Y_WE_TURNED_ON", ""))
+                if not said:
+                    left = job
+                elif job and sys.platform != "darwin":
+                    left = f"{job}, so its words can only be read from pictures, which takes a Mac"
+                else:
+                    left = self.in_use(serial)
                 if not left:
                     self.serial, self.key, self.lease = serial, key, lease
+                    self.job, self.services = job, said
+                    if job:
+                        print(f"{key}: {job}, so it is never asked for its tree; words are read from the pictures", flush=True)
                     return
                 why = f"{key}: {left}"
             lease.__exit__(None, None, None)
@@ -399,7 +434,7 @@ class Lane:
         if "isKeyguardShowing=true" in windows:
             return None
         home = ask("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
-        focus = re.search(r"mCurrentFocus=.*?\s([\w.]+)/", windows)
+        focus = re.search(r"mCurrentFocus=.*?\s([\w.]+)/", focused(windows))
         launcher = re.findall(r"^([\w.]+)/", home or "", re.M)
         if not focus or not launcher:
             return "it did not say what is in front"
@@ -495,6 +530,12 @@ class Lane:
                     self.shell("rm -f /sdcard/shots-ui.xml")
                     if self.shell(f"pidof {self.build}"):
                         wrong.append(f"{self.build} is still running")
+                if self.job:        # what the device is there to do is as it was
+                    if self.shell("settings get secure enabled_accessibility_services") != self.services:
+                        wrong.append("its accessibility services are not the ones it had")
+                    for name in self.services.split(":"):
+                        if name not in ("", "null") and not self.shell(f"pidof {name.split('/')[0]}"):
+                            wrong.append(f"{name.split('/')[0]} is no longer running")
                 if self.was:
                     wrong += self.put_back(self.was)
                     if not wrong:
@@ -563,7 +604,8 @@ class Lane:
             activity = self.activity()
         self.shell(f"am force-stop {self.build}")
         component = shlex.quote(f"{self.build}/{activity}")
-        said = self.shell(" ".join(["am", "start", "-W", "-n", component, *extras(values)]), timeout=60)
+        screen = ["--display", "0"] if self.job else []     # never onto the screen a service drives
+        said = self.shell(" ".join(["am", "start", "-W", *screen, "-n", component, *extras(values)]), timeout=60)
         if "Error" in said:
             raise RuntimeError(said[-200:])
 
@@ -576,7 +618,7 @@ class Lane:
 
     def nothing(self, said):
         """Why a screen gave no words, in place of "it says: nothing"."""
-        focus = self.shell("dumpsys window | grep -E 'mCurrentFocus'")
+        focus = focused(self.shell("dumpsys window"))
         if "Application Not Responding" in focus or "Application Error" in focus:
             raise Sick(f"the emulator showed an error box: {focus[-90:]}")
         if f" {self.build}/" not in focus:
@@ -586,7 +628,7 @@ class Lane:
 
     def words(self, picture):
         self.said, self.dumped = "", False
-        for _ in range(2):
+        for _ in range(0 if self.job else 2):
             said = self.said = self.shell("uiautomator dump /sdcard/shots-ui.xml 2>&1", timeout=60)
             self.dumped = "dumped to" in said
             if self.dumped:

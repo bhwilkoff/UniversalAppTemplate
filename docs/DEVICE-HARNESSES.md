@@ -576,13 +576,15 @@ not 0. At the end it force-stops the app and confirms with `pidof`.
 
 The rules:
 
-- **A device with an accessibility service on is doing a job. Leave it alone.** `uiautomator` suspends every
+- **A device with an accessibility service on is doing a job. Never run `uiautomator` on it.** `uiautomator` suspends every
   accessibility service while it runs, and a launch, a key press, a new size, or a rotation disturbs what the service
   drives. A Pixel that worked a garage door through such a service had it switched off and on all day by picture runs,
   and a command from the Home app was refused (January 1, 2027). Ask first:
   `adb shell settings get secure enabled_accessibility_services`. Anything but `null`, or no answer, means leave it.
-  - The screenshot lane skips the whole device, with the reason. Reading words by OCR would not be enough: it still
-    installs, changes the size and the status bar, and puts an app in front.
+  - The screenshot lane uses such a device and never asks it for its tree. Words are read from the pictures (on a Mac),
+    it is driven by `am start` on its own screen, and another app's window over ours is found in `dumpsys window`. At the
+    end the lane says loudly when the accessibility services or the apps that run them are not as they were. A device
+    that will not say which services are on is left alone.
   - `gtv_scenario.py` and `verify_tv_focus.sh` read the tree with `uiautomator`, so they stop.
   - `adb_run.py` stops too, unless the only service on is the app under test's own (`APP_ADB_PKG`). It never runs
     `uiautomator`.
