@@ -13,6 +13,19 @@ The shared method. `AGENTS.md` holds what is true of this app alone, and its mor
 
 `feature-shipping-discipline` has the detail. Every round is write, play, publish: values and feedback are written here, the owner plays with it on real devices, and it goes out to others.
 
+## Who does the work
+
+Sonnet runs sessions and builds. Opus designs (`fleet:designer`) and takes a bug that survived two fixes (`fleet:debugger`). Fable runs one hard task at a time (`fleet:deep`). A small model reads logs (`fleet:logs`). Hooks hold this (`fleet-plugin/models.json`).
+
+A builder's or general agent's brief has one line:
+
+- `Job: build, from <a file, #12, Decision 081, or the owner's words in quotation marks>`
+- `Job: fix, tried none` or `tried <commit or pull request>`; two tries make it the debugger's
+- `Job: mechanical, <what>`
+- `Job: research, <question>` (a general agent on Sonnet or Haiku)
+
+Nothing decided yet is a design: launch `fleet:designer` and give its plan to the builder.
+
 ## Hard rules in the code
 
 - All network calls go through one shared client, never a view.
