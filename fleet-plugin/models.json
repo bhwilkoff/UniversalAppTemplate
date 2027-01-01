@@ -1,0 +1,17 @@
+{
+  "about": "Which job goes to which model, for the model guard, the session brief, and models.py. Change a word list or a limit only with `models.py report` beside you.",
+  "job_agents": ["fleet:builder", "general-purpose", "claude"],
+  "research_agents": ["general-purpose", "claude"],
+  "research_models": ["sonnet", "haiku"],
+  "design_agents": ["fleet:designer", "fleet:deep"],
+  "opus_agents": ["fleet:designer", "fleet:debugger"],
+  "design_verbs": ["design", "redesign", "architect", "propose", "come up with", "decide"],
+  "design_followers": ["a", "an", "the", "how", "what", "which", "whether", "one", "its", "each", "our", "this", "these", "where", "when"],
+  "design_titles": ["design", "redesign", "propose", "architect"],
+  "build_starts_refused": ["build", "implement", "land", "merge", "push", "ship"],
+  "failed_fix": [
+    "survived (two|both|several|\\d) (fixes|attempts)",
+    "(two|both|three) (fixes|attempts) (have )?(failed|did not)",
+    "(third|fourth|3rd|4th) (fix|attempt)\\b"
+  ]
+}

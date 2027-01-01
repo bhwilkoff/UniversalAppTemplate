@@ -120,6 +120,24 @@ class Merge(Case):
         merged = (self.tmp / "merged").exists()
         return r.returncode, merged, r.stdout
 
+    # MEASURES (function): a decision nobody who designs has read is not merged; the owner's words or a designer's commit let it
+    # IF RED (2): fix before merging; design decisions would be written by a building model unread
+    # SEEN RED: fleet-plugin/scripts/merge.py: `left = [what for what, path, _ in unquoted if path not in touched]` -> `left = []`
+    def test_a_decision_needs_an_author_who_designs(self):
+        def attempt(entry, message):
+            more = {"pulls/7/files": [{"filename": "DECISIONS.md", "status": "modified", "patch": "@@\n+## 083 - X"}],
+                    "contents/DECISIONS.md": {"content": base64.b64encode(entry.encode()).decode()},
+                    "pulls/7/commits": [{"sha": "c1", "commit": {"message": message}}],
+                    "commits/c1": {"files": [{"filename": "DECISIONS.md"}]}}
+            return self.merge(more=more)
+        bare = "## 083 - X\n\n**Decision.** Do it.\n"
+        _, merged, out = attempt(bare, "x\n\nCo-Authored-By: Claude Sonnet 5 <a@b>")
+        self.assertFalse(merged, out)
+        self.assertIn("entry 083", out)
+        self.assertTrue(attempt(bare, "x\n\nCo-Authored-By: Claude Opus 5.6 <a@b>")[1])
+        quoted = bare + '**Why**: the owner, January 1, 2027: "always choose the right model"\n'
+        self.assertTrue(attempt(quoted, "x\n\nCo-Authored-By: Claude Sonnet 5 <a@b>")[1])
+
     # MEASURES (function): a failed, unfinished, not yet started, or held pull request stays open, and the reason is said
     # IF RED (1): pull the plugin release; broken code reaches main through the tool meant to stop it
     # SEEN RED: fleet-plugin/scripts/merge.py: `why = waiting(repo, pr, dt.datetime.now(dt.timezone.utc), a.fixes, older)` -> `why = None`

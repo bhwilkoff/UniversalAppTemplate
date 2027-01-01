@@ -313,6 +313,53 @@ def publish_after(repo, number):
         print(f"pending: could not publish ({err}). Run `python3 {fresh.__file__} publish`")
 
 
+ENTRY = re.compile(r"^\+## (\d{3})\b", re.M)
+PLAN = re.compile(r"^docs/(?:.*/)?[^/]*PLAN[^/]*\.md$")
+DESIGNED = re.compile(r"^Co-Authored-By:.*\bClaude (?:Opus|Fable)\b", re.I | re.M)
+QUOTE = re.compile(r'["\u201c]([^"\u201c\u201d]+)["\u201d]')
+DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b|\b(?:January|February|March|April|May|June|July|August|September|October|"
+                  r"November|December) \d{1,2},? 20\d\d\b")
+
+
+def owners_words(text):
+    """A dated quotation of four words or more, beside the word owner."""
+    flat = " ".join(text.split())
+    return bool(DATE.search(flat)) and "owner" in flat.lower() and any(len(q.split()) >= 4 for q in QUOTE.findall(flat))
+
+
+def undesigned(repo, pr):
+    """Why a decision or a plan nobody who designs has read holds the merge, or None."""
+    if common.guards_off():
+        return None
+    head = pr.get("head") or {}
+    if ((pr.get("user") or {}).get("type") == "Bot"
+            or (head.get("ref") == "fleet/template-sync" and (head.get("repo") or {}).get("full_name") == repo)):
+        return None
+    new = []                                          # (what, its path, its text)
+    for f in changed_files(repo, pr):
+        name = f["filename"]
+        numbers = ENTRY.findall(f.get("patch") or "") if name == "DECISIONS.md" else []
+        if numbers:
+            text = record(repo, head.get("sha") or "", name)
+            for number in numbers:
+                found = re.search(rf"^## {number}\b.*?(?=^## \d|\Z)", text, re.M | re.S)
+                new.append((f"entry {number}", name, found[0] if found else ""))
+        elif PLAN.match(name) and f.get("status") == "added":
+            new.append((name, name, record(repo, head.get("sha") or "", name)))
+    unquoted = [n for n in new if not owners_words(n[2])]
+    if not unquoted:
+        return None
+    touched = set()
+    for c in pages(f"repos/{repo}/pulls/{pr['number']}/commits"):
+        if DESIGNED.search(c["commit"]["message"]):
+            touched |= {f["filename"] for f in pages(f"repos/{repo}/commits/{c['sha']}", "files")}
+    left = [what for what, path, _ in unquoted if path not in touched]
+    if left:
+        return (f"nobody who designs has read {', '.join(left)}. Launch fleet:designer to read it and commit what "
+                "it changes, or quote the owner's words with their date in it")
+    return None
+
+
 def unread_skills(repo, pr, older=None):
     """Why the skills or the screens hold the pull request, or None. A table that cannot be read stops no merge."""
     if common.guards_off():
@@ -391,7 +438,7 @@ def waiting(repo, pr, now, fixes=(), older=None):
         return (f"{base} is red: {', '.join(r['name'] for r in blocking)} ({', '.join(r['url'] for r in blocking)}). "
                 "Fix that first; a pull request that passes the same workflow may merge. If this one fixes a "
                 f'workflow no pull request runs, merge it with --fixes "{blocking[0]["name"]}"')
-    return unread_skills(repo, pr, older)
+    return undesigned(repo, pr) or unread_skills(repo, pr, older)
 
 
 def for_pr(argv):
