@@ -98,7 +98,11 @@ esac
     # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        if re.match(r"0\b", part):` -> `        if True:`
     def test_the_driven_screen_is_not_the_phones(self):
         lane, _ = self.find(AGENT)
-        self.assertIsNone(lane.only_ours())
+        try:
+            said = lane.only_ours()
+        except RuntimeError as err:
+            said = str(err)
+        self.assertIsNone(said)
 
     # MEASURES (function): a run that ends with the phone's service no longer running says so
     # IF RED (2): fix it; what the phone is there to do could be broken with nobody told
