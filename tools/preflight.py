@@ -959,6 +959,13 @@ def run(root, base=None, everything=False, listing=False) -> int:
         for finding in findings:
             print(f"  - {finding}")
         return 1
+    lease = load_devlease(root)
+    bare = lease.unguarded_keychain(root) if hasattr(lease, "unguarded_keychain") else []
+    if bare:
+        print("A test run could raise a keychain dialog on a Mac:")
+        for name in bare:
+            print(f"  - {name} {lease.KEYCHAIN_FIX}")
+        return 1
     others = git(root, "ls-files", "-z", "--others", "--exclude-standard", check=True)
     others = [p for p in others.split("\0") if p]
     if others:
