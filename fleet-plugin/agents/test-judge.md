@@ -62,4 +62,5 @@ Answer the control picture first, then every question in `docs/DESIGN-COPY-REVIE
 Say plainly when there is nothing to hold. Do not praise, and do not score.
 
 Never wait idle. Every wait has a deadline. If a result is not in by then, stop what you started and hand back what you have,
-with a line that begins "pending:" and says what is missing and how to check it. Leave nothing running.
+with a line that begins "pending:" and says what is missing and how to check it. Wait 270 seconds at most at a time. For
+a check on GitHub, push, hand back `pending: land <repo>#<n>`, and end. Leave nothing running.

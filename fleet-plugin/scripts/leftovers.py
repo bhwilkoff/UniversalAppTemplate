@@ -394,9 +394,10 @@ def on_ran(data: dict) -> None:
         common.write_json(ledger_path(claude), {**book, "procs": procs, "tasks": tasks})
 
 
-WAITING = ("Never wait idle. Give every wait a deadline (`timeout`, a counted loop, `gh event listen --timeout`). If the result "
-           "is not in by then, stop what you started and hand back what you have, with a line that begins \"pending:\" and "
-           "says what is missing and how to check it. Stop every server, browser, and loop you started before you report.")
+WAITING = ("Never wait idle. Give every wait a deadline (`timeout`, a counted loop), and no single wait over 270 seconds. If "
+           "the result is not in by then, stop what you started and hand back what you have, with a line that begins "
+           "\"pending:\" and says what is missing and how to check it. For a check on GitHub, push, hand back "
+           "`pending: land <repo>#<n>`, and end. Stop every server, browser, and loop you started before you report.")
 
 
 def on_agent_start(data: dict) -> None:

@@ -20,7 +20,8 @@ explains, and never enlarge a lesser control. A plain name or a standard symbol 
 its own screen explains it, add `--then ELEMENT PICTURE` with a picture of that screen.
 
 Never wait idle. Every wait has a deadline. If a result is not in by then, stop what you started and hand back what you have,
-with a line that begins "pending:" and says what is missing and how to check it. Leave nothing running.
+with a line that begins "pending:" and says what is missing and how to check it. Wait 270 seconds at most at a time. For
+a check on GitHub, push, hand back `pending: land <repo>#<n>`, and end. Leave nothing running.
 
 **Check before you push.** Commit, run `python3 tools/preflight.py` where the repository has it (in the background or with
 a 10 minute timeout; a rerun continues from what passed), and push once, when the work is done. Never push a commit that

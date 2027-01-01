@@ -373,11 +373,12 @@ class Endings(Session):
 
     # MEASURES (feature): every agent is told to hand back what is pending instead of waiting
     # IF RED (2): fix; agents would sit waiting for hours again
-    # SEEN RED: fleet-plugin/scripts/leftovers.py: `"is not in by then, stop what you started and hand back what you have, with a line that begins \"pending:\" and "` -> `"is not in by then, wait. "`
+    # SEEN RED: fleet-plugin/scripts/leftovers.py: `WAITING = ("Never wait idle. ` -> `WAITING = ("`
     def test_every_agent_is_told_not_to_wait_idle(self):
         said = json.loads(self.hook("--agent-start", agent_id="a1"))["hookSpecificOutput"]
         self.assertEqual(said["hookEventName"], "SubagentStart")
         self.assertIn("pending:", said["additionalContext"])
+        self.assertIn("Never wait idle", said["additionalContext"])
         for path in (PLUGIN / "agents").glob("*.md"):
             self.assertIn("pending:", path.read_text(), path.name)
 
