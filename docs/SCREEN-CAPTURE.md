@@ -191,6 +191,11 @@ that is ahead of the default branch are kept here and not published.
   Development identity when this Mac has one, so its own folder (`~/Library/Containers/<id>.shots`) stays its own from one
   run to the next. The lane asks macOS whether it may record the screen without prompting, and is away when it may not. A
   capture build that comes to the front is stopped, and no more screens are opened.
+  **Where a firewall asks about a new app (LuLu, Little Snitch), nothing is opened here,** because the first run left a
+  LuLu alert on the owner's screen. The one exception is an app with `"mac_offline": true` under `app.apple` in
+  `tools/shots.json`: its build is signed with no network. Set it only where every Mac screen comes whole from what the
+  build ships; without the network Ear Drama shows "Tonight could not load", and that passed the screen's checks. GitHub's
+  Mac takes the rest.
 
 **The iPhone Duo is the owner's own phone.** Its row is `use: app-only` with an `apps` list, and only the owner changes it.
 

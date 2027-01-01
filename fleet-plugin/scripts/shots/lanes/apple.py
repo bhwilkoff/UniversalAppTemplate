@@ -99,7 +99,16 @@ def capture_id(config):
 MAC_RIGHTS = {"com.apple.security.app-sandbox": True, "com.apple.security.network.client": True}
 
 
-def sandbox(app, identity=None):
+# Firewalls that put an alert on the screen the first time an app they do not know connects.
+ASKING = "com.objective-see.lulu|/LuLu.app/|at.obdev.littlesnitch|/Little Snitch"
+
+
+def asking_firewall():
+    """Whether such a firewall runs here. No answer counts as yes."""
+    return run("pgrep", "-f", ASKING, check=False).returncode != 1
+
+
+def sandbox(app, identity=None, network=True):
     """Sign a Mac capture build so that it runs in a sandbox of its own id, `.shots`. Code inside it is signed first, with no
     rights; extensions and login items are removed, since a capture needs none and each would need rights of its own. With a
     team's identity the sandbox's folder stays this build's from one run to the next, and macOS asks nothing."""
@@ -111,7 +120,7 @@ def sandbox(app, identity=None):
         who = re.search(r"\b([0-9A-F]{40})\b \"Apple Development", found)
         identity = who[1] if who else "-"
     rights = app.parent / "mac-rights.plist"
-    rights.write_bytes(plistlib.dumps(MAC_RIGHTS))
+    rights.write_bytes(plistlib.dumps({k: v for k, v in MAC_RIGHTS.items() if network or "network" not in k}))
     inside = [p for p in app.rglob("*") if p.suffix in (".framework", ".dylib", ".xpc", ".app", ".bundle") and not p.is_symlink()
               and (p.suffix != ".bundle" or (p / "Contents" / "MacOS").is_dir())]
     for inner in sorted(inside, key=lambda p: len(p.parts), reverse=True):
@@ -624,7 +633,11 @@ class MacLane(Native):
         if self.here:
             if not may_photograph():        # `screencapture` would put a prompt on the owner's screen
                 raise away("this process may not record the screen (System Settings, Privacy & Security, Screen Recording)")
-            sandbox(self.app)
+            asking = asking_firewall()      # it would put an alert on the owner's screen and wait for them
+            if asking and not self.config["app"]["apple"].get("mac_offline"):
+                raise away("a firewall here would ask about this build's network, and with none its screens show what did not "
+                           "load: GitHub's Mac takes these. An app whose Mac screens need no network says `mac_offline`")
+            sandbox(self.app, network=not asking)
             proven(self.app, self.config)
 
     @contextlib.contextmanager

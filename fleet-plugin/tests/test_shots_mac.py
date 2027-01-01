@@ -78,17 +78,40 @@ class Sandbox(Case):
 
     # MEASURES (feature): on the owner's Mac the lane sandboxes the build before it opens it, and asks for nothing on screen
     # IF RED (3): stop the Mac lane
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `            sandbox(self.app)` -> `            pass`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `            sandbox(self.app, network=not asking)` -> `            pass`
     # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `            if not may_photograph():` -> `            if False:`
     def test_the_lane_sandboxes_before_it_opens(self):
         lane = self.lane()
-        with mock.patch.object(apple, "sandbox") as made, mock.patch.object(apple, "proven"):
+        with mock.patch.object(apple, "sandbox") as made, mock.patch.object(apple, "proven"), \
+                mock.patch.object(apple, "asking_firewall", lambda: False):
             lane.open()
-        made.assert_called_once_with(lane.app)
+        made.assert_called_once_with(lane.app, network=True)
         lane = self.lane(may=False)
         with mock.patch.object(apple, "sandbox"), self.assertRaisesRegex(RuntimeError, "may not record") as held:
             lane.open()
         self.assertTrue(held.exception.away)
+
+    # MEASURES (function): where a firewall would ask the owner about a new app, the lane takes nothing unless the app's
+    #   screens need no network, and then signs the build with none; a firewall check that fails counts as one that would ask
+    # IF RED (3): stop the Mac lane; each run puts an alert on the owner's screen and waits for them
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `            sandbox(self.app, network=not asking)` -> `            sandbox(self.app)`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `            if asking and not self.config["app"]["apple"].get("mac_offline"):` -> `            if False:`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `if network or "network" not in k}` -> `}`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `check=False).returncode != 1` -> `check=False).returncode == 0`
+    def test_no_network_where_a_firewall_would_ask(self):
+        for answer, asks in ((0, True), (1, False), (3, True)):
+            with mock.patch.object(apple, "run", lambda *a, **k: mock.Mock(returncode=answer)):
+                self.assertEqual(apple.asking_firewall(), asks, answer)
+        lane, signing = self.lane(), Codesign({"com.apple.security.app-sandbox": True})
+        with mock.patch.object(apple, "run", signing), mock.patch.object(apple, "proven"), \
+                mock.patch.object(apple, "asking_firewall", lambda: True):
+            with self.assertRaisesRegex(RuntimeError, "firewall") as held:
+                lane.open()
+            self.assertTrue(held.exception.away)
+            self.assertEqual(signing.signed, [])
+            lane.config = {"app": {"apple": dict(CONFIG["app"]["apple"], mac_offline=True)}}
+            lane.open()
+        self.assertEqual(signing.signed[-1], ("Sing.app", {"com.apple.security.app-sandbox": True}))
 
     # MEASURES (function): a capture build that takes the owner's focus is stopped, and no further screen is opened
     # IF RED (2): fix it; screen after screen would jump in front of what the owner is typing
