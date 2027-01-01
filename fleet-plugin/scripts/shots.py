@@ -685,7 +685,7 @@ def index(app, set_):
             state = states.get((surface, row["shape"]), "stale")
             said = "" if state == "current" else ", old"
             width = 200 if "375" in row["shape"] or row["shape"] in ("iPhone", "Duo closed") else 480
-            out += [f"{row['shape']}, {time.strftime('%b %-d', time.localtime(row['time']))}{said}", "",
+            out += [f"{row['shape']}, {store.day(row['time'])}{said}", "",
                     f'<img src="{row["file"]}" width="{width}" alt="{surface}, {row["shape"]}">', ""]
     (set_.folder / "README.md").write_text("\n".join(out))
 

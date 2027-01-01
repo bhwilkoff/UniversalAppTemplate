@@ -1164,5 +1164,30 @@ class Run(Case):
         self.assertEqual(store.Set(app.folder).manifest["pairs"], {})
 
 
+class Dates(unittest.TestCase):
+    # MEASURES (feature): the pictures' index is written on Windows, whose dates refuse %-d
+    # IF RED (2): hold the merge; every Windows picture run fails at publish
+    # SEEN RED: fleet-plugin/scripts/shots.py: `{store.day(row['time'])}` -> `{time.strftime('%b %-d', time.localtime(row['time']))}`
+    def test_the_index_is_written_where_dates_are_windows_dates(self):
+        real = time.strftime
+
+        def windows(form, *when):
+            if "%-" in form:
+                raise ValueError("Invalid format string")
+            return real(form, *when)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            app = mock.Mock(pairs=[])
+            app.name = "x"
+            rows = {"a": {"surface": "view a", "shape": "iPhone", "file": "a.webp", "time": 1_800_000_000}}
+            held = mock.Mock(folder=Path(tmp), manifest={"pairs": rows})
+            with mock.patch("time.strftime", windows):
+                try:
+                    cli.index(app, held)
+                except ValueError as e:
+                    self.fail(f"the index was not written: {e}")
+            self.assertIn("iPhone, Jan 15, old", (Path(tmp) / "README.md").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
