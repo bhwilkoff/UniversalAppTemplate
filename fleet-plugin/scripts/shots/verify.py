@@ -140,6 +140,10 @@ def publishable(reason):
     return re.sub(r"(it did not open): .* (?:was|were) on the screen", r"\1: another app was on the screen", reason)
 
 
+CALENDAR = set("Mon Tue Wed Thu Fri Sat Sun Monday Tuesday Wednesday Thursday Friday Saturday Sunday Jan Feb Mar Apr May Jun "
+               "Jul Aug Sep Oct Nov Dec January February March April June July August September October November December".split())
+
+
 def stranger(words, public):
     """Why a real device's picture may hold someone else, or None: a word only the system writes, or a name that is nowhere in
     the app's code and invented data. A misread refuses, which only leaves the screen to GitHub's simulators."""
@@ -150,6 +154,8 @@ def stranger(words, public):
         if word in words.lower() and word not in known:
             return "it shows what the system draws"
     for name in NAME.findall(words):
+        if all(word.rstrip(".") in CALENDAR for word in name.split()):      # "Fri Jan", in an iPad's status bar
+            continue
         if " ".join(name.split()).lower() not in known:
             return "it shows a name that is not in the app's invented data"
     return None

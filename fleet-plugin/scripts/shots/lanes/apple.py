@@ -21,8 +21,10 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
-from shots import verify
+import roster
+from shots import store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
@@ -115,6 +117,32 @@ def proven(bundle, config):
     return built
 
 
+BUILT = {}      # a build made here in this run: the iPhone, the iPad, and the Duo take the same one
+
+
+def lent():
+    """Whether this Mac is lent to builds right now."""
+    from shots import benchjob
+    return benchjob.runner_on()
+
+
+def source_copy(root, into):
+    """HEAD of the app, unpacked afresh into a folder of the engine's own."""
+    shutil.rmtree(into, ignore_errors=True)
+    into.mkdir(parents=True)
+    packed = into.parent / "head.tar"
+    run("git", "-C", root, "archive", "-o", packed, "HEAD", timeout=300)
+    run("tar", "-xf", packed, "-C", into, timeout=300)
+    packed.unlink(missing_ok=True)
+    return into
+
+
+def in_the_slot(root, command):
+    """The build command, run through the Mac's one build slot (mac/devlease.py build): one at a time, and only with room."""
+    return [sys.executable, str(HERE.parent / "mac" / "devlease.py"), "build", "--minutes", "45", "--wait", "900", "--",
+            "bash", "-c", 'cd "$1" && shift && exec "$@" -jobs "${MAC_BUILD_JOBS:-2}"', "build", str(root), *command]
+
+
 def settings(config, kind):
     """`app.apple` for one lane: a key it names for itself, such as a Mac app with a scheme of its own, counts over the app's."""
     apple = config["app"]["apple"]
@@ -126,21 +154,36 @@ def build(root, config, kind):
     made = os.environ.get(f"SHOTS_APP_{kind.upper()}") or os.environ.get("SHOTS_APP")
     if made:
         return Path(made)
-    if not os.environ.get("GITHUB_ACTIONS"):
-        raise RuntimeError("capture builds are made on GitHub; on this Mac give SHOTS_APP the app a job made")
+    here = not os.environ.get("GITHUB_ACTIONS")
+    if here:
+        if kind == "sim":
+            raise RuntimeError("simulators run on GitHub only, never on the owner's Mac")
+        if not lent():
+            raise away("this Mac is not lent to builds (`mac-runner status`), so give SHOTS_APP the app a GitHub job made")
+        asked = (str(root), kind)
+        if asked in BUILT:
+            return BUILT[asked]
     apple = settings(config, kind)
-    derived = Path(root) / "build" / f"shots-{kind}"
+    kept, env = Path(root) / "build", None
+    if here:        # a copy of HEAD, as GitHub's checkout is: a prepare step may rewrite files, and a person's are not touched
+        kept = store.home() / "build" / Path(root).name
+        root, env = source_copy(root, kept / "src"), {**os.environ, "SHOTS_COPY": "1"}
+    derived = kept / f"shots-{kind}"
     destination, folder = PRODUCTS[kind]
-    log = Path(root) / "build" / f"shots-{kind}.log"
+    log = kept / f"shots-{kind}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     if apple.get("prepare"):
-        run("bash", "-c", apple["prepare"], timeout=600, cwd=root)
+        run("bash", "-c", apple["prepare"], timeout=900, cwd=root, env=env)
     extra = ["ARCHS=arm64", "ONLY_ACTIVE_ARCH=NO"] if kind == "sim" else []
     command = ["xcodebuild", "build", "-project", apple["project"], "-scheme", apple["scheme"], "-destination", destination,
                "-derivedDataPath", str(derived), "-configuration", "Debug", "APP_ID_SUFFIX=.shots",
                "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG SHOTS", "CODE_SIGN_ENTITLEMENTS=", "CODE_SIGNING_ALLOWED=NO", *extra]
+    if here:
+        command = in_the_slot(root, command)
     with open(log, "w") as out:
-        done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.STDOUT, timeout=2400)
+        done = subprocess.run(command, cwd=root, stdout=out, stderr=subprocess.STDOUT, timeout=3600 if here else 2400)
+    if here and done.returncode == 75:
+        raise away("this Mac had no room to build: " + log.read_text(errors="replace").strip()[-200:])
     if done.returncode:
         errors = [ln for ln in log.read_text(errors="replace").splitlines() if "error:" in ln][:8]
         raise RuntimeError("the capture build failed: " + (" | ".join(errors) or log.read_text(errors="replace")[-500:]))
@@ -150,6 +193,8 @@ def build(root, config, kind):
         raise RuntimeError(f"no {apple['scheme']}.app was built")
     if kind in ("sim", "ios"):
         full_screen(named[0])
+    if here:
+        BUILT[asked] = named[0]
     return named[0]
 
 
@@ -218,6 +263,17 @@ class Reader:
         self.process = None
 
 
+def bundled(app, most=20_000_000):
+    """The words the capture build itself ships as data (a bundled catalog, its strings), for a real device's screening: they
+    are the app's own, to everyone who installs it."""
+    out, size = [], 0
+    for path in sorted(Path(app).rglob("*")) if Path(app).is_dir() else []:
+        if path.suffix in (".json", ".txt", ".csv", ".xml", ".md", ".html") and path.is_file() and size < most:
+            out.append(path.read_text(errors="replace")[:most - size])
+            size += len(out[-1])
+    return "\n".join(out)
+
+
 class Native:
     """What the Apple lanes share: the helpers built from Swift, and waiting for a screen to be drawn. A lane says how a
     screen is shown (`showing`), and photographs it in one of two ways: `take` waits for its words, and `snap` does not."""
@@ -239,6 +295,7 @@ class Native:
             with self.timed("building the app"):
                 self.app = build(self.root, self.config, self.kind)
                 proven(self.app, self.config)
+            self.public = bundled(self.app)
             self.open()
         except BaseException:
             self.__exit__(None, None, None)
@@ -488,20 +545,32 @@ class MacLane(Native):
     def sealed(self):
         return verify.github_hosted()
 
+    @property
+    def real(self):
+        """On the owner's Mac one window of the capture build is photographed, never the screen, and it is screened as a
+        real device's picture is."""
+        return not os.environ.get("GITHUB_ACTIONS")
+
     def open(self):
-        if not os.environ.get("GITHUB_ACTIONS"):
-            raise RuntimeError("the Mac pictures are taken on GitHub, so no window opens on the owner's screen")
+        if not os.environ.get("GITHUB_ACTIONS") and not lent():
+            raise away("this Mac is not lent out (`mac-runner status`), so no window opens on the owner's screen")
         self.winid = self.tool("winid")
         plist = plistlib.loads((self.app / "Contents" / "Info.plist").read_bytes())
         self.binary = self.app / "Contents" / "MacOS" / plist["CFBundleExecutable"]
         product = run("sw_vers", "-productVersion").stdout.strip()
-        self.source = f"GitHub's Mac, macOS {product}"
+        self.here = not os.environ.get("GITHUB_ACTIONS")
+        self.source = f"this Mac, macOS {product}, bench" if self.here else f"GitHub's Mac, macOS {product}"
+        if self.here:       # an unsigned app opens only with a signature of some kind; this one carries no entitlement
+            run("codesign", "--force", "--deep", "--sign", "-", self.app, timeout=120)
+            proven(self.app, self.config)
 
     @contextlib.contextmanager
     def showing(self, surface, how, shape):
         env = door(self.config, surface, how, shape)
-        process = subprocess.Popen([str(self.binary)], env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        front = ["front"] if env.get("APP_OPEN_SETTINGS") == "1" else []
+        # Here, `open -g` starts it behind what the owner is doing and it is never brought forward.
+        process = Background(self.app, self.binary, env) if self.here else \
+            subprocess.Popen([str(self.binary)], env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        front = ["front"] if env.get("APP_OPEN_SETTINGS") == "1" and not self.here else []
         try:
             def window():
                 end = time.time() + WAIT
@@ -530,9 +599,105 @@ class MacLane(Native):
                 process.kill()
 
 
+class Background:
+    """An app opened without taking focus (`open -g -n`), found by the path of its binary, and stopped by its own number.
+    Answers as a Popen does."""
+
+    def __init__(self, app, binary, env):
+        self.match = re.escape(str(binary))
+        before = self.found()
+        run("open", "-g", "-n", "-F", *[w for k, v in env.items() for w in ("--env", f"{k}={v}")], app)
+        end = time.time() + WAIT
+        while not (new := self.found() - before):
+            if time.time() > end:
+                raise RuntimeError("the app did not start")
+            time.sleep(0.3)
+        self.pid = max(new)
+
+    def found(self):
+        return {int(x) for x in run("pgrep", "-f", self.match, check=False).stdout.split()}
+
+    def poll(self):
+        return None if self.pid in self.found() else 0
+
+    def send_signal(self, sig):
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(self.pid, sig)
+
+    def kill(self):
+        self.send_signal(signal.SIGKILL)
+
+    def wait(self, timeout=10):
+        end = time.time() + timeout
+        while self.poll() is None:
+            if time.time() > end:
+                raise subprocess.TimeoutExpired("the app", timeout)
+            time.sleep(0.2)
+
+
+def test_device(name, platform, path=None):
+    """The row of a test device on this Mac's own bench. Anything marked as a person's is refused."""
+    path = Path(path or BENCH_FILE)
+    rows = json.loads(path.read_text()) if path.is_file() else {}
+    entry = rows.get("devices", rows).get(name)
+    if not entry:
+        raise away(f"{name} is not on this Mac's bench")
+    if entry.get("role") != "test" or entry.get("use") or entry.get("never"):
+        raise RuntimeError(f"{name} is not a test device, so no capture build goes on it")
+    if platform == "tvos" or platform == entry.get("platform"):
+        return entry
+    raise RuntimeError(f"{name} is a {entry.get('platform')} device, not {platform}")
+
+
+class Devicectl:
+    """What the iPhone and iPad lane asks a test device, with no code of the app's: not every app carries the tools."""
+
+    def devicectl(self, *args, timeout=90):
+        return run("xcrun", "devicectl", *args, check=False, timeout=timeout)
+
+    def capture(self, udid, path):
+        Path(path).unlink(missing_ok=True)
+        self.devicectl("device", "capture", "screenshot", "--device", udid, "--destination", str(path), timeout=45)
+
+    def app_pids(self, udid, executable):
+        """PIDs of the app's main executable, or None when the device could not be asked."""
+        with tempfile.TemporaryDirectory() as temp:
+            said = Path(temp) / "p.json"
+            self.devicectl("device", "info", "processes", "--device", udid, "-j", str(said))
+            if not said.is_file():
+                return None
+            found = json.loads(said.read_text()).get("result", {}).get("runningProcesses", [])
+        # The phone gives each as a file: address, so a space is written %20.
+        paths = [(p["processIdentifier"], unquote(str(p.get("executable", ""))).rstrip("/")) for p in found]
+        return [pid for pid, path in paths if path.endswith(f"{executable}.app/{executable}") and "/PlugIns/" not in path]
+
+    def lying(self, udid):
+        """`landscapeLeft`, `portrait`, and so on: how the device is held, or "" when it does not say."""
+        with tempfile.TemporaryDirectory() as temp:
+            said = Path(temp) / "d.json"
+            self.devicectl("device", "info", "displays", "--device", udid, "-j", str(said))
+            if not said.is_file():
+                return ""
+            return json.loads(said.read_text()).get("result", {}).get("orientation", {}).get("currentDeviceNonFlatOrientation", "")
+
+    def terminate_verified(self, udid, executable):
+        pids = self.app_pids(udid, executable)
+        if pids is None:
+            return False, "could not list processes on the device"
+        for pid in pids:
+            self.devicectl("device", "process", "terminate", "--device", udid, "--pid", str(pid), timeout=60)
+        if pids:
+            time.sleep(3)
+        still = self.app_pids(udid, executable)
+        if still:
+            return False, f"still running: pids {still}"
+        if still is None:
+            return False, "could not list processes to check"
+        return True, f"stopped {pids}, and the device says it is gone" if pids else "not running"
+
+
 class DeviceLane(Native):
-    """A bench iPhone, under its lease: the capture build from GitHub, signed here with the team's wildcard profile. Uses
-    the app's own tools/bench.py, tools/apple_device.py, and tools/devlease.py."""
+    """A bench iPhone, under its lease: the capture build, signed here with the team's wildcard profile."""
 
     kind = "ios"
     sealed = False      # a phone's screenshot holds whatever is on the phone,
@@ -545,17 +710,18 @@ class DeviceLane(Native):
         self.device = device
 
     def open(self):
-        sys.path.insert(0, str(self.root / "tools"))
-        import apple_device
-        import bench
-        import devlease
-        self.ad = apple_device
-        entry = bench.require(self.device, platforms=(self.platform,))     # an owner's personal device is refused here
-        if entry.get("role") != "test":
-            raise RuntimeError(f"{self.device} is not a test device, so no capture build goes on it")
+        from mac import devlease
+        self.ad, entry = Devicectl(), test_device(self.device, self.platform)     # the owner's own phone is refused here
         self.udid = entry["udid"]
-        self.lease = devlease.hold([bench.lease_name(entry)], task="screen pictures", wait=0)
-        self.lease.__enter__()
+        self.lease = devlease.hold([self.device], task="screen pictures", wait=0)
+        try:
+            self.lease.__enter__()
+        except RuntimeError as err:
+            self.lease = None
+            raise away(str(err))
+        self.put_on(entry)
+
+    def put_on(self, entry):
         self.ready(entry)
         self.signed = self.sign()
         done = self.ad.devicectl("device", "install", "app", "--device", self.udid, str(self.signed), timeout=240)
@@ -573,8 +739,9 @@ class DeviceLane(Native):
             raise RuntimeError(f"{self.device} is locked")
 
     def close(self):
-        with contextlib.suppress(Exception):
-            self.ad.terminate_verified(self.udid, self.executable)
+        if getattr(self, "executable", None):
+            with contextlib.suppress(Exception):
+                print(f"{self.device}: the capture build is {self.ad.terminate_verified(self.udid, self.executable)[1]}")
         # A prompt outlives the app's process; removing the app takes it down.
         if self.dialog:
             with contextlib.suppress(Exception):
@@ -645,7 +812,10 @@ class DeviceLane(Native):
         with contextlib.suppress(OSError, ValueError, KeyError):
             if not done.returncode:
                 return json.loads(said.read_text())["result"]["process"]["processIdentifier"]
-        raise RuntimeError(f"the app did not open: {(done.stderr or done.stdout).strip()[-200:]}")
+        said = (done.stderr or done.stdout).strip()
+        if re.search(r"FBSOpenApplication.*\b7\b|\bLocked\b", said, re.S):
+            raise Worn(f"{self.device} is locked")
+        raise RuntimeError(f"the app did not open: {said[-200:]}")
 
 
 def wildcard(udid):
@@ -661,6 +831,191 @@ def wildcard(udid):
                     and udid in profile.get("ProvisionedDevices", []) and profile["ExpirationDate"].timestamp() > time.time()):
                 return path, entitled
     raise RuntimeError("no development profile for any id includes this device")
+
+
+class PadLane(DeviceLane):
+    """The bench iPad, under its lease. It is used as the iPhone is; only its shapes differ."""
+
+    platform = "ipados"
+    held = ""       # how it is lying, read when the lane opens
+
+    def __init__(self, root, config, device=None):
+        super().__init__(root, config, device or "ipad")
+
+    def put_on(self, entry):
+        super().put_on(entry)
+        self.held = self.ad.lying(self.udid)
+
+    def takes(self, shape):
+        """Nothing turns a real iPad from here, and an app fills the screen as it lies."""
+        if not self.held or self.held.startswith("landscape") == shape.endswith("sideways"):
+            return None
+        how = "sideways" if self.held.startswith("landscape") else "upright"
+        return f"the iPad is lying {how}; turn it to take this one"
+
+
+BENCH_FILE = Path.home() / ".device-bench.json"
+# The only things the Duo is ever asked. It is the owner's own phone.
+DUO_VERBS = (("install", "app"), ("process", "launch"), ("process", "terminate"), ("capture", "screenshot"),
+             ("info", "processes"), ("info", "displays"))
+
+
+def duo_row(path=None):
+    """The app-only phone's row of this Mac's own bench. Only the owner's file says what may run on it."""
+    data = json.loads(Path(path or BENCH_FILE).read_text())
+    for name, row in data.get("devices", data).items():
+        if name == "duo" and row.get("use") == "app-only":
+            return row
+    raise RuntimeError("this Mac's bench names no app-only `duo`")
+
+
+def unlisted(row, build):
+    """Why the capture build may not go on the phone, or None. The id with `.shots` must be listed itself: listing the app's
+    own id does not allow it."""
+    if build.endswith(".shots") and build in row.get("apps", []):
+        return None
+    return f"{build} is not in `apps` of `duo` in ~/.device-bench.json. Only the owner adds it"
+
+
+def active_display(said):
+    """(pose, display id, orientation) of the screen that is lit, from `devicectl device info displays -j`. A pose is
+    `Duo open`, `Duo closed`, or None when no screen is lit or it is neither."""
+    result = said["result"]
+    lit = [d for d in result["displays"] if d.get("active") and d.get("backlightState") != "off"]
+    if len(lit) != 1:
+        return None, None, None
+    width, height = lit[0]["bounds"][1]
+    ratio = max(width, height) / max(1, min(width, height))
+    pose = next((name for name, r in roster.DUO.items() if abs(ratio - r) < 0.002), None)
+    return pose, lit[0]["uniqueId"], result.get("orientation", {}).get("currentDeviceNonFlatOrientation")
+
+
+class Spoiled(RuntimeError):
+    """The frame may not be of our app: the owner may be using the phone. It is deleted, and nothing more is done."""
+
+
+class DuoLane(DeviceLane):
+    """The owner's iPhone Duo. Our capture build is installed, opened, photographed, and closed, and nothing else: every
+    devicectl call goes through `ctl`. Only the pose the phone is in can be taken. At the first sign of another hand the lane
+    stops."""
+
+    personal = True
+
+    def __init__(self, root, config):
+        super().__init__(root, config, "duo")
+        self.pid = self.udid = self.lease = self.spoiled = None
+
+    def ctl(self, group, verb, *args, timeout=90):
+        if (group, verb) not in DUO_VERBS:
+            raise RuntimeError(f"REFUSED: the Duo is never asked `device {group} {verb}`")
+        if (group, verb) == ("process", "launch") and args[-1] != self.build:
+            raise RuntimeError(f"REFUSED: only {self.build} is opened on the Duo")
+        if (group, verb) == ("process", "terminate") and str(args[-1]) != str(self.pid):
+            raise RuntimeError("REFUSED: only the process this run opened is stopped on the Duo")
+        return run("xcrun", "devicectl", "device", group, verb, "--device", self.udid, *args, check=False, timeout=timeout)
+
+    def asked(self, group, verb):
+        said = self.out / f"{verb}.json"
+        said.unlink(missing_ok=True)
+        done = self.ctl(group, verb, "-j", str(said))
+        if done.returncode or not said.is_file():
+            raise Worn(f"the Duo did not answer `{group} {verb}`: {(done.stderr or done.stdout).strip()[-200:]}")
+        return json.loads(said.read_text())
+
+    def display(self):
+        return active_display(self.asked("info", "displays"))
+
+    def alive_now(self):
+        return any(p.get("processIdentifier") == self.pid for p in self.asked("info", "processes")["result"]["runningProcesses"])
+
+    def open(self):
+        from mac import devlease
+        row = duo_row()
+        why = unlisted(row, self.build)
+        if why:
+            raise away(why)
+        self.udid = row["udid"]
+        try:
+            self.lease = devlease.hold(["duo"], task="screen pictures", wait=0)
+            self.lease.__enter__()
+        except RuntimeError as err:
+            self.lease = None
+            raise away(str(err))
+        try:
+            self.pose, self.screen, self.turned = self.display()
+        except RuntimeError as err:
+            raise away(str(err))
+        if not self.pose:
+            raise away("the Duo's screen is off or it is not open or closed, so it is left alone")
+        self.signed = self.sign()
+        done = self.ctl("install", "app", str(self.signed), timeout=240)
+        if done.returncode:
+            raise away(f"the capture build did not install on the Duo: {(done.stdout + done.stderr).strip()[-300:]}")
+        self.source = "iPhone Duo, bench"
+
+    def takes(self, shape):
+        return None if shape == self.pose else f"the Duo is {self.pose.split()[1]}, and its pose cannot be set from here"
+
+    def close(self):
+        try:
+            if self.pid and self.alive_now():
+                self.ctl("process", "terminate", "--pid", str(self.pid))
+                print("duo: the capture build " + ("is STILL RUNNING" if self.alive_now() else "was stopped, and the phone says it is gone"))
+            elif self.pid:
+                print("duo: the capture build is not running")
+        finally:
+            if self.lease:
+                self.lease.__exit__(None, None, None)
+
+    def launch(self, env):
+        said = self.out / "launch.json"
+        said.unlink(missing_ok=True)
+        done = self.ctl("process", "launch", "--terminate-existing", "-e", json.dumps(env), "-j", str(said), self.build)
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            if not done.returncode:
+                self.pid = json.loads(said.read_text())["result"]["process"]["processIdentifier"]
+                return self.pid
+        raise Worn(f"the app did not open on the Duo (is it locked?): {(done.stderr or done.stdout).strip()[-200:]}")
+
+    def spoil(self, picture, why):
+        for path in [picture, *self.out.glob("*.png")]:
+            if path:
+                Path(path).unlink(missing_ok=True)
+        self.spoiled = why
+        raise Spoiled(why)
+
+    def untouched(self, picture):
+        """The frame is kept only while our process lives and the phone is as it was."""
+        if not self.alive_now():
+            self.spoil(picture, "our app was no longer running")
+        if self.display() != (self.pose, self.screen, self.turned):
+            self.spoil(picture, "the phone was turned, folded, or its screen went off")
+
+    def take(self, surface, how, shape, expect):
+        with self.timed("opening screens"):
+            self.launch(door(self.config, surface, how, shape))
+        self.untouched(None)
+
+        def frame(path):
+            with self.timed("taking frames"):
+                self.ctl("capture", "screenshot", "--display-unique-id", self.screen, "--destination", str(path), timeout=45)
+            if not Path(path).is_file():
+                self.spoil(None, "the phone gave no picture")
+            if shape == "Duo open":
+                upright(path)
+
+        picture, words, moving = self.settle(frame, expect)
+        self.untouched(picture)
+        if verify.DIALOG.search(words) or not re.search(expect, verify.flat(words), re.I):
+            self.spoil(picture, "the frame does not show the screen that was asked for")
+        return picture, words, [], moving
+
+
+def away(why):
+    """The device cannot be had now: no screen's try is used up, and the lane is not counted as broken."""
+    err = RuntimeError(why)
+    err.away = True
+    return err
 
 
 class TvLane(DeviceLane):
@@ -686,8 +1041,21 @@ class TvLane(DeviceLane):
             raise RuntimeError(f"{self.device} did not wake")
 
     def open(self):
+        sys.path.insert(0, str(self.root / "tools"))
         try:
-            super().open()
+            import apple_device
+            import bench
+            import devlease
+            self.ad = apple_device
+            entry = bench.require(self.device, platforms=(self.platform,))     # an owner's personal device is refused here
+            if entry.get("role") != "test":
+                raise RuntimeError(f"{self.device} is not a test device, so no capture build goes on it")
+            self.udid = entry["udid"]
+            self.lease = devlease.hold([bench.lease_name(entry)], task="screen pictures", wait=0)
+            self.lease.__enter__()
+            self.put_on(entry)
+        except ImportError as err:
+            raise away(f"this app has no tools/{err.name}.py, which a television needs")
         except RuntimeError as err:
             err.away = True         # the television, not a screen or the build: nothing is used up
             raise
@@ -719,4 +1087,4 @@ def watching(atv):
     return True
 
 
-LANES = {"sim": SimLane, "mac": MacLane, "ios": DeviceLane, "tvos": TvLane}
+LANES = {"sim": SimLane, "mac": MacLane, "ios": DeviceLane, "ipad": PadLane, "duo": DuoLane, "tvos": TvLane}

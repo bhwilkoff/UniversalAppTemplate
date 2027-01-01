@@ -172,13 +172,33 @@ def invented_services(folder, ident):
         path.write_text(json.dumps(data))
 
 
+def lent():
+    """Whether this Mac is lent to builds right now."""
+    from shots import benchjob
+    return benchjob.runner_on()
+
+
+def copy_of_head(root, into):
+    tree = Path(into) / "head"
+    tree.mkdir(parents=True, exist_ok=True)
+    packed = Path(into) / "head.tar"
+    run("git", "-C", root, "archive", "-o", packed, "HEAD", timeout=300)
+    run("tar", "-xf", packed, "-C", tree, timeout=300)
+    packed.unlink()
+    return tree
+
+
 def build(root, config, into=None):
-    """The capture APK of HEAD: SHOTS_APP when a job made it, else built on GitHub, else fetched from GitHub."""
+    """The capture APK of HEAD: SHOTS_APP when a job made it, else built here when this Mac is lent to builds (through its one
+    build slot) or on GitHub, else fetched from GitHub."""
     if os.environ.get("SHOTS_APP"):
         return Path(os.environ["SHOTS_APP"])
-    if not os.environ.get("GITHUB_ACTIONS"):
+    here = not os.environ.get("GITHUB_ACTIONS")
+    if here and not lent():
         return fetch(root, into or tempfile.mkdtemp(prefix="shots-apk-"), config["app"]["android"].get("folder", "android"))
     android = config["app"]["android"]
+    if here:        # a copy of HEAD: the build writes invented service files, and a person's checkout is not written to
+        root = copy_of_head(root, into or tempfile.mkdtemp(prefix="shots-apk-"))
     folder = Path(root) / android.get("folder", "android")
     task = android.get("build")
     extra = []
@@ -190,9 +210,16 @@ def build(root, config, into=None):
     log = Path(root) / "build" / "shots-apk.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     began = time.time()
+    command = ["./gradlew", f":app:{task}", "--no-daemon", "--console=plain", *extra]
+    env = dict(os.environ)
+    if here:
+        command = [sys.executable, str(HERE.parent / "mac" / "devlease.py"), "build", "--minutes", "45", "--wait", "900", "--",
+                   "bash", "-c", 'cd "$1" && shift && exec "$@"', "build", str(folder), *command]
+        env.setdefault("ANDROID_HOME", str(Path.home() / "Library/Android/sdk"))
     with open(log, "w") as out:
-        done = subprocess.run(["./gradlew", f":app:{task}", "--no-daemon", "--console=plain", *extra], cwd=folder,
-                              stdout=out, stderr=subprocess.STDOUT, timeout=2400)
+        done = subprocess.run(command, cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT, timeout=3600)
+    if here and done.returncode == 75:
+        raise Away("this Mac had no room to build: " + log.read_text(errors="replace").strip()[-200:])
     if done.returncode:
         text = log.read_text(errors="replace")
         errors = [ln for ln in text.splitlines() if ln.startswith(("e: ", "FAILURE", "* What went wrong", "> "))][:8]
