@@ -875,17 +875,17 @@ def execute(root, check, since, venv, quiet_cpu=False):
     return code == 0, what, tail
 
 
-def load_devlease(root):
+def load_devlease(root, needs=("mac_busy", "hold", "child_env"), also=()):
     """The lease rules: the repository's copy, else the plugin's beside this file. A copy too old to
     have everything called here is passed over."""
-    for path in (Path(root) / "tools/devlease.py", Path(__file__).resolve().parent / "mac/devlease.py"):
+    for path in (Path(root) / "tools/devlease.py", Path(__file__).resolve().parent / "mac/devlease.py", *also):
         if path.is_file():
             try:
                 spec = importlib.util.spec_from_file_location("preflight_devlease", path)
                 module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(module)
                 module.OWNER = Path(root).name.lower()
-                if all(hasattr(module, name) for name in ("mac_busy", "hold", "child_env")):
+                if all(hasattr(module, name) for name in needs):
                     return module
             except Exception as err:  # noqa: BLE001
                 print(f"warning: {path.name} did not load, so no lease is taken: {err}")
@@ -958,6 +958,14 @@ def run(root, base=None, everything=False, listing=False) -> int:
         print("The workflows break these rules:")
         for finding in findings:
             print(f"  - {finding}")
+        return 1
+    lease = load_devlease(root, needs=("unguarded_keychain",),
+                          also=[Path(__file__).resolve().parent / "devlease.py"])
+    bare = lease.unguarded_keychain(root) if lease else []
+    if bare:
+        print("A test run could raise a keychain dialog on a Mac:")
+        for name in bare:
+            print(f"  - {name} {lease.KEYCHAIN_FIX}")
         return 1
     others = git(root, "ls-files", "-z", "--others", "--exclude-standard", check=True)
     others = [p for p in others.split("\0") if p]
