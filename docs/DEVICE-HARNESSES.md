@@ -576,6 +576,19 @@ not 0. At the end it force-stops the app and confirms with `pidof`.
 
 The rules:
 
+- **A device with an accessibility service on is doing a job. Leave it alone.** `uiautomator` suspends every
+  accessibility service while it runs, and a launch, a key press, a new size, or a rotation disturbs what the service
+  drives. A Pixel that worked a garage door through such a service had it switched off and on all day by picture runs,
+  and a command from the Home app was refused (January 1, 2027). Ask first:
+  `adb shell settings get secure enabled_accessibility_services`. Anything but `null`, or no answer, means leave it.
+  - The screenshot lane skips the whole device, with the reason. Reading words by OCR would not be enough: it still
+    installs, changes the size and the status bar, and puts an app in front.
+  - `gtv_scenario.py` and `verify_tv_focus.sh` read the tree with `uiautomator`, so they stop.
+  - `adb_run.py` stops too, unless the only service on is the app under test's own (`APP_ADB_PKG`). It never runs
+    `uiautomator`.
+  - A screen reader you turned on for a test passes only when `A11Y_WE_TURNED_ON` names its component
+    (the lane, `adb_run.py`, and `gtv_scenario.py`).
+  - By hand, too: never run `uiautomator`, `am instrument`, or a connected Android test on such a device.
 - **Connect before every adb call.** A network device's TLS debugging port
   rotates after sleep, and the connection drops between commands.
 - **Use one adb binary** (`app_config.ADB`). Two adb servers of different

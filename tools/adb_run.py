@@ -50,7 +50,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_config  # noqa: E402
 import bench  # noqa: E402
 import devlease  # noqa: E402
-from devharness import Grader, capture_fresh, ocr, qa_dir, sh  # noqa: E402
+from devharness import Grader, capture_fresh, hub, ocr, qa_dir, sh  # noqa: E402
 
 ADB_BIN = str(app_config.ADB)
 
@@ -104,6 +104,7 @@ SCENARIOS = {
 }
 
 _ENTRY = {}
+_CLEARED = set()        # serials already asked whether they do a job
 
 
 def serial_of(dev):
@@ -116,9 +117,13 @@ def connect(dev):
     serial adb will accept right now."""
     serial = serial_of(dev)
     out = sh([ADB_BIN, "devices"], timeout=30).stdout
-    if re.search(rf"^{re.escape(serial)}\s+device", out, re.M):
-        return serial
-    sh([ADB_BIN, "connect", serial], timeout=30)
+    if not re.search(rf"^{re.escape(serial)}\s+device", out, re.M):
+        sh([ADB_BIN, "connect", serial], timeout=30)
+    if serial not in _CLEARED:
+        # This runner never runs uiautomator, so the app under test may have a service of its own on.
+        if why := hub(ADB_BIN, serial, allow=PKG):
+            raise SystemExit(f"{dev}: {why}")
+        _CLEARED.add(serial)
     return serial
 
 
