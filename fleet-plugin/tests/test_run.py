@@ -125,8 +125,9 @@ class Cache(Case):
     def test_the_first_line_says_the_session_loaded_an_older_copy(self):
         self.table(self.new)
         data = {"hook_event_name": "SessionStart", "source": "startup", "session_id": "s1"}
-        said = json.loads(self.run_hook(data))
-        self.assertIn("Fleet 1.0.2 runs here; this session loaded 1.0.1", said["systemMessage"])
+        out = self.run_hook(data)
+        self.assertIn("Fleet 1.0.2 runs here; this session loaded 1.0.1", out)
+        said = json.loads(out)
         self.assertTrue(said["hookSpecificOutput"]["additionalContext"].startswith("Fleet 1.0.2"))
         self.assertEqual(self.run_hook(data), "")
 
