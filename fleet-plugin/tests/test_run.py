@@ -75,8 +75,8 @@ class Cache(Case):
         self.table(self.new, PreToolUse=[("SendMessage", "no.py"), ("SendMessage", "note.py")])
         self.script_in(self.new, "no.py", self.DENY % "first")
         self.script_in(self.new, "note.py", 'print(json.dumps({"hookSpecificOutput": {"additionalContext": "read this"}}))\n')
-        said = json.loads(self.run_hook(self.message()))["hookSpecificOutput"]
-        self.assertEqual(said["permissionDecision"], "deny")
+        said = json.loads(self.run_hook(self.message()) or "{}")["hookSpecificOutput"]
+        self.assertEqual(said.get("permissionDecision"), "deny")
         self.assertIn("no: first", said["permissionDecisionReason"])
         self.assertEqual(said["additionalContext"], "read this")
 

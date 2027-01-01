@@ -91,7 +91,7 @@ class Machine(Case):
         self.lease("pixel", session="s1")
         data = {"session_id": "s1", "tool_name": "Bash", "cwd": str(self.tmp),
                 "tool_input": {"command": "adb -s ABC1234567 shell input tap 1 1"}}
-        return decision(self.script("device_guard.py", data))[0]
+        return decision(self.script("device_guard.py", data))[0] or ""       # "" when it is let through
 
 
 class Fresh(Machine):
@@ -117,7 +117,7 @@ class Fresh(Machine):
     # IF RED (3): hold the release; a phone that does a job could be driven by a rule already replaced
     # SEEN RED: fleet-plugin/scripts/fresh.py: `if record and record.get("ahead"):` -> `if False:`
     def test_a_device_command_waits_for_a_merged_guard(self):
-        self.assertIsNone(self.device_command())
+        self.assertEqual(self.device_command(), "")
         (self.state / "fresh.json").unlink()
         self.world(files=["fleet-plugin/scripts/device_guard.py"])
         self.assertIn("fresh.py publish", self.device_command())
@@ -127,14 +127,14 @@ class Fresh(Machine):
     # SEEN RED: fleet-plugin/scripts/fresh.py: `"ahead": ahead or behind,` -> `"ahead": ahead,`
     def test_a_published_version_not_installed_here_holds_a_device(self):
         self.world(published="1.0.2")
-        self.assertIsNotNone(self.device_command())
+        self.assertIn("newer fleet guard", self.device_command())
 
     # MEASURES (function): a change to the plugin's tests or a doc holds no device
     # IF RED (2): fix before merging; devices would be refused after every merge
     # SEEN RED: fleet-plugin/scripts/fresh.py: `return path.startswith("fleet-plugin/") and not path.startswith("fleet-plugin/tests/")` -> `return True`
     def test_tests_and_docs_are_not_a_new_guard(self):
         self.world(files=["docs/TESTING.md", "fleet-plugin/tests/test_run.py"])
-        self.assertIsNone(self.device_command())
+        self.assertEqual(self.device_command(), "")
 
     # MEASURES (function): offline work goes on for a day on the last good look, and no longer
     # IF RED (2): fix before merging; either a train ride stops all device work, or a week offline passes unnoticed
@@ -143,7 +143,7 @@ class Fresh(Machine):
         self.world(offline=True)
         import time
         (self.state / "fresh.json").write_text(json.dumps({"looked": time.time() - 2 * 3600, "ahead": False}))
-        self.assertIsNone(self.device_command())
+        self.assertEqual(self.device_command(), "")
         (self.state / "fresh.json").write_text(json.dumps({"looked": time.time() - 30 * 3600, "ahead": False}))
         self.assertIn("has not answered for a day", self.device_command())
 
