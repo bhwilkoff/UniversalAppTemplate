@@ -28,7 +28,7 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
-from shots import verify
+from shots import benchrow, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SHAPES = {"roku": ("Roku",)}
@@ -156,11 +156,9 @@ class Lane:
 
     def find(self):
         key = self.roku.get("device", "roku")
-        bench = Path(os.environ.get("DEVICE_BENCH", Path.home() / ".device-bench.json"))
-        devices = json.loads(bench.read_text())["devices"] if bench.is_file() else {}
-        entry = devices.get(key, {})
+        entry = benchrow.may(key, benchrow.LANE_ACTS["roku"], "roku")
         if entry.get("platform") != "roku" or not entry.get("address") or entry.get("role") not in ("test", "floor"):
-            raise Away(f"{key} is no test Roku in ~/.device-bench.json")
+            raise Away(f"{key} is no test Roku on this Mac's bench")
         sys.path.insert(0, str(HERE.parent / "mac"))
         import devlease
         lease = devlease.hold([key], task=f"screen pictures: {self.build}")
@@ -175,6 +173,11 @@ class Lane:
             raise Away(f"{key} does not answer")
         if said.get("ecp-setting-mode") != "permissive":
             raise Away(f"{key} refuses remote keys: set Control by mobile apps to Permissive")
+        playing = self.get("query/media-player")
+        if "<player" not in playing:
+            raise Away(f"{key} does not say whether something is playing")
+        if re.search(r'state="(?:play|pause|buffer|startup)', playing):
+            raise Away(f"somebody is using {key}: something is playing")
         self.source = f"{said.get('model-name', 'Roku')}, Roku OS {said.get('software-version', '?')}, bench"
 
     # -- the device ---------------------------------------------------------

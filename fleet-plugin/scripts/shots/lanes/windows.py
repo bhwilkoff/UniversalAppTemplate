@@ -5,7 +5,7 @@ Where it runs decides what it is:
 - from another computer, over SSH, on a PC of the bench (`real`: a person may use it). Only the capture build's own window is
   read (PrintWindow), never the desktop; only the process the lane starts is touched; no setting of the PC is changed; the
   folder it copies over is removed at the end. The PC is `WIN_HOST` and `WIN_KEY`, or the `ssh` and `key` of the `windows`
-  entry in ~/.device-bench.json. It is leased for the whole run.
+  row of this Mac's bench, which it must have. It is leased for the whole run.
 
 The capture build is another app: the product is published with `props` (a `SHOTS` build), its program is named `id`, which
 ends in `.shots`, and it is read before anything opens it.
@@ -27,7 +27,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from shots import verify
+from shots import benchrow, verify
 from shots.lanes.web import committed
 
 SHAPES = {"windows": ("Windows",)}
@@ -200,10 +200,20 @@ Remove-Item -Recurse -Force (Join-Path $env:LOCALAPPDATA '{self.id}'),(Join-Path
 
 
 def bench():
-    """The bench PC's SSH address and key, or (None, None)."""
-    path = Path(os.environ.get("DEVICE_BENCH", Path.home() / ".device-bench.json"))
-    entry = json.loads(path.read_text()).get("devices", {}).get("windows", {}) if path.is_file() else {}
-    return os.environ.get("WIN_HOST") or entry.get("ssh"), os.environ.get("WIN_KEY") or entry.get("key")
+    """The bench PC's SSH address and key, or (None, None). `WIN_HOST` may name the PC, and it must be one with a row: the
+    `windows` row, or another row whose `ssh` is that address. A PC the bench marks, or does not list, is refused."""
+    named, found = os.environ.get("WIN_HOST"), benchrow.rows()
+    name = "windows"
+    if named and (found.get(name) or {}).get("ssh", named) != named:
+        name = next((n for n, row in found.items() if row.get("ssh") == named), None)
+        if not name:
+            raise benchrow.Refused(f"{named} is not on this Mac's bench")
+    if name not in found:
+        if named:
+            raise benchrow.Refused(f"{named} is not on this Mac's bench")
+        return None, None
+    row = benchrow.may(name, benchrow.LANE_ACTS["windows"], "windows")
+    return named or row.get("ssh"), os.environ.get("WIN_KEY") or row.get("key")
 
 
 class Away(RuntimeError):
@@ -236,7 +246,7 @@ class Lane:
             else:
                 host, key = bench()
                 if not host or not key:
-                    raise Away("no Windows PC: set WIN_HOST and WIN_KEY, or `ssh` and `key` on `windows` in ~/.device-bench.json")
+                    raise Away("no Windows PC: set WIN_HOST and WIN_KEY, or `ssh` and `key` on `windows` on this Mac's bench")
                 import sys
                 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mac"))
                 import devlease

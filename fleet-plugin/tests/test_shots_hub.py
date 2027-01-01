@@ -25,6 +25,8 @@ echo "$@" >> "{log}"
 case "$*" in
   *enabled_accessibility_services*) echo "{services}" ;;
   devices) printf 'List of devices attached\\nhubphone\\tdevice\\n' ;;
+  *"dumpsys media_session"*) echo "Sessions Stack - have 0 sessions" ;;
+  *"dumpsys power"*) echo "  mWakefulness=Asleep" ;;
 esac
 ''')
         adb.chmod(0o755)

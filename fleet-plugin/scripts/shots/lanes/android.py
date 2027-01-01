@@ -30,7 +30,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-from shots import store, verify
+from shots import benchrow, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SHAPES = {"android": ("Android phone", "Android phone sideways", "Android tablet"), "androidtv": ("Android TV",)}
@@ -337,13 +337,16 @@ class Lane:
             if not self.serial:
                 raise RuntimeError("no emulator is running")
             return
-        bench = Path(os.environ.get("DEVICE_BENCH", Path.home() / ".device-bench.json"))
-        devices = json.loads(bench.read_text())["devices"] if bench.is_file() else {}
         sys.path.insert(0, str(HERE.parent / "mac"))
         import devlease
         gone = []
         for key in BENCH[self.lane]:
-            serial = devices.get(key, {}).get("serial")
+            try:        # before anything is sent to it
+                row = benchrow.may(key, benchrow.LANE_ACTS[self.lane], self.lane)
+            except benchrow.Refused as err:
+                gone.append(str(err))
+                continue
+            serial = row.get("serial")
             if not serial or serial.startswith("emulator-"):
                 continue
             lease = devlease.hold([key], task=f"screen pictures: {self.build}")
@@ -360,13 +363,46 @@ class Lane:
                 asked = run(adb_path(), "-s", serial, "shell", "settings get secure enabled_accessibility_services",
                             check=False, timeout=30)
                 left = hub(None if asked.returncode else asked.stdout, os.environ.get("A11Y_WE_TURNED_ON", ""))
+                left = left or self.in_use(serial)
                 if not left:
                     self.serial, self.key, self.lease = serial, key, lease
                     return
                 why = f"{key}: {left}"
             lease.__exit__(None, None, None)
             gone.append(why)
-        raise Away("no bench device for this: " + ("; ".join(gone) or "none is in ~/.device-bench.json"))
+        raise Away("no bench device for this: " + ("; ".join(gone) or "none is on this Mac's bench"))
+
+    def in_use(self, serial):
+        """Why somebody is using the device now, or None. Reads only; an answer that cannot be had counts as somebody. A phone
+        is in use when its screen is on with an app in front that is not its launcher, or something is playing; a television
+        when something is playing."""
+        def ask(command):       # None: no answer
+            done = run(adb_path(), "-s", serial, "shell", command, check=False, timeout=30)
+            return done.stdout if done.returncode == 0 and done.stdout.strip() else None
+
+        playing = ask("dumpsys media_session")
+        if playing is None:
+            return "it did not say whether something is playing"
+        if re.search(r"state=PlaybackState ?\{state=(?:PLAYING|BUFFERING|3\b|6\b)", playing):
+            return "somebody is using it: something is playing"
+        if self.lane != "android":
+            return None
+        lit = re.search(r"mWakefulness=(\w+)", ask("dumpsys power") or "")
+        if not lit:
+            return "it did not say whether its screen is on"
+        if lit[1] != "Awake":
+            return None
+        windows = ask("dumpsys window") or ""
+        if "isKeyguardShowing=true" in windows:
+            return None
+        home = ask("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+        focus = re.search(r"mCurrentFocus=.*?\s([\w.]+)/", windows)
+        launcher = re.findall(r"^([\w.]+)/", home or "", re.M)
+        if not focus or not launcher:
+            return "it did not say what is in front"
+        if focus[1] in (launcher[-1], self.build):
+            return None
+        return f"somebody is using it: {focus[1]} is in front"
 
     # What a device is, read before it is changed and put back after.
     def state(self):
