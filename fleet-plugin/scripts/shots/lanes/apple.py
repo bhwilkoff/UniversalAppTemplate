@@ -94,6 +94,66 @@ def capture_id(config):
     return config["app"]["apple"]["id"] + ".shots"
 
 
+# All a Mac capture build is signed with on the owner's Mac: a sandbox, so that it cannot read or write their files, and the
+# network. Nothing here names a folder, a device, or a keychain group.
+MAC_RIGHTS = {"com.apple.security.app-sandbox": True, "com.apple.security.network.client": True}
+
+
+def sandbox(app, identity=None):
+    """Sign a Mac capture build so that it runs in a sandbox of its own id, `.shots`. Code inside it is signed first, with no
+    rights; extensions and login items are removed, since a capture needs none and each would need rights of its own. With a
+    team's identity the sandbox's folder stays this build's from one run to the next, and macOS asks nothing."""
+    app = Path(app)
+    for extra in ("PlugIns", "Extensions", "Library/LoginItems"):
+        shutil.rmtree(app / "Contents" / extra, ignore_errors=True)
+    if identity is None:
+        found = run("security", "find-identity", "-v", "-p", "codesigning", check=False).stdout
+        who = re.search(r"\b([0-9A-F]{40})\b \"Apple Development", found)
+        identity = who[1] if who else "-"
+    rights = app.parent / "mac-rights.plist"
+    rights.write_bytes(plistlib.dumps(MAC_RIGHTS))
+    inside = [p for p in app.rglob("*") if p.suffix in (".framework", ".dylib", ".xpc", ".app", ".bundle") and not p.is_symlink()
+              and (p.suffix != ".bundle" or (p / "Contents" / "MacOS").is_dir())]
+    for inner in sorted(inside, key=lambda p: len(p.parts), reverse=True):
+        run("codesign", "--force", "--sign", identity, inner, timeout=120)
+    run("codesign", "--force", "--sign", identity, "--entitlements", rights, app, timeout=120)
+    sandboxed(app)
+
+
+def sandboxed(app):
+    """Raise unless the app's own signature puts it in a sandbox and gives it nothing but the two rights."""
+    said = run("codesign", "-d", "--entitlements", "-", "--xml", app, check=False).stdout
+    rights = {}
+    with contextlib.suppress(Exception):
+        rights = plistlib.loads(said.encode())
+    if rights.get("com.apple.security.app-sandbox") is not True:
+        raise RuntimeError("the Mac capture build has no sandbox, so it could read and write the owner's files: it is not opened")
+    extra = sorted(set(rights) - set(MAC_RIGHTS))
+    if extra:
+        raise RuntimeError(f"the Mac capture build is signed with {', '.join(extra)} besides its sandbox: it is not opened")
+
+
+def front_pid():
+    """The process number of the app in front, or None. Asks nothing of any app, and needs no permission."""
+    said = run("lsappinfo", "front", check=False, timeout=15).stdout.strip()
+    if not said:
+        return None
+    found = re.search(r"\bpid\W+(\d+)", run("lsappinfo", "info", "-only", "pid", said, check=False, timeout=15).stdout)
+    return int(found[1]) if found else None
+
+
+def may_photograph():
+    """Whether this Mac already lets this process photograph a window. Asking this way shows no prompt."""
+    import ctypes
+    import ctypes.util
+    try:
+        graphics = ctypes.CDLL(ctypes.util.find_library("CoreGraphics"))
+        graphics.CGPreflightScreenCaptureAccess.restype = ctypes.c_bool
+        return bool(graphics.CGPreflightScreenCaptureAccess())
+    except (OSError, AttributeError, TypeError):
+        return False
+
+
 def proven(bundle, config):
     """Read the built product, and raise unless it is a capture build that cannot reach anyone's data."""
     bundle = Path(bundle)
@@ -537,9 +597,10 @@ def upright(path, turn=90):
 
 
 class MacLane(Native):
-    """The Mac app on GitHub's Mac, one window photographed by its id."""
+    """The Mac app on GitHub's Mac, or here in a sandbox, one window photographed by its id."""
 
     kind = "mac"
+    stole = False       # it took the owner's focus, so it is not opened again
 
     @property
     def sealed(self):
@@ -560,14 +621,19 @@ class MacLane(Native):
         product = run("sw_vers", "-productVersion").stdout.strip()
         self.here = not os.environ.get("GITHUB_ACTIONS")
         self.source = f"this Mac, macOS {product}, bench" if self.here else f"GitHub's Mac, macOS {product}"
-        if self.here:       # an unsigned app opens only with a signature of some kind; this one carries no entitlement
-            run("codesign", "--force", "--deep", "--sign", "-", self.app, timeout=120)
+        if self.here:
+            if not may_photograph():        # `screencapture` would put a prompt on the owner's screen
+                raise away("this process may not record the screen (System Settings, Privacy & Security, Screen Recording)")
+            sandbox(self.app)
             proven(self.app, self.config)
 
     @contextlib.contextmanager
     def showing(self, surface, how, shape):
         env = door(self.config, surface, how, shape)
+        if self.stole:
+            raise Worn("the capture build came to the front, and no more screens are opened here")
         # Here, `open -g` starts it behind what the owner is doing and it is never brought forward.
+        before = front_pid() if self.here else None
         process = Background(self.app, self.binary, env) if self.here else \
             subprocess.Popen([str(self.binary)], env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         front = ["front"] if env.get("APP_OPEN_SETTINGS") == "1" and not self.here else []
@@ -581,13 +647,20 @@ class MacLane(Native):
                     time.sleep(GAP)
                 raise RuntimeError("the app showed no window")
 
+            def behind():
+                if self.here and before != process.pid and front_pid() == process.pid:
+                    self.stole = True       # a fault in the capture build: it must never take the owner's focus
+                    raise Worn("it came to the front, over what the owner was doing")
+
             def frame(path):
+                behind()
                 with self.timed("taking frames"):
                     run("screencapture", "-x", "-o", f"-l{window()}", path, timeout=60)
 
             def alive(_):
                 if process.poll() is not None:
                     raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
+                behind()
 
             time.sleep(2)
             yield frame, alive

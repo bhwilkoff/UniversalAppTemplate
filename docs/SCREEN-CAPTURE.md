@@ -185,6 +185,12 @@ that is ahead of the default branch are kept here and not published.
   the Mac is not lent, an app GitHub made is needed, as before.
 - **The Mac app** is opened behind what the owner is doing (`open -g`), photographed by its window's id, never the screen or
   a region, and quit after each screen.
+- **The Mac build runs in a sandbox.** Before it is opened here it is signed with two entitlements and no more,
+  `com.apple.security.app-sandbox` and `com.apple.security.network.client`, so it cannot read or write the owner's files.
+  Extensions and login items are removed, and a build without the sandbox is refused. It is signed with the team's Apple
+  Development identity when this Mac has one, so its own folder (`~/Library/Containers/<id>.shots`) stays its own from one
+  run to the next. The lane asks macOS whether it may record the screen without prompting, and is away when it may not. A
+  capture build that comes to the front is stopped, and no more screens are opened.
 
 **The iPhone Duo is the owner's own phone.** Its row is `use: app-only` with an `apps` list, and only the owner changes it.
 
