@@ -732,7 +732,10 @@ class Fake:
 
 class Workers(unittest.TestCase):
     def setUp(self):
-        self.app = mock.Mock(pairs=[{"surface": f"s{i}", "shape": shape} for shape in ("Duo closed", "iPad", "iPhone") for i in range(45)])
+        temp = tempfile.TemporaryDirectory()        # a run locks beside its app's set
+        self.addCleanup(temp.cleanup)
+        self.app = mock.Mock(folder=Path(temp.name) / "set",
+                             pairs=[{"surface": f"s{i}", "shape": shape} for shape in ("Duo closed", "iPad", "iPhone") for i in range(45)])
         self.done = set()
         due = lambda app, set_, lane, *_: [p for p in app.pairs if p["shape"] in cli.LANES[lane] and (p["surface"], p["shape"]) not in self.done]
         self.enterContext(mock.patch.object(cli, "owed", due))
