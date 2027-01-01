@@ -46,6 +46,12 @@ def seen_at(row):
     return row.get("checked") or row.get("time") or 0
 
 
+def day(at):
+    """"Dec 5". Windows has no %-d, and refuses the whole format."""
+    then = time.localtime(at)
+    return f"{time.strftime('%b', then)} {then.tm_mday}"
+
+
 class Set:
     def __init__(self, folder):
         self.folder = Path(folder)

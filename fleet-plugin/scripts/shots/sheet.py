@@ -46,7 +46,7 @@ def make(set_, surface, pairs):
         for line in rows:
             for x, width, height, shape, state, row, im in line:
                 sheet.paste(im.resize((width, height)), (x, y))
-                said = time.strftime("%b %-d", time.localtime(row["time"])) + ("" if state == "current" else f", {state}: the code has changed")
+                said = store.day(row["time"]) + ("" if state == "current" else f", {state}: the code has changed")
                 draw.text((x, y + height + 8), shape, font=font, fill=(0, 0, 0))
                 draw.text((x, y + height + 36), said, font=font, fill=(0, 0, 0))
             y += max(t[2] for t in line) + 70 + GAP
