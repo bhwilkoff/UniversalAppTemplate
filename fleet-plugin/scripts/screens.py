@@ -198,6 +198,24 @@ def rows_about(path, tables):
     return [one for found in latest.values() for one in found]
 
 
+def unchanged(row):
+    """Is the file an agent opened still what it opened? A shared picture store can be written again while a grader reads it,
+    and then the grade is of a picture nobody can see. A file that is gone is not held against it."""
+    try:
+        return not row.get("sha") or hashlib.sha256(Path(row["path"]).read_bytes()).hexdigest() == row["sha"]
+    except OSError:
+        return True
+
+
+def meant(seen, screen):
+    """Of the opened files one name matches, those the row means: a picture in a folder named for the row's screen, and not
+    one from a `before` set."""
+    word = re.match(r"\s*(\w+)", screen)
+    named = [r for r in seen if word and any(part == word[1] or part.startswith(word[1] + "-") for part in Path(r["path"]).parts)]
+    seen = named or seen
+    return [r for r in seen if "before" not in Path(r["path"]).parts] or seen
+
+
 def names(items, most=6):
     items = list(items)
     return ", ".join(items[:most]) + (f", and {len(items) - most} more" if len(items) > most else "")
@@ -294,11 +312,13 @@ def hold(router, repo, pr, files, commits, named, comments, blob, date, kept=Non
                               (f"whoever opened {picture} was not sent to {this}", lambda r: this.lower() in r.get("about", [])),
                               (f"whoever opened {picture} had not loaded {skill}",
                                lambda r: router.met(skill, set(r["skills"]))),
-                              (f"{picture} is older than the change", lambda r: r["made"] >= since)):
+                              (f"{picture} is older than the change", lambda r: r["made"] >= since),
+                              (f"{picture} was written again after it was opened, so the grade is of another picture", unchanged)):
                 seen = [r for r in seen if keep(r)]
                 if not seen:
                     return why
-            if len({r["path"] for r in seen}) > 1:
+            seen = meant(seen, row["screen"])
+            if len({r.get("sha") or r["path"] for r in seen}) > 1:
                 return f"more than one opened picture is called {picture}, so the row needs more of its path"
             if kept is not None:
                 kept.append((path, row["screen"], picture, seen[-1]))
