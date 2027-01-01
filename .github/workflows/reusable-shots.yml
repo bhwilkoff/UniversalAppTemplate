@@ -364,7 +364,8 @@ jobs:
         env:
           WORKER: ${{ matrix.worker }}
         run: |
-          app=$(find "$PWD/build/shots-sim-app" -maxdepth 1 -name '*.app' 2>/dev/null | head -1)
+          # No folder when only Mac pictures are owed; find fails there, and pipefail would end the step before a picture.
+          app=$(find "$PWD/build/shots-sim-app" -maxdepth 1 -name '*.app' 2>/dev/null | head -1 || true)
           SHOTS_APP_SIM="$app" python3 .engine/fleet-plugin/scripts/shots.py work --worker "$WORKER" --max-minutes 50
       - name: Publish
         if: ${{ !cancelled() && runner.environment == 'github-hosted' }}
