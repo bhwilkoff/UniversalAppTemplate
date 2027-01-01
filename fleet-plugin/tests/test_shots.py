@@ -880,16 +880,20 @@ class Run(Case):
 
     # MEASURES (function): a run that ends short names the changed screens that still have no picture, and only those
     # IF RED (2): hold the merge; nobody could tell whether to run it again
-    # SEEN RED: fleet-plugin/scripts/shots.py: `if state != "current"]` -> `if state == "never"]`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `            still_missing(app, a.lane)` -> `            left(app, a.lane)`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_what_is_still_missing
     def test_what_is_still_missing_is_named(self):
         app = self.app(CONFIG)
         cli.run(app, "web", make_lane=Fake)                                 # view home is kept, view about refused
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
-            count = cli.left(app, "web")
+        with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": "", "SHOTS_HOME": str(app.folder.parent)}), \
+                mock.patch.object(cli, "changed_since", lambda app, ref: {(p["surface"], p["shape"]) for p in app.pairs}):
+            try:
+                code = cli.main(["left", "--root", str(app.root), "--lane", "web", "--since", "HEAD"])    # as the workflow asks
+            except Exception as err:
+                code = repr(err)
         named = [line for line in out.getvalue().splitlines() if line.startswith("missing  ")]
-        self.assertEqual(count, 2)
+        self.assertEqual(code, 0, out.getvalue())
         self.assertEqual([line.split(" |")[0] for line in named], ["missing  view about"] * 2, out.getvalue())
         self.assertIn("wrong screen", named[0])
 
