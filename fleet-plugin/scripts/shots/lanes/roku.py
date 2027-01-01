@@ -3,7 +3,7 @@
 The capture build is the developer channel built from HEAD with " (shots)" after its title, so a channel installed from the
 store is never opened or replaced, and a picture is kept only while that channel is in front. Roku's screenshot service
 captures the developer channel alone: never another channel, the system's screens, or the video plane (black). The device is
-leased for the run, and left on the Roku home screen.
+leased for the run, left on the Roku home screen, and the sideloaded channel is deleted.
 
     "roku": {"folder": "roku", "extras": [["shared/words.json", "data/words.json"]], "first": {"contentId": "selftest:mute"},
              "ready": "Popular", "no_people": "no sign-in and no account; its data is the public catalog", "never_built": []}
@@ -28,7 +28,7 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
-from shots import benchrow, built, verify
+from shots import benchrow, built, left, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SHAPES = {"roku": ("Roku",)}
@@ -118,7 +118,7 @@ class Lane:
     def __enter__(self):
         if os.environ.get("GITHUB_ACTIONS"):
             raise Away("GitHub has no Roku")
-        self.out = Path(tempfile.mkdtemp(prefix="shots-roku-"))
+        self.out = Path(tempfile.mkdtemp(prefix=f"shots-roku-{os.getpid()}-"))
         try:
             self.find()
             self.commit = built.head(self.root)         # the channel is zipped from this commit, here and now
@@ -131,29 +131,48 @@ class Lane:
             time.sleep(3)
             self.install(zipped)
         except BaseException:
-            self.__exit__(None, None, None)
+            self.__exit__(*sys.exc_info())
             raise
         return self
 
     def __exit__(self, *exc):
-        wrong = None
+        wrong = []
         try:
-            if self.deployed:       # only once this run put something on the screen
-                self.press("Home")
-                time.sleep(3)
-                if 'id="dev"' in self.get("query/active-app"):
-                    wrong = "the capture channel is still in front"
-                elif self.get("query/media-player") and 'state="play"' in self.get("query/media-player"):
-                    wrong = "something is still playing"
-                else:
-                    print("Roku: the capture channel is stopped, and the home screen is in front.")
+            if self.deployed:       # only once this run sent the channel
+                wrong = self.remove()
         finally:
             if self.lease:
                 self.lease.__exit__(None, None, None)
                 self.lease = None
             shutil.rmtree(self.out, ignore_errors=True)
         if wrong:
-            raise RuntimeError(f"the Roku was not left as it should be: {wrong}")
+            left(f"the Roku was not left as it should be: {', '.join(wrong)}", exc)
+
+    def remove(self):
+        """Go to the home screen, delete the channel this run sideloaded, and ask whether it is gone. -> what is wrong"""
+        wrong = []
+        try:
+            self.press("Home")
+            time.sleep(3)
+            if 'id="dev"' in self.get("query/active-app"):
+                wrong.append("the capture channel is still in front")
+            elif 'state="play"' in self.get("query/media-player"):
+                wrong.append("something is still playing")
+        except Exception as err:        # it is still deleted
+            wrong.append(f"it did not go home: {err}")
+        try:
+            self.installer("plugin_install", ("mysubmit=Delete", "archive="), timeout=180)
+            apps = self.get("query/apps")
+            if "<apps" not in apps:
+                wrong.append("it did not say whether the channel is still on it")
+            elif 'id="dev"' in apps:
+                wrong.append("the capture channel is still on it")
+            else:
+                self.deployed = False
+                print("Roku: the capture channel is removed, and the home screen is in front.")
+        except Exception as err:
+            wrong.append(f"the capture channel may still be on it: {err}")
+        return wrong
 
     def find(self):
         key = self.roku.get("device", "roku")
@@ -229,13 +248,14 @@ class Lane:
         def post(submit, archive):
             return self.installer("plugin_install", (f"mysubmit={submit}", archive), timeout=180).decode(errors="replace")
 
+        self.secret()               # before anything is said to have been sent
+        self.deployed = True        # said before it is sent, so a run stopped half way still deletes it
         ok, said = installed(post("Replace", f"archive=@{zipped}"))
         if not ok:      # "identical" is judged against the last upload, not the last install: start afresh
             post("Delete", "archive=")
             ok, said = installed(post("Install", f"archive=@{zipped}"))
         if not ok:
             raise RuntimeError(f"the capture channel did not install: {said}")
-        self.deployed = True
 
     # -- a screen -----------------------------------------------------------
 

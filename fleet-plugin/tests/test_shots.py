@@ -51,6 +51,13 @@ def picture(path, words, size=(750, 1624)):
     return Path(path)
 
 
+def says_gone(*args, **kw):
+    """A `devicectl` that removes what it is asked to, and then says the app is not there."""
+    if "-j" in args:
+        Path(args[args.index("-j") + 1]).write_text(json.dumps({"result": {"apps": []}}))
+    return mock.Mock(returncode=0)
+
+
 class Check(unittest.TestCase):
     # MEASURES (function): a new screen cannot arrive without a way to reach it
     # IF RED (2): hold the merge; a screen nothing can open reads as covered
@@ -361,7 +368,7 @@ class CaptureBuild(Case):
 class Bench(Case):
     # MEASURES (function): a picture is kept only while the process this run started is still there, whatever else has its name
     # IF RED (3): stop; the owner's own app, with real money in it, could be photographed and published
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `if pid not in (self.ad.app_pids(` -> `if not (self.ad.app_pids(`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `if pid not in (self.procs.app_pids(` -> `if not (self.procs.app_pids(`
     def test_the_persons_own_app_does_not_stand_in_for_the_capture_build(self):
         from shots.lanes import apple
 
@@ -371,7 +378,7 @@ class Bench(Case):
 
         lane = apple.DeviceLane(self.tmp, {"app": {"apple": {"id": "a.money"}}})
         lane.out, lane.udid, lane.executable = self.tmp, "u", "Money"
-        lane.ad = mock.Mock(devicectl=devicectl, app_pids=lambda udid, name: [9])     # 9 is the real app; 5 has gone
+        lane.ad = lane.procs = mock.Mock(devicectl=devicectl, app_pids=lambda udid, name: [9])     # 9 is the real app; 5 has gone
         shot = self.tmp / "shot.png"
         shot.write_bytes(b"x")
         lane.settle = lambda frame, expect: (shot, "Money", False)
@@ -462,7 +469,8 @@ class Television(Case):
         tv.wake.return_value = True
         tv.turn_off_verified.return_value = (True, "off")
         lane.ad = mock.Mock(ATV=mock.Mock(return_value=tv))
-        lane.ad.devicectl.return_value = mock.Mock(returncode=0)
+        lane.ad.devicectl.side_effect = says_gone
+        lane.procs, lane.out = lane.ad, self.tmp
         lane.ad.terminate_verified.return_value = (True, "not running")
         lane.udid = "u"
         return lane, tv
@@ -486,11 +494,11 @@ class Television(Case):
         for state, off in (("off", 1), ("on", 0)):
             lane, tv = self.lane(state)
             lane.ready({})
-            lane.executable = "Money"
+            lane.executable, lane.installed = "Money", True
             with contextlib.redirect_stdout(io.StringIO()):
                 lane.close()
             self.assertEqual(tv.turn_off_verified.call_count, off, state)
-            self.assertIn("uninstall", lane.ad.devicectl.call_args.args)
+            self.assertIn("uninstall", [word for call in lane.ad.devicectl.call_args_list for word in call.args])
 
     # MEASURES (function): a television someone turns off during a run is not woken again or opened into
     # IF RED (1): stop the lane; it would fight the person holding the remote
@@ -610,10 +618,13 @@ class ReadOffARealScreen(Case):
         self.assertFalse(aside.exists())
         lane = apple.DeviceLane(self.tmp, {"app": {"apple": {"id": "a.money"}}})
         lane.ad, lane.udid, lane.executable, lane.out, lane.dialog = mock.Mock(), "u", "Money", self.tmp, True
+        lane.ad.devicectl.side_effect = says_gone
+        lane.procs, lane.installed = lane.ad, True
         with self.assertRaises(apple.Worn):
             lane.launch({})
-        lane.close()
-        self.assertIn("uninstall", lane.ad.devicectl.call_args.args)
+        with contextlib.redirect_stdout(io.StringIO()):
+            lane.close()
+        self.assertIn("uninstall", [word for call in lane.ad.devicectl.call_args_list for word in call.args])
 
 
 class Stale(Case):
@@ -1290,6 +1301,15 @@ class Dates(unittest.TestCase):
                 except ValueError as e:
                     self.fail(f"the index was not written: {e}")
             self.assertIn("iPhone, Jan 15, old", (Path(tmp) / "README.md").read_text())
+
+
+def setUpModule():
+    """A lane writes down what it installed. Never into this computer's own record."""
+    home = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(home.cleanup)
+    patch = mock.patch.dict(os.environ, {"SHOTS_HOME": home.name})
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
 
 
 if __name__ == "__main__":

@@ -214,8 +214,12 @@ that is ahead of the default branch are kept here and not published.
 **The iPhone Duo is the owner's own phone.** Its row is `use: app-only` with an `apps` list, and only the owner changes it.
 
 - The capture build's own id, ending `.shots`, must be in that list. Listing the app's id does not allow it.
-- The lane asks the phone for six things only: install, open our build, screenshot the lit display, list processes, list
-  displays, and stop the one process it opened.
+- **Only inside a loan.** `shots.py lend duo --minutes 60`, run only after the owner said the phone is set down; 240 minutes
+  at most, `--end` takes it back. The lane checks it before it opens and before every screen.
+- The lane asks the phone for these only: install, open our build, screenshot the lit display, list processes, list
+  displays, stop our own processes, remove our own build, and ask whether that one id is still there.
+- **Our copy is removed after every run,** and the phone is asked whether it is gone. It is signed as `<Name>-shots.app`, so
+  its processes are told from the owner's app of the same name.
 - Only the pose the phone is in can be taken, since the hinge cannot be set from here. The other is left owed.
 - A frame is kept only while our process is still running, the phone has not turned, folded, or gone dark, and the screen's
   own words are on it. Otherwise the frame is deleted and the run ends. A frame with the screen's words and a name the app

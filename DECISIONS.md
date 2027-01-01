@@ -1302,3 +1302,19 @@ word list in `fleet-plugin/models.json`, and only with `models.py report` beside
 
 **Who was in the room, who gains, who pays:** the owner asked; he gains usage that goes to work and devices that are left
 alone; whoever launches an agent writes one more line.
+
+## 083 - Every tool removes what it installed, and the Duo is used only inside a loan (2027-01-01)
+
+**Why**: the owner said, "you should have rules about always cleaning up after yourself, so you should always be able to do that."
+
+**Decided**: every lane removes what it put on a device, the Duo too, proves it by asking the device, and says so loudly when
+it cannot. A killed run is covered by a ledger of installs that the next run clears. The Duo is driven only inside
+`shots.py lend duo`, which ends by itself.
+
+**Rejected**: leaving the copy on a phone between runs to save an install; listing every app on a phone to find ours (only
+the one id is asked about); removing by a name pattern.
+
+**How to apply**: `docs/DEVICE-HARNESSES.md`, "Clean up what you put there".
+
+**Who was in the room, who gains, who pays:** the owner asked; his devices stay as they were; a run costs one more install
+each time, and a loan has to be given before the Duo is used.

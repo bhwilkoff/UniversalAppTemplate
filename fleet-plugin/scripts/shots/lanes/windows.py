@@ -23,11 +23,12 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
 
-from shots import benchrow, built, verify
+from shots import benchrow, built, left, verify
 from shots.lanes.web import committed
 
 SHAPES = {"windows": ("Windows",)}
@@ -95,7 +96,7 @@ class Local:
     """This computer is the Windows machine."""
 
     def __init__(self):
-        self.folder = Path(tempfile.mkdtemp(prefix="shots-run-"))
+        self.folder = Path(tempfile.mkdtemp(prefix=f"shots-run-{os.getpid()}-"))
 
     def send(self, built):
         self.app = Path(built)
@@ -196,9 +197,11 @@ Unregister-ScheduledTask -TaskName '{self.TASK}' -Confirm:$false -ErrorAction Si
 Start-Sleep -Seconds 1
 Remove-Item -Recurse -Force '{self.folder}' -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force (Join-Path $env:LOCALAPPDATA '{self.id}'),(Join-Path $env:LOCALAPPDATA 'Tidbits.shots') -ErrorAction SilentlyContinue
-"left: $(@(Get-Process '{self.id}' -ErrorAction SilentlyContinue).Count) processes, folder $(Test-Path '{self.folder}'), task $(@(Get-ScheduledTask -TaskName '{self.TASK}' -ErrorAction SilentlyContinue).Count)"
+"left: $(@(Get-Process '{self.id}' -ErrorAction SilentlyContinue).Count) processes, folder $(Test-Path '{self.folder}'), task $(@(Get-ScheduledTask -TaskName '{self.TASK}' -ErrorAction SilentlyContinue).Count), data $(Test-Path (Join-Path $env:LOCALAPPDATA '{self.id}'))"
 """, 120)
         print(f"the PC after the run: {said}", flush=True)
+        if "left: 0 processes, folder False, task 0, data False" not in said:
+            raise RuntimeError(f"the PC was not cleaned: {said or 'it did not answer'}")
 
 
 def bench():
@@ -247,7 +250,6 @@ class Lane:
                 host, key = bench()
                 if not host or not key:
                     raise Away("no Windows PC: set WIN_HOST and WIN_KEY, or `ssh` and `key` on `windows` on this Mac's bench")
-                import sys
                 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mac"))
                 import devlease
                 self.lease = devlease.hold(["windows"], task=f"screen pictures: {self.build}")
@@ -260,7 +262,7 @@ class Lane:
                 if not self.link.ps("'ok'", 30).endswith("ok"):
                     raise Away("the PC is not reachable")
                 self.source = "Windows PC, bench"
-            self.out = Path(tempfile.mkdtemp(prefix="shots-windows-frames-"))
+            self.out = Path(tempfile.mkdtemp(prefix=f"shots-windows-frames-{os.getpid()}-"))
             started = time.time()
             folder = build(self.root, self.config, self.out / "build")
             program = proven(folder, self.config)
@@ -269,14 +271,18 @@ class Lane:
             self.spent["building and copying"] = time.time() - started
             return self
         except BaseException:
-            self.__exit__(None, None, None)
+            self.__exit__(*sys.exc_info())
             raise
 
     def __exit__(self, *exc):
+        wrong = None
         try:
             if self.link:
-                self.link.close()
-                self.link = None
+                try:
+                    self.link.close()
+                    self.link = None
+                except Exception as err:
+                    wrong = str(err)
         finally:
             if self.lease:
                 self.lease.__exit__(None, None, None)
@@ -284,6 +290,8 @@ class Lane:
             if self.out:                                   # the published build is over 100 MB
                 shutil.rmtree(self.out, ignore_errors=True)
                 self.out = None
+        if wrong:
+            left(wrong, exc)
 
     @property
     def public(self):

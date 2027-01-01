@@ -34,6 +34,21 @@ the repository root as the working directory.
 
 ---
 
+## Clean up what you put there
+
+**Every tool takes off a device what it put there, on success, on failure, and when it is stopped, and says loudly when it
+could not.** This holds on every device, the owner's own phone too ("you should have rules about always cleaning up after
+yourself", the owner, January 1, 2027). Only what our tools installed is removed: never the person's app.
+
+- The screenshot engine writes a line to `~/.humanshaped/shots/installed.json` before it installs on an Apple device, and
+  takes it out when the device says the copy is gone. A run that was killed leaves its line: the next lane on that device
+  removes it first, `shots.py tidy` does it on demand, and `leftovers.py` lists it.
+- Android removes the build and asks `pm`; the Roku deletes the sideloaded channel and asks for its apps; a PC is asked
+  what is left of the process, task, folder, and data.
+- A cleanup that fails raises `LeftRunning`, or prints "LEFT BEHIND" in capitals beside the error already on its way.
+- One thing is not removed: a Mac capture build's own sandbox folder in `~/Library/Containers/<id>.shots`, since macOS asks
+  the owner before one app may delete another's.
+
 ## The shared tools
 
 These work the same on every platform. `docs/AUTONOMOUS-FLEET-TESTING.md`

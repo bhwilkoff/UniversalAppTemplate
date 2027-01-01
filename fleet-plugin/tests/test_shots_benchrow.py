@@ -162,5 +162,14 @@ class InUse(Bench):
         self.assertIn("did not say", str(self.lane("androidtv", {})))
 
 
+def setUpModule():
+    """A lane writes down what it installed. Never into this computer's own record."""
+    home = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(home.cleanup)
+    patch = mock.patch.dict(os.environ, {"SHOTS_HOME": home.name})
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
+
+
 if __name__ == "__main__":
     unittest.main()

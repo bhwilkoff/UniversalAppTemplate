@@ -2,6 +2,7 @@
 import subprocess
 import sys
 import tempfile
+import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -109,6 +110,15 @@ class ShotsOnly(unittest.TestCase):
             with mock.patch.object(merge, "forked", return_value=a):
                 self.assertEqual(merge.screenshot_copy("owner/app", pr, ["App/Home.swift"], folder), {"App/Home.swift"})
                 self.assertEqual(merge.screenshot_copy("owner/other", pr, ["App/Home.swift"], folder), set())
+
+
+def setUpModule():
+    """A lane writes down what it installed. Never into this computer's own record."""
+    home = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(home.cleanup)
+    patch = mock.patch.dict(os.environ, {"SHOTS_HOME": home.name})
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
 
 
 if __name__ == "__main__":
