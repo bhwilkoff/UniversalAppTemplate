@@ -193,6 +193,10 @@ published.
 - **A real device retakes a simulator's picture once,** on the iPhone, iPad, and Duo.
 - **Tries are counted apart.** What a real device refuses is kept under `bench` in the manifest and takes none of the three
   tries a simulator has. Screens that can show another person are left to simulators before anything opens.
+- **Labels are read apart** (`shots/reading.py`): a line is cut where two words are 0.6 of its height apart, and an empty line
+  ends a block, so two labels side by side are not read as a name. A name is known only as whole words of the app's own, and
+  an Android build's `assets/` and `res/raw/` count as the app's own, as an Apple build's data does. A name or a system word
+  a real device refused is counted under `bench`, so GitHub's machines still take that screen.
 - **The build** comes from `SHOTS_APP` (or `SHOTS_APP_IOS`, `SHOTS_APP_MAC`) when given. Otherwise, while `mac-runner
   status` says On, it is built here: a throwaway copy of HEAD under `~/.humanshaped/shots/build/APP/`, one build at a time
   through `mac/devlease.py build`, for a device and never a simulator, and proven as any other. The copy is marked

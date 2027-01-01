@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import roster
-from shots import benchrow, built, firewall, installed, left, lent as loan, store, verify
+from shots import benchrow, built, firewall, installed, left, lent as loan, reading, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
@@ -329,7 +329,7 @@ class Reader:
             if said and said != self.said:          # once for each way it fell back
                 self.said = said
                 print(said, flush=True)
-            return "".join(words)
+            return reading.text("".join(words))
 
     def stop(self):
         if self.process:
