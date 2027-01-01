@@ -166,7 +166,7 @@ class Sandbox(Case):
 
     # MEASURES (function): a rule's name is the build's id and its certificate, and a build signed with none has no rule
     # IF RED (2): fix it; the owner's Allow is never found, or a rule that follows a path is trusted for a new build
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `    if not signer:` -> `    if False:`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `    signer = re.search(r"^Authority=(.+)$", said, re.M)` -> `    signer = re.search(r"^(?:Authority=|Signature=)(.+)$", said, re.M)`
     def test_the_rule_is_by_id_and_certificate(self):
         app = self.app()
         (app / "Contents" / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "app.sing.shots"}))
