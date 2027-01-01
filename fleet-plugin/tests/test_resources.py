@@ -244,7 +244,7 @@ class DirectBuilds(Mac):
     # SOURCE RULE: Claude Code reads table.json; nothing else shows which guard it starts.
     def test_the_plugin_starts_it(self):
         groups = json.loads((PLUGIN / "hooks/table.json").read_text())["hooks"]["PreToolUse"]
-        self.assertTrue([h for g in groups if g["matcher"] == "Bash" for h in g["hooks"]
+        self.assertTrue([h for g in groups if g.get("matcher", "") == "Bash" for h in g["hooks"]
                          if h["args"][0].endswith("/build_guard.py")])
 
 
@@ -257,7 +257,8 @@ class Agents(Mac):
         def launch():
             return decision(self.script("agent_guard.py", {
                 "hook_event_name": "PreToolUse", "tool_name": "Agent", "tool_use_id": "t1", "session_id": "s1",
-                "tool_input": {"subagent_type": "general-purpose", "model": "sonnet"}}))[0]
+                "tool_input": {"subagent_type": "general-purpose", "model": "sonnet",
+                               "prompt": "Job: mechanical, rename the files"}}))[0]
         self.has(load=11, free=15)
         self.assertIsNone(launch())
         for change, says in (({"load": 110}, "load 110"), ({"free": 6}, "memory 6%"), ({"swap": 9}, "swap")):

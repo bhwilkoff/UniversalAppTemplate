@@ -273,7 +273,7 @@ class PushGuard(Case):
     # SOURCE RULE: Claude Code reads table.json; nothing else shows which guard it starts.
     def test_the_plugin_starts_it(self):
         hooks = json.loads((PLUGIN / "hooks/table.json").read_text())["hooks"]["PreToolUse"]
-        self.assertTrue([h for group in hooks if group["matcher"] == "Bash"
+        self.assertTrue([h for group in hooks if group.get("matcher") == "Bash"
                          for h in group["hooks"] if h["args"][0].endswith("/push_guard.py")])
 
 

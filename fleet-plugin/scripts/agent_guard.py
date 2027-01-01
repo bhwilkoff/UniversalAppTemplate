@@ -8,7 +8,13 @@ PreToolUse on Agent denies a launch when
   4. it comes from inside a Fable agent;
   5. this Mac is short of memory, swap, disk, or processor time (mac/devlease.py);
   6. it names a model other than the one a fleet agent's definition fixes;
-  7. it would run Opus on anything but fleet:designer or fleet:debugger.
+  7. it would run Opus on anything but fleet:designer or fleet:debugger;
+  8. its brief lacks the `Job:` line its agent needs, or the line does not hold up, or it asks
+     a building model for a design (models.json).
+
+--message holds a SendMessage to the same design and two-fix rules, --workflow a Workflow
+script to naming its models, and --running stops, at its first tool call, an agent found on a
+model its job does not allow.
 
 The same script, on SubagentStart, SubagentStop, PostToolUse, PostToolUseFailure,
 and PermissionDenied, keeps the count in ~/.humanshaped/fleet/agents/. SubagentStart
@@ -38,6 +44,110 @@ FIX = ("Name the model on the launch (model: sonnet for building, fable for one 
        "logs; Opus is only fleet:designer for design and fleet:debugger for a twice-failed bug), or use "
        "a fixed-model agent: fleet:builder, fleet:device, fleet:reviewer, fleet:test-judge, "
        "fleet:designer, fleet:debugger, fleet:deep, fleet:logs.")
+
+
+RULES = common.read_json(Path(__file__).resolve().parent.parent / "models.json", {}) or {}
+JOB = re.compile(r"^\s*(?:[-*>]\s*)?`?Job:[ \t]*(build|fix|mechanical|research|read logs)\b[ \t,:]*(.*?)`?[ \t]*$", re.I | re.M)
+REF = re.compile(r"(?<![\w/])(?:[\w.-]+/[\w.-]+)?#\d+\b|\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b")
+FORMS = ("`Job: build, from <a file, #12, Decision 081, or the owner's words in quotation marks>`, "
+         "`Job: fix, tried none` or `tried <commit or pull request>`, `Job: mechanical, <what>`, or "
+         "`Job: research, <question>`")
+
+
+def failed_fix(text: str) -> bool:
+    return any(re.search(p, text, re.I) for p in RULES.get("failed_fix", []))
+
+
+def design_ask(text: str, title: str = "") -> str:
+    """The words that ask for a design, or "". A verb of design at the start of a sentence or
+    a list item, or after then, and, please, also, or first, followed by what is designed."""
+    verbs = "|".join(v.replace(" ", r"\s+") for v in RULES.get("design_verbs", []))
+    followers = "|".join(RULES.get("design_followers", []))
+    if verbs:
+        start = r"(?:^[ \t]*(?:(?:[-*>#]+|\d+[.)])[ \t]+)?|[.!?:;][ \t]+|\b(?:then|and|please|also|first),?[ \t]+)"
+        found = re.search(start + rf"((?:{verbs})(?:[ \t]+and[ \t]+\w+)?[ \t]+(?:{followers}))\b", text, re.I | re.M)
+        if found:
+            return " ".join(found[1].split())
+    first = re.match(r"\s*(" + "|".join(RULES.get("design_titles", []) or ["(?!)"]) + r")\b", title or "", re.I)
+    return title.strip() if first else ""
+
+
+def design_refusal(words: str) -> str:
+    return (f"This asks for a design: `{words}`. Launch fleet:designer for it and give this agent the plan. "
+            "If it is already decided, say what to build instead of asking for a design.")
+
+
+def exists_near(name: str, cwd: str) -> bool:
+    here = Path(cwd or ".")
+    path = Path(os.path.expanduser(name))
+    return any((base / path).is_file() for base in (here, *here.parents))
+
+
+def sources(text: str, cwd: str) -> list[str]:
+    """Where `build, from ...` says it was decided, each kind that holds up."""
+    found = re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+\b|https?://\S+|\bDecision \d{2,}\b", text, re.I)
+    found += [w for w in (t.strip("`'\"().,:;[]") for t in text.split()) if "." in w and exists_near(w, cwd)]
+    found += [q for q in re.findall(r'["\u201c]([^"\u201c\u201d]+)["\u201d]', text) if len(q.split()) >= 4]
+    return found
+
+
+def suggestion(prompt: str, cwd: str) -> str:
+    """The line to add, filled in as far as the brief allows."""
+    if failed_fix(prompt):
+        return "Job: fix, tried <the first commit or pull request>, <the second>"
+    for word in (t.strip("`'\"().,:;[]") for t in prompt.split()):
+        if word.endswith(".md") and exists_near(word, cwd):
+            return f"Job: build, from {word}"
+    found = re.search(r"(?:[\w.-]+/[\w.-]+)?#\d+\b|\bDecision \d{2,}\b", prompt)
+    if found:
+        return f"Job: build, from {found[0]}"
+    return "Job: build, from <a file, #12, Decision 081, or the owner's words in quotation marks>"
+
+
+def add_line(line: str) -> str:
+    return f" Add this line to the brief and launch again: `{line}`. The rest of the brief may stay as it is."
+
+
+def job(agent_type: str, model: str | None, prompt: str, title: str, cwd: str) -> tuple[str | None, str, list]:
+    """(why the launch is refused or None, the job's kind, the fixes it names)."""
+    if agent_type == "Plan":
+        return "launch fleet:designer for a plan.", "", []
+    if agent_type not in RULES.get("design_agents", []):
+        words = design_ask(prompt, title)
+        if words:
+            return design_refusal(words), "", []
+    debugger = agent_type == "fleet:debugger"
+    if agent_type != "fork" and (debugger or agent_type in RULES.get("job_agents", [])):
+        found = JOB.search(prompt)
+        if not found:
+            line = "Job: fix, tried <the first commit or pull request>, <the second>" if debugger \
+                else suggestion(prompt, cwd)
+            return (f"the brief for {agent_type} has no `Job:` line. The forms are {FORMS}." + add_line(line)), "", []
+        kind, rest = found[1].lower(), found[2].strip()
+        tried = sorted(set(REF.findall(rest))) if kind == "fix" else []
+        if debugger:
+            if kind != "fix" or len(tried) < 2:
+                return ("fleet:debugger is for a bug that survived two fixes, and the brief names "
+                        f"{len(tried)}. Launch fleet:builder, or name both: `Job: fix, tried <a>, <b>`."), kind, tried
+        elif kind == "read logs":
+            return "Launch fleet:logs for reading logs.", kind, tried
+        elif kind == "build" and not sources(rest, cwd):
+            return ("Nothing says what was decided. If it is not decided yet, launch fleet:designer, and give its "
+                    "plan to the builder." + add_line(suggestion(prompt.replace(found[0], ""), cwd))), kind, tried
+        elif kind == "fix":
+            if len(tried) >= 2 or failed_fix(prompt):
+                return ("Two fixes failed, so this is fleet:debugger's. Launch it with this same line."), kind, tried
+            if not tried and not re.match(r"tried[ \t]+none\b", rest, re.I):
+                return ("`Job: fix` says what was tried." + add_line("Job: fix, tried none")), kind, tried
+        elif kind == "mechanical" and len(rest.split()) < 3:
+            return ("`Job: mechanical` says what, in three words or more: `Job: mechanical, <what>`."), kind, tried
+        elif kind == "research":
+            if agent_type not in RULES.get("research_agents", []) or family(model) not in RULES.get("research_models", []):
+                return "research is a general agent's job. Launch it on Sonnet.", kind, tried
+            if not rest:
+                return ("`Job: research` names the question: `Job: research, <question>`."), kind, tried
+        return None, kind, tried
+    return None, "", []
 
 
 def family(model: str | None) -> str | None:
@@ -214,6 +324,11 @@ def check(data: dict) -> None:
             return deny(f"Opus is for design (fleet:designer) and a bug that survived two fixes "
                         f"(fleet:debugger), not for {agent_type}. {FIX}")
 
+    why, kind, tried = job(agent_type, model, str(ti.get("prompt") or ""), str(ti.get("description") or ""),
+                           data.get("cwd") or "")
+    if why:
+        return deny(why)
+
     lease = common.devlease()
     short = lease.mac_busy(work="agent")
     if short:
@@ -235,7 +350,8 @@ def check(data: dict) -> None:
         key = re.sub(r"[^A-Za-z0-9_-]", "", data.get("tool_use_id") or "") or f"claim-{time.time_ns()}"
         common.write_json(agents_dir() / f"{key}.json", {
             "session_id": data.get("session_id"), "session_pid": common.session_pid(),
-            "agent_type": agent_type, "family": fam, "agent_id": None, "live": True, "at": time.time()})
+            "agent_type": agent_type, "family": fam, "agent_id": None, "live": True, "at": time.time(),
+            "job": kind, "tried": tried})
 
 
 def count(data: dict) -> None:
@@ -289,8 +405,117 @@ def count(data: dict) -> None:
             save(path, entry)
 
 
+def recipient(data: dict, to: str) -> dict | None:
+    """{type, family} of the agent a message goes to; None for the session itself or another's."""
+    clean = re.sub(r"[^A-Za-z0-9_-]", "", to)
+    if not clean or clean == "main":
+        return None
+    found = next((e for e in entries().values() if e.get("agent_id") == clean
+                  and e.get("session_id") == data.get("session_id")), None)
+    if found:
+        return {"type": found.get("agent_type"), "family": found.get("family")}
+    transcript = data.get("transcript_path")
+    meta = common.read_json(Path(transcript).with_suffix("") / "subagents" / f"agent-{clean}.meta.json") \
+        if transcript else None
+    if not isinstance(meta, dict):
+        return None
+    return {"type": meta.get("agentType"), "family": family(meta.get("model"))}
+
+
+def message(data: dict) -> None:
+    """A message resumes an agent on its old model, so new work in it is held to the same rules."""
+    if data.get("tool_name") != "SendMessage" or common.guards_off():
+        return
+    ti = data.get("tool_input") or {}
+    who = recipient(data, str(ti.get("to") or ""))
+    if not who:
+        return
+    text, summary = str(ti.get("message") or ""), str(ti.get("summary") or "")
+    deny = lambda why: common.deny(f"Blocked by the fleet model guard: {why} {common.SWITCH}")
+    if who["type"] in RULES.get("opus_agents", []):
+        starts = "|".join(RULES.get("build_starts_refused", []) or ["(?!)"])
+        if re.match(rf"\s*(?:{starts})\b", summary, re.I):
+            return deny("Opus does not build. Launch fleet:builder.")
+    if who["family"] in ("opus", "fable"):
+        return
+    words = design_ask(text, summary)
+    if words:
+        return deny(design_refusal(words))
+    found = JOB.search(text)
+    if found and found[1].lower() == "fix" and len(set(REF.findall(found[2]))) >= 2:
+        return deny("Two fixes failed, so this is fleet:debugger's. Launch it with this same line.")
+
+
+def workflow(data: dict) -> None:
+    if data.get("tool_name") != "Workflow" or common.guards_off():
+        return
+    ti = data.get("tool_input") or {}
+    script = str(ti.get("script") or "")
+    if not script and ti.get("scriptPath"):
+        path = Path(data.get("cwd") or ".") / os.path.expanduser(str(ti["scriptPath"]))
+        script = path.read_text(errors="replace") if path.is_file() else ""
+    if not re.search(r"\bagent\(", script):
+        return
+    deny = lambda why: common.deny(f"Blocked by the fleet model guard: {why} {common.SWITCH}")
+    if not re.search(r"\b(model|agentType)\s*:", script):
+        return deny("this workflow's agents name no model. Give each agent() `model:` or `agentType:`.")
+    if re.search(r"\bmodel\s*:\s*['\"`][^'\"`]*opus", script, re.I) and \
+            not any(a in script for a in RULES.get("opus_agents", [])):
+        return deny("this workflow runs Opus on agents that are not fleet:designer or fleet:debugger.")
+
+
+def verdict(data: dict, fam: str, agent_type: str) -> str:
+    """Why the agent running now may not, or "". Claims a Fable place when it has none."""
+    if fam == "opus" and agent_type not in (*RULES.get("opus_agents", []), *RULES.get("design_agents", [])):
+        return "opus"
+    if fam in ("sonnet", "haiku") and agent_type in RULES.get("opus_agents", []):
+        return fam
+    if fam != "fable":
+        return ""
+    with common.locked("agents"):
+        all_entries = entries()
+        mine = data.get("agent_id")
+        claimed = [e for e in all_entries.values() if e.get("family") == "fable" and (
+            e.get("agent_id") == mine or (not e.get("agent_id") and e.get("session_id") == data.get("session_id")
+                                          and e.get("agent_type") == agent_type))]
+        if claimed:
+            return ""
+        running = sum(1 for e in all_entries.values() if e.get("live") and e.get("family") == "fable")
+        if running + fable_sessions(data) >= limits()["fable"]:
+            return "fable"
+        common.write_json(agents_dir() / f"{re.sub(r'[^A-Za-z0-9_-]', '', str(mine))}.json", {
+            "session_id": data.get("session_id"), "session_pid": common.session_pid(), "agent_type": agent_type,
+            "family": "fable", "agent_id": mine, "live": True, "at": time.time()})
+    return ""
+
+
+def running(data: dict) -> None:
+    """What is running, not what was asked: an agent found on a model its job does not allow is
+    stopped at every tool call. The first call decides, so a model changing midway stops nobody."""
+    agent = re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("agent_id") or ""))
+    if not agent or data.get("tool_name") == "SubagentHandback" or common.guards_off():
+        return
+    path = common.state_dir() / "running" / f"{agent}.json"
+    kept = common.read_json(path)
+    if not isinstance(kept, dict):
+        fam = family(data.get("model"))
+        if not fam:
+            return
+        kept = {"bad": verdict(data, fam, data.get("agent_type") or ""), "at": time.time()}
+        common.write_json(path, kept)
+    if kept.get("bad"):
+        common.deny(f"Blocked by the fleet model guard: this agent runs on {kept['bad'].title()}, and its job does "
+                    f"not allow that. Hand back now and say so. {common.SWITCH}")
+
+
+MODES = {"--message": message, "--workflow": workflow, "--running": running}
+
+
 def main(data: dict) -> None:
-    if data.get("hook_event_name", "PreToolUse") == "PreToolUse":
+    mode = MODES.get(sys.argv[1] if len(sys.argv) > 1 else "")
+    if mode:
+        mode(data)
+    elif data.get("hook_event_name", "PreToolUse") == "PreToolUse":
         check(data)
     else:
         count(data)

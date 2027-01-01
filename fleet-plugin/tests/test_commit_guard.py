@@ -161,7 +161,7 @@ class CommitGuard(unittest.TestCase):
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_commit_guard.py
     def test_the_plugin_runs_the_guard_on_bash(self):
         hooks = json.loads((PLUGIN / "hooks/table.json").read_text())["hooks"]["PreToolUse"]
-        ran = [h["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)) for g in hooks if "Bash" in g["matcher"].split("|") for h in g["hooks"]]
+        ran = [h["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN)) for g in hooks if "Bash" in g.get("matcher", "").split("|") for h in g["hooks"]]
         self.assertIn(str(GUARD), ran)
 
     # MEASURES (function): a commit is checked once, by the repository's own Git hook when it has one
