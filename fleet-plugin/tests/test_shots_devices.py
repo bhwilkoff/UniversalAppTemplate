@@ -6,6 +6,7 @@ import json
 import os
 import plistlib
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -56,7 +57,7 @@ class Duo(Case):
     # MEASURES (function): nothing but our own build is opened or stopped on the owner's phone, and nothing else is asked of it
     # IF RED (3): stop all Duo capture; the tool could stop the owner's app, or reboot or read their phone
     # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `        if (group, verb) not in DUO_VERBS:` -> `        if False:`
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `        if (group, verb) == ("process", "terminate") and str(args[-1]) != str(self.pid):` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `        if (group, verb) == ("process", "terminate") and str(args[-1]) not in {str(p) for p in {self.pid, *self.found} if p}:` -> `        if False:`
     def test_the_phone_is_asked_for_nothing_else(self):
         lane, sent = self.lane(), []
         with mock.patch.object(apple, "run", lambda *a, **k: sent.append(a) or mock.Mock(returncode=0)):
@@ -87,6 +88,7 @@ class Duo(Case):
             self.assertFalse(shot.exists(), why)
             self.assertTrue(lane.spoiled)
         lane = self.lane()
+        lane.lent = lambda: None
         shot.write_bytes(b"private")
         lane.launch, lane.settle = lambda env: 5, lambda frame, expect: (shot, "Mum: are you coming tonight", False)
         with self.assertRaisesRegex(apple.Spoiled, "does not show"):
@@ -283,6 +285,15 @@ class Devices(Case):
         found = [{"hardwareProperties": {"udid": "A"}, "connectionProperties": {"tunnelState": "disconnected"}},
                  {"hardwareProperties": {"udid": "B"}, "connectionProperties": {"tunnelState": "unavailable"}}]
         self.assertEqual(list(cli.reachable({"iphone", "ipad"}, rows, found)), ["ipad"])
+
+
+def setUpModule():
+    """A lane writes down what it installed. Never into this computer's own record."""
+    home = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(home.cleanup)
+    patch = mock.patch.dict(os.environ, {"SHOTS_HOME": home.name})
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
 
 
 if __name__ == "__main__":

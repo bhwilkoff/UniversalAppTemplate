@@ -48,7 +48,9 @@ def sh(cmd, timeout=90, env=None):
 # this name in a repository's copy before it lets a runner near the owner's phone.
 APP_ONLY_VERBS = {("device", "install", "app"), ("device", "process", "launch"),
                   ("device", "process", "terminate"), ("device", "capture", "screenshot"),
-                  ("device", "info", "processes"), ("device", "info", "displays")}
+                  ("device", "info", "processes"), ("device", "info", "displays"),
+                  # Removing the screenshot tools' own capture copy, and asking whether it is gone: an id ending `.shots` only.
+                  ("device", "uninstall", "app"), ("device", "info", "apps")}
 VALUE_FLAGS = {"--device", "-e", "--environment-variables", "--payload-url", "--pid", "--destination",
                "--display-unique-id", "--timeout", "-t", "--json-output", "-j", "--log-output", "-l"}
 
@@ -85,7 +87,11 @@ def check_allowed(args):
         why = f"devicectl {' '.join(verb)} is not one of them"
     elif verb[2] == "launch" and words[:1] != [ours]:
         why = f"{words[:1]} is not this app ({ours})"
-    elif verb[2] == "app" and (len(words) != 1 or bundle_id(words[0]) != ours):
+    elif verb[1] == "uninstall" and words != [f"{ours}.shots"]:
+        why = f"{words} is not this app's capture build ({ours}.shots)"
+    elif verb[2] == "apps" and [b for a, b in zip(args, args[1:]) if a == "--bundle-id"] != [f"{ours}.shots"]:
+        why = f"only this app's capture build ({ours}.shots) may be asked about"
+    elif verb[1:] == ("install", "app") and (len(words) != 1 or bundle_id(words[0]) != ours):
         why = f"{words} is not a build of this app ({ours})"
     elif verb[2] == "terminate":
         pid = next((b for a, b in zip(args, args[1:]) if a == "--pid"), "")

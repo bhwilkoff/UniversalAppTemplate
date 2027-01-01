@@ -1,7 +1,10 @@
 """roster.py counts only what an app says it ships, and shots.py refuses a declaration that leaves a counted device unsaid."""
 import json
 import sys
+import tempfile
+import os
 import unittest
+from unittest import mock
 
 from helpers import PLUGIN
 
@@ -89,6 +92,15 @@ class PlainAndroid(unittest.TestCase):
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_platforms.py -k test_a_debug_activity
     def test_a_debug_activity(self):
         self.assertEqual(self.listed(folder="debug"), {})
+
+
+def setUpModule():
+    """A lane writes down what it installed. Never into this computer's own record."""
+    home = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(home.cleanup)
+    patch = mock.patch.dict(os.environ, {"SHOTS_HOME": home.name})
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-from shots import benchrow, built, store, verify
+from shots import benchrow, built, left, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SHAPES = {"android": ("Android phone", "Android phone sideways", "Android tablet"), "androidtv": ("Android TV",)}
@@ -341,7 +341,7 @@ class Lane:
         return self.adb("shell", command, **kw).stdout.strip()
 
     def __enter__(self):
-        self.out = Path(tempfile.mkdtemp(prefix="shots-android-"))
+        self.out = Path(tempfile.mkdtemp(prefix=f"shots-android-{os.getpid()}-"))
         try:
             self.apk = build(self.root, self.config, self.out / "apk")
             proven(self.apk, self.config)
@@ -351,7 +351,7 @@ class Lane:
             self.find()
             self.open()
         except BaseException:
-            self.__exit__(None, None, None)
+            self.__exit__(*sys.exc_info())
             raise
         return self
 
@@ -521,15 +521,11 @@ class Lane:
             self.shell(f"pm set-permission-flags {self.build} android.permission.{name} user-set user-fixed 2>&1")
 
     def __exit__(self, *exc):
+        exc = exc if exc else (None, None, None)
         wrong = []
         try:
             if self.serial:
-                with contextlib.suppress(Exception):
-                    self.shell(f"am force-stop {self.build}")
-                    self.adb("uninstall", self.build, check=False, timeout=120)
-                    self.shell("rm -f /sdcard/shots-ui.xml")
-                    if self.shell(f"pidof {self.build}"):
-                        wrong.append(f"{self.build} is still running")
+                wrong += self.remove()
                 if self.job:        # what the device is there to do is as it was
                     if self.shell("settings get secure enabled_accessibility_services") != self.services:
                         wrong.append("its accessibility services are not the ones it had")
@@ -551,7 +547,24 @@ class Lane:
                 signal.signal(signal.SIGTERM, self.old_term)
             shutil.rmtree(self.out, ignore_errors=True)
         if wrong:
-            raise RuntimeError(f"{self.key or self.serial} was not put back as it was: {', '.join(wrong)}")
+            left(f"{self.key or self.serial} was not put back as it was: {', '.join(wrong)}", exc)
+
+    def remove(self):
+        """Stop the capture build, remove it, and ask whether it is gone. -> what is wrong"""
+        wrong = []
+        with contextlib.suppress(Exception):
+            self.shell(f"am force-stop {self.build}")
+        try:
+            self.adb("uninstall", self.build, check=False, timeout=120)
+            self.shell("rm -f /sdcard/shots-ui.xml")
+            # `check`: a device that does not answer lists nothing, which must not read as gone.
+            if f"package:{self.build}" in self.shell(f"pm list packages {self.build}", check=True).split():
+                wrong.append(f"{self.build} is still installed")
+            if self.shell(f"pidof {self.build}"):
+                wrong.append(f"{self.build} is still running")
+        except Exception as err:
+            wrong.append(f"{self.build} may still be installed: {err}")
+        return wrong
 
     def arrange(self, shape):
         if self.lane != "android" or shape == self.shape:
@@ -692,6 +705,7 @@ def threading_main():
 
 
 def stopped(signum, frame):
+    signal.signal(signum, signal.SIG_IGN)       # a second one must not cut the cleanup short
     raise KeyboardInterrupt("stopped")
 
 

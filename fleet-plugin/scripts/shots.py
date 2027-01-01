@@ -19,6 +19,7 @@
     shots.py devices [--lane ios,ipad,duo]  everything owed on every device here; the Duo only when named
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
     shots.py lend duo --minutes 60 | --end  the owner's phone, only after they say it is set down; 240 minutes at most
+    shots.py tidy                           remove from devices every capture build a run left there
     shots.py looked SCREEN                  a television's picture was looked at and shows only the app: it may be published
     shots.py status [--why]                 current, stale, refused, and never, for each device
     shots.py sheet SCREEN                   the contact sheet of one screen
@@ -49,7 +50,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import roster  # noqa: E402
 import skill_routes  # noqa: E402
-from shots import ENGINE, benchrow, lent, routes, store, verify  # noqa: E402
+from shots import ENGINE, benchrow, lent, routes, store, sweep, verify  # noqa: E402
 from shots.lanes import android, roku, windows  # noqa: E402
 
 PILLOW = "pillow==12.3.0"
@@ -424,6 +425,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             if not todo:
                 set_.save()
                 return 0, 0
+        sweep()                             # what a killed run left of a device's screen
         taker = opened.__enter__()
         commit = getattr(taker, "commit", None) or commit       # a build's pictures are of its commit, whatever is checked out
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
@@ -435,6 +437,7 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             set_.save()
         raise
     end = time.time() + max_minutes * 60       # the minutes are for pictures: a build here can take several by itself
+    failed = (None, None, None)
     try:
         set_.manifest.get("lanes", {}).pop(lane, None)
         print(f"the {lane} lane opened in {time.time() - began:.0f}s")
@@ -466,8 +469,11 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             todo = share(app, set_, lane, worker, tried, device(todo[-1]["shape"]), used)
             if not todo:
                 leaves_ipad(app, set_, lane, tried)
+    except BaseException:
+        failed = sys.exc_info()     # so that what the lane could not clean up is said beside it, and does not hide it
+        raise
     finally:
-        opened.__exit__(None, None, None)
+        opened.__exit__(*failed)
         spent = getattr(taker, "spent", {})
         if spent:
             print("where the time went: " + ", ".join(f"{what} {s:.0f}s" for what, s in spent.items())
@@ -904,7 +910,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
                                              "publish", "bench", "devices", "kinds", "add", "looked", "left", "lend",
-                                             "mac-approve"])
+                                             "mac-approve", "tidy"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -930,6 +936,11 @@ def main(argv=None):
         if a.command == "setup":
             setup()
             return 0
+        if a.command == "tidy":
+            from shots.lanes import apple
+            said, remain = apple.tidy()
+            print("\n".join(said))
+            return 1 if remain else 0
         if a.command == "lend":
             if a.end:
                 lent.end(a.screen)
@@ -1049,7 +1060,18 @@ def main(argv=None):
         return 1
 
 
+def stop(signum, frame):
+    """A run that is told to stop still cleans up its devices: a second signal must not cut that short."""
+    import signal
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), signal.SIG_IGN)
+    sys.exit(128 + signum)
+
+
 if __name__ == "__main__":
     import signal
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
     sys.exit(main())

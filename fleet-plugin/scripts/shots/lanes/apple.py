@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import roster
-from shots import benchrow, built, firewall, store, verify
+from shots import benchrow, built, firewall, installed, left, lent as loan, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
@@ -365,7 +365,7 @@ class Native:
         self.spent, self.shot = {}, 0
 
     def __enter__(self):
-        self.out = Path(tempfile.mkdtemp(prefix=f"shots-{self.kind}-"))
+        self.out = Path(tempfile.mkdtemp(prefix=f"shots-{self.kind}-{os.getpid()}-"))
         try:
             quiet()
             with self.timed("compiling the reader"):
@@ -377,16 +377,22 @@ class Native:
             self.public = bundled(self.app)
             self.open()
         except BaseException:
-            self.__exit__(None, None, None)
+            self.__exit__(*sys.exc_info())
             raise
         return self
 
     def __exit__(self, *exc):
-        with contextlib.suppress(Exception):
+        wrong = None
+        try:
             self.close()
-        with contextlib.suppress(Exception):
-            self.reader.stop()
-        shutil.rmtree(self.out, ignore_errors=True)
+        except Exception as err:        # what is left on a device is said, whatever else went wrong
+            wrong = str(err)
+        finally:
+            with contextlib.suppress(Exception):
+                self.reader.stop()
+            shutil.rmtree(self.out, ignore_errors=True)
+        if wrong:
+            left(wrong, exc)
 
     def open(self):
         pass
@@ -803,7 +809,9 @@ class Devicectl:
             found = json.loads(said.read_text()).get("result", {}).get("runningProcesses", [])
         # The phone gives each as a file: address, so a space is written %20.
         paths = [(p["processIdentifier"], unquote(str(p.get("executable", ""))).rstrip("/")) for p in found]
-        return [pid for pid, path in paths if path.endswith(f"{executable}.app/{executable}") and "/PlugIns/" not in path]
+        # The person's app and our copy of it (`-shots.app`) alike.
+        ends = (f"{executable}.app/{executable}", f"{executable}-shots.app/{executable}")
+        return [pid for pid, path in paths if path.endswith(ends) and "/PlugIns/" not in path]
 
     def lying(self, udid):
         """`landscapeLeft`, `portrait`, and so on: how the device is held, or "" when it does not say."""
@@ -830,6 +838,28 @@ class Devicectl:
         return True, f"stopped {pids}, and the device says it is gone" if pids else "not running"
 
 
+def removed(ctl, udid, build, folder):
+    """Uninstall our capture copy and ask whether it is gone. Only an id ending `.shots` is ever removed. -> (gone, what was said)"""
+    if not build.endswith(".shots"):
+        raise RuntimeError(f"REFUSED: {build} is not a capture build, so it is not removed")
+    ctl.devicectl("device", "uninstall", "app", "--device", udid, build, timeout=120)
+    said = Path(folder) / "apps.json"
+    said.unlink(missing_ok=True)
+    done = ctl.devicectl("device", "info", "apps", "--device", udid, "--bundle-id", build, "-j", str(said), timeout=90)
+    return gone_from(done, said, build)
+
+
+def gone_from(done, said, build):
+    """(whether `devicectl device info apps` said the app is not there, what it said)"""
+    try:
+        if done.returncode:
+            raise ValueError
+        apps = json.loads(said.read_text())["result"]["apps"]
+    except (OSError, ValueError, KeyError):
+        return False, f"the device did not say whether {build} is still on it"
+    return (False, f"{build} is still on it") if apps else (True, f"{build} was removed")
+
+
 class DeviceLane(Native):
     """A bench iPhone, under its lease: the capture build, signed here with the team's wildcard profile."""
 
@@ -847,6 +877,7 @@ class DeviceLane(Native):
         from mac import devlease
         # The owner's own phone is refused here.
         self.ad, entry = Devicectl(), test_device(self.device, self.platform, "ipad" if self.platform == "ipados" else "ios")
+        self.procs = self.ad
         self.udid = entry["udid"]
         self.lease = devlease.hold([self.device], task="screen pictures", wait=0)
         try:
@@ -854,17 +885,36 @@ class DeviceLane(Native):
         except RuntimeError as err:
             self.lease = None
             raise away(str(err))
+        self.cleared()
         self.put_on(entry)
+
+    installed = False
+
+    def uninstall(self, build):
+        return removed(self.procs, self.udid, build, self.out)
+
+    def cleared(self):
+        """Remove what a run that was killed left here, before anything is put on the device."""
+        for build in installed.owed(self.device):
+            try:
+                gone, said = self.uninstall(build)
+            except (OSError, RuntimeError, subprocess.SubprocessError) as err:
+                gone, said = False, f"{build} could not be removed: {err}"
+            if gone:
+                installed.clear(self.device, build)
+            print(f"{self.device}: an earlier run left {build}. {said}", flush=True)
 
     def put_on(self, entry):
         self.ready(entry)
         self.signed = self.sign()
+        self.installed = True       # said before it is asked, so a run stopped half way still removes it
+        installed.note(self.device, self.build)
         done = self.ad.devicectl("device", "install", "app", "--device", self.udid, str(self.signed), timeout=240)
         if done.returncode:
             raise RuntimeError(f"the capture build did not install: {(done.stdout + done.stderr)[-300:]}")
         self.executable = plistlib.loads((self.signed / "Info.plist").read_bytes())["CFBundleExecutable"]
         # The person's own app has the same name. It is closed, so that its data is never on the screen to be photographed.
-        closed, said = self.ad.terminate_verified(self.udid, self.executable)
+        closed, said = self.procs.terminate_verified(self.udid, self.executable)
         if not closed:
             raise RuntimeError(f"an app named {self.executable} could not be closed: {said}")
         self.source = f"{entry.get('model') or self.device}, bench"
@@ -874,18 +924,26 @@ class DeviceLane(Native):
             raise RuntimeError(f"{self.device} is locked")
 
     def close(self):
-        if getattr(self, "executable", None):
-            with contextlib.suppress(Exception):
-                print(f"{self.device}: the capture build is {self.ad.terminate_verified(self.udid, self.executable)[1]}")
-        # A prompt outlives the app's process; removing the app takes it down.
-        if self.dialog:
-            with contextlib.suppress(Exception):
-                self.ad.devicectl("device", "uninstall", "app", "--device", self.udid, self.build, timeout=120)
-        if getattr(self, "lease", None):
-            self.lease.__exit__(None, None, None)
+        """Stop the capture copy and remove it. Removing it also takes down a system prompt it left."""
+        try:
+            if self.installed:
+                if getattr(self, "executable", None):
+                    try:
+                        print(f"{self.device}: the capture build is {self.procs.terminate_verified(self.udid, self.executable)[1]}")
+                    except Exception as err:        # the removal below still ends it
+                        print(f"{self.device}: it could not be stopped: {err}")
+                gone, said = removed(self.procs, self.udid, self.build, self.out)
+                if not gone:
+                    raise RuntimeError(f"{self.device}: {said}")
+                self.installed = False
+                installed.clear(self.device, self.build)
+                print(f"{self.device}: {said}")
+        finally:
+            if getattr(self, "lease", None):
+                self.lease.__exit__(None, None, None)
 
     def sign(self):
-        copy = self.out / self.app.name
+        copy = self.out / f"{self.app.stem}-shots.app"      # our copy's processes are told from the owner's app by this
         shutil.copytree(self.app, copy, symlinks=True)
         for extra in ("Extensions", "PlugIns"):                    # they need entitlements a capture build must not have
             shutil.rmtree(copy / extra, ignore_errors=True)
@@ -930,7 +988,7 @@ class DeviceLane(Native):
 
         def alive(picture):
             # By the number this launch was given: the person's own app has the same name and must not count.
-            if pid not in (self.ad.app_pids(self.udid, self.executable) or []):
+            if pid not in (self.procs.app_pids(self.udid, self.executable) or []):
                 Path(picture).unlink(missing_ok=True)       # whatever is on the phone now is not ours to keep
                 raise RuntimeError("the app was not running when its picture was taken (it closed or crashed)")
 
@@ -989,9 +1047,10 @@ class PadLane(DeviceLane):
         return f"the iPad is lying {how}; turn it to take this one"
 
 
-# The only things the Duo is ever asked. It is the owner's own phone.
+# The only things the Duo is ever asked. It is the owner's own phone. Removing is only ever our own capture build, which the
+# owner allowed (January 1, 2027): the tools clean up after themselves.
 DUO_VERBS = (("install", "app"), ("process", "launch"), ("process", "terminate"), ("capture", "screenshot"),
-             ("info", "processes"), ("info", "displays"))
+             ("info", "processes"), ("info", "displays"), ("uninstall", "app"), ("info", "apps"))
 
 
 def duo_row():
@@ -1037,23 +1096,46 @@ class DuoLane(DeviceLane):
     def __init__(self, root, config):
         super().__init__(root, config, "duo")
         self.pid = self.udid = self.lease = self.spoiled = None
+        self.found = set()          # processes of our copy that this run did not open by number
+
+    def lent(self):
+        """Raise unless the owner's loan is in force."""
+        if not loan.until("duo"):
+            raise away("the Duo is not lent: `shots.py lend duo --minutes 60`, only after the owner says it is set down")
 
     def ctl(self, group, verb, *args, timeout=90):
         if (group, verb) not in DUO_VERBS:
             raise RuntimeError(f"REFUSED: the Duo is never asked `device {group} {verb}`")
         if (group, verb) == ("process", "launch") and args[-1] != self.build:
             raise RuntimeError(f"REFUSED: only {self.build} is opened on the Duo")
-        if (group, verb) == ("process", "terminate") and str(args[-1]) != str(self.pid):
+        if (group, verb) == ("process", "terminate") and str(args[-1]) not in {str(p) for p in {self.pid, *self.found} if p}:
             raise RuntimeError("REFUSED: only the process this run opened is stopped on the Duo")
+        # This run's own copy, or one an earlier run wrote down that it installed. Never an id that is no capture build.
+        mine = [b for b in (self.build, *installed.owed("duo")) if b.endswith(".shots")]
+        if (group, verb) == ("uninstall", "app") and not (len(args) == 1 and args[0] in mine):
+            raise RuntimeError(f"REFUSED: only {self.build} is removed from the Duo")
+        if (group, verb) == ("info", "apps") and not (tuple(args[:1]) == ("--bundle-id",) and args[1] in mine):
+            raise RuntimeError(f"REFUSED: the Duo is only asked about {self.build}")
         return run("xcrun", "devicectl", "device", group, verb, "--device", self.udid, *args, check=False, timeout=timeout)
 
-    def asked(self, group, verb):
+    def asked(self, group, verb, *args):
         said = self.out / f"{verb}.json"
         said.unlink(missing_ok=True)
-        done = self.ctl(group, verb, "-j", str(said))
+        done = self.ctl(group, verb, *args, "-j", str(said))
         if done.returncode or not said.is_file():
             raise Worn(f"the Duo did not answer `{group} {verb}`: {(done.stderr or done.stdout).strip()[-200:]}")
         return json.loads(said.read_text())
+
+    def uninstall(self, build):
+        """Remove a capture copy and ask whether it is gone. -> (gone, what was said)"""
+        try:
+            self.ctl("uninstall", "app", build, timeout=120)
+            said = self.out / "apps.json"
+            said.unlink(missing_ok=True)
+            done = self.ctl("info", "apps", "--bundle-id", build, "-j", str(said))
+        except (OSError, subprocess.SubprocessError) as err:
+            return False, f"the phone did not answer the removal: {err}"
+        return gone_from(done, said, build)
 
     def display(self):
         return active_display(self.asked("info", "displays"))
@@ -1063,6 +1145,7 @@ class DuoLane(DeviceLane):
 
     def open(self):
         from mac import devlease
+        self.lent()
         row = duo_row()
         why = unlisted(row, self.build)
         if why:
@@ -1080,7 +1163,12 @@ class DuoLane(DeviceLane):
             raise away(str(err))
         if not self.pose:
             raise away("the Duo's screen is off or it is not open or closed, so it is left alone")
+        self.cleared()
         self.signed = self.sign()
+        self.executable = plistlib.loads((self.signed / "Info.plist").read_bytes())["CFBundleExecutable"]
+        self.lent()
+        self.installed = True       # said before it is asked, so a run stopped half way still removes it
+        installed.note("duo", self.build)
         done = self.ctl("install", "app", str(self.signed), timeout=240)
         if done.returncode:
             raise away(f"the capture build did not install on the Duo: {(done.stdout + done.stderr).strip()[-300:]}")
@@ -1089,18 +1177,54 @@ class DuoLane(DeviceLane):
     def takes(self, shape):
         return None if shape == self.pose else f"the Duo is {self.pose.split()[1]}, and its pose cannot be set from here"
 
+    def ours(self):
+        """The numbers of our copy's processes: the one this run opened, and any under our copy's own folder name. The
+        owner's app of the same name is under another."""
+        found = self.asked("info", "processes")["result"]["runningProcesses"]
+        mine = f"{self.executable}-shots.app/{self.executable}"
+        return {p["processIdentifier"] for p in found if p["processIdentifier"] == self.pid
+                or unquote(str(p.get("executable", ""))).rstrip("/").endswith(mine)}
+
+    def stop_ours(self):
+        """Stop every process of our copy, ask again, and try twice. -> those left"""
+        for _ in range(2):
+            self.found = self.ours()
+            if not self.found:
+                return set()
+            for pid in self.found:
+                self.ctl("process", "terminate", "--pid", str(pid))
+        return self.ours()
+
     def close(self):
+        wrong = []
         try:
-            if self.pid and self.alive_now():
-                self.ctl("process", "terminate", "--pid", str(self.pid))
-                print("duo: the capture build " + ("is STILL RUNNING" if self.alive_now() else "was stopped, and the phone says it is gone"))
-            elif self.pid:
-                print("duo: the capture build is not running")
+            if self.installed:
+                try:
+                    running_still = self.stop_ours()
+                except RuntimeError as err:     # the removal below still ends it
+                    running_still = str(err)
+                gone, what = self.uninstall(self.build)
+                if gone:
+                    installed.clear("duo", self.build)
+                else:
+                    wrong.append(what)
+                if running_still:
+                    try:
+                        if self.ours():
+                            wrong.append(f"our app is still running ({running_still})")
+                    except RuntimeError as err:
+                        wrong.append(str(err))
+                if not wrong:
+                    self.installed = False
+                    print("duo: the capture build was stopped and removed, and the phone says it is gone")
         finally:
             if self.lease:
                 self.lease.__exit__(None, None, None)
+        if wrong:
+            raise RuntimeError(f"duo: {'; '.join(wrong)}")
 
     def launch(self, env):
+        self.pid = None         # a launch that fails must not leave the last, dead number standing for it
         said = self.out / "launch.json"
         said.unlink(missing_ok=True)
         done = self.ctl("process", "launch", "--terminate-existing", "-e", json.dumps(env), "-j", str(said), self.build)
@@ -1125,6 +1249,7 @@ class DuoLane(DeviceLane):
             self.spoil(picture, "the phone was turned, folded, or its screen went off")
 
     def take(self, surface, how, shape, expect):
+        self.lent()             # a loan that ended takes no more
         with self.timed("opening screens"):
             self.launch(door(self.config, surface, how, shape))
         self.untouched(None)
@@ -1181,12 +1306,14 @@ class TvLane(DeviceLane):
             import devlease
             self.ad = apple_device
             benchrow.may(self.device, benchrow.LANE_ACTS["tvos"], "tvos")
+            self.procs = Devicectl()        # the engine's own: an app's older copy does not know our copy's folder name
             entry = bench.require(self.device, platforms=(self.platform,))     # an owner's personal device is refused here
             if entry.get("role") != "test":
                 raise RuntimeError(f"{self.device} is not a test device, so no capture build goes on it")
             self.udid = entry["udid"]
             self.lease = devlease.hold([bench.lease_name(entry)], task="screen pictures", wait=0)
             self.lease.__enter__()
+            self.cleared()
             self.put_on(entry)
         except ImportError as err:
             raise away(f"this app has no tools/{err.name}.py, which a television needs")
@@ -1200,16 +1327,52 @@ class TvLane(DeviceLane):
         return super().launch(env)
 
     def close(self):
+        wrong = None
         try:
-            if getattr(self, "executable", None):
-                print(f"{self.device}: {self.ad.terminate_verified(self.udid, self.executable)[1]}")
-                gone = self.ad.devicectl("device", "uninstall", "app", "--device", self.udid, self.build, timeout=120)
-                print(f"{self.device}: the capture build " + ("was NOT removed" if gone.returncode else "was removed"))
+            if self.installed:
+                if getattr(self, "executable", None):
+                    try:
+                        print(f"{self.device}: {self.procs.terminate_verified(self.udid, self.executable)[1]}")
+                    except Exception as err:        # the removal below still ends it
+                        print(f"{self.device}: it could not be stopped: {err}")
+                gone, said = removed(self.procs, self.udid, self.build, self.out)
+                wrong = None if gone else said
+                self.installed = not gone
+                if gone:
+                    installed.clear(self.device, self.build)
+                print(f"{self.device}: {said}")
             if self.found == "off":
                 print(f"{self.device}: power now {self.atv.turn_off_verified()[1]}")
         finally:
             if getattr(self, "lease", None):
                 self.lease.__exit__(None, None, None)
+        if wrong:
+            raise RuntimeError(f"{self.device}: {wrong}")
+
+
+def tidy():
+    """Remove every capture copy the tools wrote down and have not seen gone. Each device passes the same gate as its lane, and
+    is held for the removal. -> the lines to say, and whether any copy is still there"""
+    from mac import devlease
+    said, remain = [], False
+    for device, build in installed.owed():
+        name = "duo" if device == "duo" else "tvos" if device.startswith("atv") else "ipad" if device.startswith("ipad") else "ios"
+        try:
+            row = benchrow.may(device, ("query", "install"), name)
+            with devlease.hold([device], task="removing a capture build", wait=0), tempfile.TemporaryDirectory() as folder:
+                if name == "duo":
+                    lane = DuoLane.__new__(DuoLane)
+                    lane.build, lane.udid, lane.out, lane.pid, lane.found = build, row["udid"], Path(folder), None, set()
+                    gone, what = lane.uninstall(build)
+                else:
+                    gone, what = removed(Devicectl(), row["udid"], build, folder)
+        except (OSError, KeyError, RuntimeError, subprocess.SubprocessError) as err:
+            gone, what = False, str(err)
+        if gone:
+            installed.clear(device, build)
+        remain = remain or not gone
+        said.append(f"{device}: {what}" if gone else f"{device}: {build} is still written down. {what}")
+    return said or ["Nothing the tools installed is left on a device."], remain
 
 
 def watching(atv):

@@ -508,14 +508,19 @@ def app_only_refusal(prog: str, args: list[str], group: dict, cwd: str) -> str |
     if prog != "devicectl":
         return f"{prog} is not one of the four things it is for"
     verb, words, i = tuple(args[:3]), [], 3
-    if verb not in APP_ONLY:
+    removing = verb in (("device", "uninstall", "app"), ("device", "info", "apps"))
+    if verb not in APP_ONLY and not removing:
         return f"devicectl {' '.join(verb)} is not one of them"
     if verb[2] == "terminate":           # a number does not say whose process it is
         return ("a process number does not say which app it is. To stop this app: "
                 f"python3 tools/apple_device.py teardown --device {group['name']}")
+    asked = []
     while i < len(args):
-        flag, eq, _ = args[i].partition("=")
-        if not flag.startswith("-"):
+        flag, eq, value = args[i].partition("=")
+        if flag == "--bundle-id" and removing:
+            asked.append(value if eq else "".join(args[i + 1:i + 2]))
+            i += not eq
+        elif not flag.startswith("-"):
             words.append(args[i])
         elif flag in VALUE_FLAGS:
             i += not eq
@@ -524,6 +529,12 @@ def app_only_refusal(prog: str, args: list[str], group: dict, cwd: str) -> str |
         i += 1
     apps = set(group["apps"]) or set(filter(None, [repo_bundle(cwd)]))
     ours = ", ".join(sorted(apps)) or "none is named"
+    if removing:        # a capture build of this app, and nothing else: never the app itself
+        named = words if verb[1] == "uninstall" else asked
+        theirs = apps | {f"{a}.shots" for a in apps}
+        if len(named) != 1 or not named[0].endswith(".shots") or named[0] not in theirs:
+            return f"only a capture build of this app (its id ending .shots) may be removed from it or asked about ({ours})"
+        return None
     # Only the first word is the app; the rest are handed to it.
     if verb[2] == "launch" and not (words and words[0] in apps):
         return f"only this app may be opened on it ({ours})"

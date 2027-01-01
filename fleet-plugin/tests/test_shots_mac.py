@@ -2,6 +2,8 @@
 what they are doing. No app is signed or opened here: every command is recorded and answered."""
 import plistlib
 import sys
+import tempfile
+import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -207,6 +209,15 @@ class Sandbox(Case):
                 with lane.showing("Home", {}, "Mac"):
                     pass
         self.assertEqual(len(stopped), 1)
+
+
+def setUpModule():
+    """A lane writes down what it installed. Never into this computer's own record."""
+    home = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(home.cleanup)
+    patch = mock.patch.dict(os.environ, {"SHOTS_HOME": home.name})
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
 
 
 if __name__ == "__main__":

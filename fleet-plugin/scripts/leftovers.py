@@ -620,7 +620,18 @@ def cleanup(cwd: str, act: bool) -> str:
                 lines.append(f"{'Removed' if act else 'Would remove'} worktree {tree['path']} "
                              f"({tree['branch'] or 'no branch'}): clean and merged. Its branch stays.")
     lines += [f"Kept, {why}: {', '.join(names)}" for why, names in sorted(stay.items())]
+    lines += on_devices()
     return "\n".join(lines) or "Nothing left over: no processes of ended sessions and no temporary worktrees."
+
+
+def on_devices() -> list[str]:
+    """The capture builds the screenshot tools installed on a device and have not seen removed."""
+    home = Path(os.environ.get("SHOTS_HOME") or Path.home() / ".humanshaped" / "shots")
+    try:
+        rows = json.loads((home / "installed.json").read_text())
+        return [f"On a device: {r['build']} on {r['device']}. `shots.py tidy` removes it." for r in rows]
+    except (OSError, ValueError, TypeError, KeyError):
+        return []
 
 
 def brief_line() -> str:
