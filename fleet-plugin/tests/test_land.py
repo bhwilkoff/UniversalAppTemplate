@@ -14,7 +14,8 @@ path = sys.argv[2].split("?")[0]
 if "PUT" in sys.argv:
     open(os.environ["MERGED"], "w").write(" ".join(sys.argv[2:])); print("{}"); sys.exit(0)
 if path.endswith("/logs"):
-    print("\n".join(f"2027-01-01T00:00:00.0Z line {n}" for n in range(200)) + "\n##[error]the real cause")
+    print("\n".join(f"2027-01-01T00:00:00.0Z line {n}" for n in range(200)) + "\n##[error]the real cause\n"
+          + "\n".join(f"cleanup {n}" for n in range(200)))
     sys.exit(0)
 calls = os.environ["WORLD"] + ".calls"
 seen = open(calls).read().count("pulls/7\n") if os.path.exists(calls) else 0
