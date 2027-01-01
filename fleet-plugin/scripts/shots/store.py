@@ -77,6 +77,7 @@ class Set:
         row.update(surface=surface, shape=shape, file=relative, key=key, commit=commit, time=now or time.time(), source=source,
                    build=build, size=list(size), words=words, hash=hashed)
         row.pop("try", None)
+        row.pop("bench", None)
         row.pop("checked", None)
         self.manifest["pairs"][pair_id(surface, shape)] = row
 
@@ -85,15 +86,18 @@ class Set:
         row = self.get(surface, shape)
         row.update(key=key, commit=commit, checked=now or time.time())     # checked: so that publish keeps this row
         row.pop("try", None)
+        row.pop("bench", None)
 
-    def failed(self, surface, shape, key, reason, now=None):
-        """A try that did not give a picture. The last good picture is left as it is."""
+    def failed(self, surface, shape, key, reason, now=None, real=False):
+        """A try that did not give a picture. The last good picture is left as it is. A real device's (`real`) is counted
+        by itself, under `bench`, and takes none of a simulator's three."""
         from shots import verify
         reason = verify.publishable(reason)
         row = self.get(surface, shape) or {"surface": surface, "shape": shape}
-        last = row.get("try") or {}
+        where = "bench" if real else "try"
+        last = row.get(where) or {}
         count = last.get("count", 0) + 1 if last.get("key") == key else 1
-        row["try"] = {"key": key, "count": count, "time": now or time.time(), "reason": reason}
+        row[where] = {"key": key, "count": count, "time": now or time.time(), "reason": reason}
         self.manifest["pairs"][pair_id(surface, shape)] = row
 
     def due(self, surface, shape, key, now=None):
@@ -101,7 +105,14 @@ class Set:
         row = self.get(surface, shape)
         if row and row.get("key") == key and row.get("file") and (self.folder / row["file"]).is_file():
             return False
-        last = (row or {}).get("try")
+        return self.waited((row or {}).get("try"), key, now)
+
+    def bench_due(self, surface, shape, key, now=None):
+        """Whether a real device may try it: its own count of tries."""
+        return self.waited((self.get(surface, shape) or {}).get("bench"), key, now)
+
+    @staticmethod
+    def waited(last, key, now=None):
         if not last or last["key"] != key:
             return True
         return last["count"] < TRIES and (now or time.time()) - last["time"] >= WAITS[min(last["count"], len(WAITS)) - 1]
@@ -137,6 +148,7 @@ class Set:
         for name, theirs in other.manifest["pairs"].items():
             mine = self.manifest["pairs"].get(name)
             tries = [r["try"] for r in (mine, theirs) if r and r.get("try")]
+            benched = max((r["bench"] for r in (mine, theirs) if r and r.get("bench")), key=lambda t: t["time"], default=None)
             if theirs.get("file") and (not mine or not mine.get("file")
                                        or (rank(name, theirs), seen_at(theirs)) > (rank(name, mine), seen_at(mine))):
                 source = other.folder / theirs["file"]
@@ -152,6 +164,8 @@ class Set:
             last = max(tries, key=lambda t: t["time"], default=None)
             if row and last and last["time"] > seen_at(row):     # a failed try after the newest picture is remembered
                 row["try"] = last
+            if row and benched and benched["time"] > seen_at(row):
+                row["bench"] = benched
 
 
 # -- the branch -------------------------------------------------------------
@@ -235,7 +249,7 @@ def publish(folder, url, *, private, public="", message="Current screens", tries
                 del mine.manifest["pairs"][name]
                 mine.save()
         # Reasons an older engine stored hold the words it read. They are cut before the branch is replaced.
-        said = [row["try"] for row in mine.manifest["pairs"].values() if row.get("try")] + list(mine.manifest.get("lanes", {}).values())
+        said = [row[k] for row in mine.manifest["pairs"].values() for k in ("try", "bench") if row.get(k)] + list(mine.manifest.get("lanes", {}).values())
         for entry in said:
             entry["reason"] = verify.publishable(entry.get("reason", ""))
         mine.save()

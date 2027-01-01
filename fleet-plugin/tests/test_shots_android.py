@@ -163,7 +163,8 @@ class Capture(unittest.TestCase):
             return mock.Mock(stdout=json.dumps({"artifacts": [old]}) if "api" in cmd else "new", returncode=int("android-agent" in cmd))
 
         config = {"app": {"android": {"id": "com.sam.sing", "folder": "android-agent"}}}
-        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "", "SHOTS_APP": ""}), mock.patch.object(android, "run", run):
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "", "SHOTS_APP": ""}), mock.patch.object(android, "run", run), \
+                mock.patch.object(android, "lent", lambda: False):      # this Mac is not lent to builds
             with self.assertRaises(android.Away):
                 android.build(self.tmp, config, self.tmp)
         self.assertFalse([a for a in asked if "run download" in a])
