@@ -202,6 +202,8 @@ keys are for the TV.
   capture build is removed. A run that dies is undone by the next one. A device that is held, locked, or away
   is a skip and uses up no try.
 - On GitHub the daily run, or one started by hand, takes what is still owed in Linux emulators.
+- A bench device with an accessibility service on is doing a job, and the lane takes nothing on it
+  (`docs/DEVICE-HARNESSES.md`, Android phone).
 - Words come from `uiautomator`, only from the capture build's own nodes. A screen that never rests (video) is
   read from the picture, on the Mac only.
 

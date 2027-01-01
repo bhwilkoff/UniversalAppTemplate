@@ -229,6 +229,22 @@ def said_by(xml, package):
     return "\n".join(dict.fromkeys(words))
 
 
+# A screen reader's own service, by package. Even one of these counts unless A11Y_WE_TURNED_ON names it.
+SCREEN_READERS = ("com.google.android.marvin.talkback", "com.android.talkback", "com.amazon.logan")
+
+
+def hub(said, ours=""):
+    """Why a device is to be left alone, or None. `said` is what `settings get secure enabled_accessibility_services`
+    printed, or None when it could not be asked. A phone with such a service does a job with it: `uiautomator` suspends
+    every accessibility service, and a new size, rotation, or app in front disturbs what it drives (a garage door would
+    not close, January 1, 2027). `ours` is the screen reader we turned on ourselves."""
+    if said is None or not said.strip():
+        return "it did not say which accessibility services are on"
+    on = [s for s in said.strip().split(":") if s and s != "null"]
+    others = [s for s in on if not (s == ours and s.split("/")[0] in SCREEN_READERS)]
+    return f"an accessibility service is on ({', '.join(others)}), so it is doing a job and is left alone" if others else None
+
+
 class Lane:
     def __init__(self, root, config, lane):
         self.root, self.config, self.lane = Path(root), config, lane
@@ -311,11 +327,18 @@ class Lane:
                 continue
             if serial not in self.attached() and re.match(r"[\d.]+:\d+$", serial):
                 run(adb_path(), "connect", serial, check=False, timeout=20)
+            why = f"{key} is not connected"
             if serial in self.attached():
-                self.serial, self.key, self.lease = serial, key, lease
-                return
+                # Asked before anything else touches it. `self.serial` stays unset for a hub, so nothing is cleaned up on it.
+                asked = run(adb_path(), "-s", serial, "shell", "settings get secure enabled_accessibility_services",
+                            check=False, timeout=30)
+                left = hub(None if asked.returncode else asked.stdout, os.environ.get("A11Y_WE_TURNED_ON", ""))
+                if not left:
+                    self.serial, self.key, self.lease = serial, key, lease
+                    return
+                why = f"{key}: {left}"
             lease.__exit__(None, None, None)
-            gone.append(f"{key} is not connected")
+            gone.append(why)
         raise Away("no bench device for this: " + ("; ".join(gone) or "none is in ~/.device-bench.json"))
 
     # What a device is, read before it is changed and put back after.
