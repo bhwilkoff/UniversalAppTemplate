@@ -56,15 +56,24 @@ class Found(unittest.TestCase):
     def test_a_name_that_wraps_is_covered(self):
         self.assertEqual(reasons(("Agnes", 50, 900), ("Moorehead", 50, 950)), ["name", "name"])
 
-    # MEASURES (function): the Duo's column at the top right is always covered, open and closed, where its clock and what is
-    #   playing stand, and the app's buttons below it are not
+    # MEASURES (function): the Duo's column at the top right is always covered: the clock where it usually stands, what is
+    #   playing above and beside it, and the whole column when it stands lower or no clock is read
     # IF RED (3): stop the Duo lane; what the owner is listening to would be published
-    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `"Duo closed": ((.83, 0, .17, .245),), "Duo open": ((.90, 0, .10, .17),)}` -> `"Duo closed": ((0, 0, 1, .07),), "Duo open": ((0, 0, 1, .03),)}`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `DUO = {"Duo closed": (.80, .245, .30), "Duo open": (.85, .17, .29)}` -> `DUO = {"Duo closed": (.80, .245, .30), "Duo open": (.90, .03, .03)}`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `    down = max([least, *clocks]) if clocks else unread` -> `    down = least`
     def test_the_duo_column_is_always_covered(self):
-        for shape, size, indicator, button in (("Duo closed", (1398, 2034), (1250, 140), (1250, 560)),
-                                               ("Duo open", (2853, 2007), (2700, 260), (2700, 420))):
-            inside = lambda x, y: any(bx <= x <= bx + bw and by <= y <= by + bh for bx, by, bw, bh, _ in cover.status(size, shape))
-            self.assertEqual((inside(*indicator), inside(*button)), (True, False), shape)
+        size = (2853, 2007)
+
+        def covered(x, y, *lines):
+            return any(bx <= x <= bx + bw and by <= y <= by + bh
+                       for bx, by, bw, bh, why in cover.find(read_of(*lines), size, "Duo open", APP) if why == "strip")
+
+        usual, low = ("6:23", 2660, 100), ("2:45", 2660, 340)
+        playing, signal_low, button = (2500, 70), (2700, 530), (2700, 420)
+        self.assertEqual([covered(*playing, usual), covered(*button, usual), covered(*signal_low, low), covered(*signal_low)],
+                         [True, False, True, True])
+        closed = cover.status((1398, 2034), "Duo closed")[0]
+        self.assertEqual((closed[0] <= 1200, closed[3] >= 450), (True, True))
 
     # MEASURES (function): words with no places cannot be covered, so the picture is not kept
     # IF RED (3): stop the bench lanes

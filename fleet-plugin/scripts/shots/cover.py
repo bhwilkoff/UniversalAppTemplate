@@ -12,12 +12,16 @@ from shots import reading, verify
 
 SURE = 0.5          # a line read with less confidence than this is not known to say what was read
 LINES, AREA = 0.25, 0.10        # more than this covered, and the picture shows too little of the app
-# What the system draws, as (left, top, width, height) shares of the picture, covered whatever it says. The Duo's clock, battery,
-# signal, and what is playing stand in a column at the top right, not in a bar across the top: measured on 338 published
-# pictures (January 1, 2027). A phone held sideways and a television have none.
+# What the system draws, as (left, top, width, height) shares of the picture, covered whatever it says. A phone held sideways
+# and a television have none.
 STATUS = {"iPhone": ((0, 0, 1, .07),), "Android phone": ((0, 0, 1, .07),), "Android tablet": ((0, 0, 1, .04),),
-          "iPad": ((0, 0, 1, .03),), "iPad sideways": ((0, 0, 1, .03),),
-          "Duo closed": ((.83, 0, .17, .245),), "Duo open": ((.90, 0, .10, .17),)}
+          "iPad": ((0, 0, 1, .03),), "iPad sideways": ((0, 0, 1, .03),)}
+# The Duo's clock, battery, and signal stand in a column at the top right, and what is playing shows beside and above them:
+# (left edge, how far down it reaches at least, and with no clock read). Measured on 95 pictures of the real phone open and
+# the simulator's closed (January 1, 2027): the column can stand a tenth of the screen lower than usual.
+DUO = {"Duo closed": (.80, .245, .30), "Duo open": (.85, .17, .29)}
+UNDER = .10         # of the height: the battery and the signal below the clock
+CLOCK = re.compile(r"^\d{1,2}:\d\d$")
 # Where a banner comes: the top of a phone or tablet, and the top right of a television.
 BANNER = {"iPhone": (0, .20), "iPhone sideways": (0, .44), "Duo closed": (0, .20), "Duo open": (0, .25), "iPad": (0, .13),
           "iPad sideways": (0, .17), "Android phone": (0, .20), "Android phone sideways": (0, .44), "Android tablet": (0, .15),
@@ -40,9 +44,15 @@ def says(known, words):
     return bool(re.search(rf"(?<!\w){re.escape(plain(words))}(?!\w)", known))
 
 
-def status(size, shape):
+def status(size, shape, pieces=()):
     wide, high = size
-    return [(int(x * wide), int(y * high), int(w * wide), int(h * high), "strip") for x, y, w, h in STATUS.get(shape, ())]
+    if shape not in DUO:
+        return [(int(x * wide), int(y * high), int(w * wide), int(h * high), "strip") for x, y, w, h in STATUS.get(shape, ())]
+    left, least, unread = DUO[shape]
+    clocks = [(y + h) / high + UNDER for text, (x, y, w, h), _ in pieces
+              if CLOCK.match(text.strip()) and x >= left * wide and y < unread * high]
+    down = max([least, *clocks]) if clocks else unread
+    return [(int(left * wide), 0, wide - int(left * wide), int(down * high), "strip")]
 
 
 def names(block, known):
@@ -68,7 +78,8 @@ def find(read, size, shape, public, alone=False):
         raise Unsafe("the reader gave no places for its words")
     known = plain(public)
     wide, high = size
-    out = [] if alone else status(size, shape)
+    out = [] if alone else status(size, shape, pieces)
+    strips = len(out)
     right_of, down_to = (2, 0) if alone else BANNER.get(shape, (2, 0))
     unknown = set()
     for block in reading.blocks_of(pieces):
@@ -85,7 +96,7 @@ def find(read, size, shape, public, alone=False):
             why = "unread"
         else:
             continue
-        if any(sx <= x and sy <= y and x + w <= sx + sw and y + h <= sy + sh for sx, sy, sw, sh, _ in out[:len(STATUS.get(shape, ()))]):
+        if any(sx <= x and sy <= y and x + w <= sx + sw and y + h <= sy + sh for sx, sy, sw, sh, _ in out[:strips]):
             continue                    # already under the status cover
         out.append((int(x), int(y), int(w + .999), int(h + .999), why))
     return out

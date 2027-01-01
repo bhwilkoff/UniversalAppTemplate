@@ -869,7 +869,7 @@ def rescreen(app, read):
         set_ = store.Set(app.folder)
         for name in list(set_.manifest["pairs"]):
             row = set_.manifest["pairs"][name]          # a save gives new row objects, so each is looked up
-            if not (row.get("file") and row.get("screened") == verify.SCREENING and verify.real_device(row.get("source") or "")
+            if not (row.get("file") and row.get("screened") != verify.COVERED and verify.real_device(row.get("source") or "")
                     and row["shape"] not in ("Apple TV", "Android TV") and not row["source"].startswith("Windows")):
                 continue
             stored, frame = app.folder / row["file"], Path(temp) / "frame.png"
