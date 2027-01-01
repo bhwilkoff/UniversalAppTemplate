@@ -13,6 +13,7 @@
     shots.py work --worker 2/4 [--lane L]   one of them, on one list: its share, then the others'. Publishes. No lane: sim and mac
     shots.py came --asked N --said DIR      after the Mac jobs: exit 1 when one that came failed; one that never came is only noted
     shots.py due --lane L                   how many pictures a run of the lane would take now
+    shots.py left --since REF [--lane L] [--kind iPad]   the screens this branch changed that still have no picture, and why
     shots.py build --lane sim|mac|ios|tvos      the capture build a lane opens, proven; prints where it is (on GitHub)
     shots.py bench [--install|--uninstall]  the bench iPhone, by itself, when the Mac runner is on (shots/benchjob.py)
     shots.py looked SCREEN                  a television's picture was looked at and shows only the app: it may be published
@@ -715,6 +716,31 @@ def came(app, asked, said):
     return 1 if failed else 0
 
 
+def left(app, lane=None):
+    """Say which of the screens asked for (`app.only`) still have no picture of this code, and why: a branch's run may end
+    before all are taken, and somebody has to know whether running it again will help."""
+    set_ = store.Set(app.folder)
+    asked = [(pair, state, why) for pair, state, why in standing(app, set_)
+             if (app.only is None or (pair["surface"], pair["shape"]) in app.only)
+             and (not lane or pair["shape"] in LANES[lane]) and routes.route(app.config, pair["surface"], pair["shape"])]
+    missing = [(pair, why) for pair, state, why in asked if state != "current"]
+    said = f"{len(missing)} of {len(asked)} pictures asked for are still missing."
+    print(said)
+    for pair, why in missing:
+        print(f"missing  {surface_of(pair)}: {why}")
+    if missing:
+        spent = sum(((set_.get(p["surface"], p["shape"]) or {}).get("try") or {}).get("count", 0) >= store.TRIES
+                    and set_.get(p["surface"], p["shape"])["try"]["key"] == app.key(p) for p, _ in missing)
+        then = ("Another run takes none of them: each failed all its tries." if spent == len(missing) else
+                "Run the workflow again on this branch to take them; what is here is kept.")
+        print(f"::warning title=Pictures still missing::{said} {then}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as out:
+            out.write(said + "\n\n" + "".join(f"- {surface_of(p).replace(' | ', ', ')}: {why}\n" for p, why in missing))
+    return len(missing)
+
+
 def looked(app, surface, shape):
     """Somebody looked at a television's picture and it shows only the app. Nothing else publishes it."""
     set_ = store.Set(app.folder)
@@ -740,7 +766,7 @@ def publish(app):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
-                                            "publish", "bench", "kinds", "add", "looked"])
+                                            "publish", "bench", "kinds", "add", "looked", "left"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -777,6 +803,11 @@ def main(argv=None):
             if not a.since:
                 raise RuntimeError("name the base with --since REF")
             print(json.dumps(kinds(app), separators=(",", ":")))
+            return 0
+        if a.command == "left":
+            if not a.since:
+                raise RuntimeError("name the base with --since REF")
+            left(app, a.lane)
             return 0
         if a.command == "add":
             print(f"{add(app, a.folders)} pictures added to {app.folder}.")
