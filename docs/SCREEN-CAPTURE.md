@@ -181,7 +181,9 @@ keys are for the TV.
 - A project outside `android/` says where it is: `"folder": "android-agent"`. An activity that draws with
   `setContentView`, not Compose, is a screen under its class's name.
 - The capture build is told no, before it first runs, to local network, notifications, camera, and microphone. No other
-  package is touched.
+  package is touched. One limit, seen on a Pixel 8a with Android 17 (Dec 31, 2026): a build that targets Android 16 or
+  older is granted `ACCESS_LOCAL_NETWORK` by the system, and `pm revoke` leaves it granted. Such a build is shown no
+  local network prompt, and can still reach the network it is on.
 - The capture build is another app: its id ends in `.shots`, read from the APK before it is installed. Without
   `build`, the debug build is made with that ending added; no code change is needed. A `shots` build type and
   `src/shots/` are needed only for a gallery.
