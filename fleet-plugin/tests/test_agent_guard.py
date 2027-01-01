@@ -306,6 +306,7 @@ class Jobs(Launch):
         (self.tmp / "docs" / "PLAN.md").write_text("plan")
         why = self.brief("fleet:builder", "Carry out docs/PLAN.md.")
         line = re.search(r"launch again: `([^`]+)`", why or "")
+        self.assertIsNotNone(line, "no line to add was printed")
         self.assertEqual(line[1], "Job: build, from docs/PLAN.md")
         self.assertIsNone(self.brief("fleet:builder", f"Carry out docs/PLAN.md.\n{line[1]}"))
         self.assertEqual(self.claim()[0]["job"], "build")
@@ -347,7 +348,8 @@ class Jobs(Launch):
                     "- Please redesign the grid"):
             self.assertIn("fleet:designer", self.brief("fleet:reviewer", ask) or "", ask)
         self.assertIsNone(self.brief("fleet:designer", "Design a narrow per-app way to allow names"))
-        for fine in ("Load the design skills", "Read the design review findings", "Follow the designer's plan"):
+        for fine in ("Load the design skills", "Read the design review findings", "Follow the designer's plan",
+                     "Decide nothing; list what the log says", "Design notes are in the folder"):
             self.assertIsNone(self.brief("fleet:reviewer", fine), fine)
         self.assertIn("design", self.brief("fleet:reviewer", "Look.", title="Redesign the header") or "")
 

@@ -278,7 +278,7 @@ class SkillsRead(Merge):
 
     # MEASURES (feature): a change nobody read the skill for stays open, whenever it was opened, and the reason says who reads it and what
     # IF RED (2): hold the release; work done without the skill would reach main unread
-    # SEEN RED: fleet-plugin/scripts/merge.py: `    return unread_skills(repo, pr, older)` -> `    return None`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `return undesigned(repo, pr) or unread_skills(repo, pr, older)` -> `return undesigned(repo, pr)`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_an_unread_skill_holds_the_merge
     def test_an_unread_skill_holds_the_merge(self):
         for created in ("2020-01-01", "2026-07-01"):

@@ -327,14 +327,18 @@ def owners_words(text):
     return bool(DATE.search(flat)) and "owner" in flat.lower() and any(len(q.split()) >= 4 for q in QUOTE.findall(flat))
 
 
+def machine_made(repo, pr) -> bool:
+    """A bot's pull request, or the fleet's own sync: nobody read a skill or designed for it."""
+    head = pr.get("head") or {}
+    return ((pr.get("user") or {}).get("type") == "Bot"
+            or (head.get("ref") == "fleet/template-sync" and (head.get("repo") or {}).get("full_name") == repo))
+
+
 def undesigned(repo, pr):
     """Why a decision or a plan nobody who designs has read holds the merge, or None."""
-    if common.guards_off():
+    if common.guards_off() or machine_made(repo, pr):
         return None
     head = pr.get("head") or {}
-    if ((pr.get("user") or {}).get("type") == "Bot"
-            or (head.get("ref") == "fleet/template-sync" and (head.get("repo") or {}).get("full_name") == repo)):
-        return None
     new = []                                          # (what, its path, its text)
     for f in changed_files(repo, pr):
         name = f["filename"]
@@ -371,8 +375,7 @@ def unread_skills(repo, pr, older=None):
         print(f"The skills check was skipped: the routing table cannot be read ({type(err).__name__}).")
         return None
     head = pr.get("head") or {}
-    if ((pr.get("user") or {}).get("type") == "Bot"
-            or (head.get("ref") == "fleet/template-sync" and (head.get("repo") or {}).get("full_name") == repo)):
+    if machine_made(repo, pr):
         return None
     changed = changed_files(repo, pr)
     files = screen_files(repo, pr, router, changed)
