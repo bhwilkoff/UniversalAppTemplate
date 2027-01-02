@@ -600,6 +600,8 @@ def cmd_prove(repo, args):
             br = seen_red(card)
             label = f"{path} \"{test['name']}\""
             cmd = card["RUN"][1].strip("`") if "RUN" in card else RUN[test["lang"]].format(file=shlex.quote(path), folder=shlex.quote(str(PurePosixPath(path).parent)))
+            if "RUN" not in card and test["lang"] == "py" and not test["whole"] and "unittest.main(" in src:
+                cmd += f" -k {shlex.quote('*.' + test['name'])}"         # this test, not its whole file again for each card
             if not br:
                 print(f"FAIL {label}: no SEEN RED line to prove")
                 failed += 1
