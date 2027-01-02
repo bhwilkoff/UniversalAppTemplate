@@ -46,7 +46,7 @@ FIX = ("Name the model on the launch (model: sonnet for building, fable for one 
        "fleet:designer, fleet:debugger, fleet:deep, fleet:logs.")
 
 
-RULES = common.read_json(Path(__file__).resolve().parent.parent / "models.json", {}) or {}
+RULES = common.model_rules()
 JOB = re.compile(r"^\s*(?:[-*>]\s*)?`?Job:[ \t]*(build|fix|mechanical|research|read logs)\b[ \t,:]*(.*?)`?[ \t]*$", re.I | re.M)
 REF = re.compile(r"(?<![\w/])(?:[\w.-]+/[\w.-]+)?#\d+\b|\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b")
 FORMS = ("`Job: build, from <a file, #12, Decision 081, or the owner's words in quotation marks>`, "

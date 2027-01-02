@@ -276,6 +276,24 @@ def claude_sessions() -> list:
     return live
 
 
+FELL = 70     # a guard under run.py that raised, so that the loaded copy's is asked
+
+
+def model_rules() -> dict:
+    """models.json: this copy's, or the loaded copy's when this one cannot be read, which is logged."""
+    for root in (Path(__file__).resolve().parent.parent, os.environ.get("FLEET_LOADED_ROOT")):
+        if not root:
+            continue
+        try:
+            rules = json.loads((Path(root) / "models.json").read_text())
+            if isinstance(rules, dict) and rules.get("job_agents"):
+                return rules
+            log_error("models.json", f"{root}: it names no job_agents")
+        except (OSError, ValueError) as err:
+            log_error("models.json", f"{root}: {err}")
+    return {}
+
+
 def run_guard(name: str, main) -> None:
     """Run main(input). Never exits non-zero, so a broken guard never stops work."""
     try:
@@ -291,6 +309,8 @@ def run_guard(name: str, main) -> None:
         main(data)
     except Exception as err:  # noqa: BLE001
         log_error(name, f"{type(err).__name__}: {err}")
+        if os.environ.get("FLEET_FALLBACK"):     # run.py then asks the loaded copy
+            sys.exit(FELL)
     sys.exit(0)
 
 

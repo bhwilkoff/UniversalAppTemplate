@@ -300,4 +300,6 @@ if __name__ == "__main__":
             state.mkdir(parents=True, exist_ok=True)
             with open(state / "guard-errors.log", "a") as f:
                 f.write(f"{int(time.time())}\tcommit_guard\t{type(err).__name__}: {' '.join(str(err).split())[:300]}\n")
+        if os.environ.get("FLEET_FALLBACK") and not isinstance(err, SystemExit):
+            sys.exit(70)                     # run.py then asks the loaded copy
     sys.exit(0)

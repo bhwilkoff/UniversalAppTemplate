@@ -3,7 +3,7 @@
   "tools/apple_device.py": "97306b2d2d96ee65c203ea4174607985a4fd567e51d91c9cd6dd760d099d1f5c",
   "tools/bench.py": "b12d3ca0e4cc0a58cfe46df2de3dc89c95e2e8c6353b0aa7c6b875372802c5c0",
   "tools/devharness.py": "0316734ef7f0ece5a40566000b9c8b1a34a253c6d8fd9b3c63b641e78d78aee8",
-  "tools/devlease.py": "cab1dab8e36d4198c9c5602c891a2f6a20901ec1cd865309266e250b63d7d3c7",
+  "tools/devlease.py": "78ce5069b356e18638097ae78b45865b8f8d8855bf2405d4482f196462add43c",
   "tools/gtv_scenario.py": "ee8893f20e270729c0a8bfd5e1e59d10742cc88b2217b1450c3d340d927063dc",
   "tools/ios_run.py": "3d17ad30bf1a710ac77855e2ce801a9eebce230ec3a408f4791aefb4ad2f93b4",
   "tools/qa_suite.py": "e0609a0a9f516123afcb08fa89265cd4daef7273247e535bb15dc7d8723b67ef",

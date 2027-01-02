@@ -74,6 +74,10 @@ ENFORCES = "APP_ONLY_VERBS"      # in a tools/apple_device.py that itself keeps 
 DEVICE_CODE = re.compile(r"devicectl|apple_device|idevice|xcodebuild|xctrace|mobiledevice|subprocess|os\.system|child_process")
 # Tools for iPhones that take whichever one is plugged in when no id is given.
 NAMELESS = re.compile(r"idevice(?!_id$).*|tidevice|pymobiledevice3|ios-deploy")
+# Harness scripts that drive a device whatever their command says: the newest guard is asked for first.
+DEVICE_SCRIPTS = {"adb_run.py", "apple_device.py", "atv_run.py", "atv_scenario.py", "atv_shot.sh", "atv_teardown.sh",
+                  "gtv_scenario.py", "ios_run.py", "ios_scenario.py", "qa_suite.py", "roku_playback_audit.py",
+                  "roku_run.py", "roku_sweep.py", "verify_tv_focus.sh"}
 MAX_SECTION, MAX_TOTAL = 3500, 9000
 
 
@@ -442,6 +446,14 @@ def harness(argv: list[str]) -> tuple[str, list[str]] | None:
     return "", args
 
 
+def drives(script: str, args: list[str]) -> bool:
+    """Whether this run of a harness script reaches a device."""
+    if {"-h", "--help"} & set(args):
+        return False
+    name = os.path.basename(script)
+    return name in DEVICE_SCRIPTS or (name == "shots.py" and "run" in args)
+
+
 def device_words(args: list[str]) -> tuple[list[str], list[str]]:
     """(what a script's --device or --devices was given, its words that follow no option).
     argparse takes any beginning of an option's name."""
@@ -601,6 +613,7 @@ def device_rules(data: dict, cmds) -> str | None:
         ran = harness(argv)
         if ran:
             hit, refusal = restricted_script(*ran, env, groups, cwd)
+            touched = touched or drives(*ran)
         elif prog in DRIVERS or prog.startswith("idevice"):
             hit, refusal = targets(prog, args, env, groups)
         else:

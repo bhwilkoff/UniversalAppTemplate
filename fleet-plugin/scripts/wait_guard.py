@@ -298,7 +298,7 @@ def read(script: str, cwd: str) -> list[str]:
     return [path.read_text(errors="replace")] if path else []
 
 
-RULES = common.read_json(Path(__file__).resolve().parent.parent / "models.json", {}) or {}
+RULES = common.model_rules()
 PAUSE = RULES.get("agent_pause_seconds", 280)
 DURATION = re.compile(r"(\d+(?:\.\d+)?)([smhd]?)")
 

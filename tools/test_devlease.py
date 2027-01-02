@@ -24,6 +24,7 @@ from pathlib import Path
 
 os.environ["DEVICE_LEASE_DIR"] = tempfile.mkdtemp(prefix="test-devlease-")
 os.environ.pop("DEVICE_LEASE_HOLDER_PID", None)
+os.environ["CLAUDE_CONFIG_DIR"] = os.environ["DEVICE_LEASE_DIR"]      # no plugin: no GitHub is asked
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.environ.get("DEVLEASE_DIR") or str(Path(__file__).resolve().parent))
 import devlease  # noqa: E402

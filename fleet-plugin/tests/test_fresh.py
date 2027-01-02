@@ -181,6 +181,69 @@ class Fresh(Machine):
         self.assertEqual([p.name for p in folder.iterdir()], ["adb_run.py"])
 
 
+class EveryEntryPoint(Machine):
+    AHEAD = ["fleet-plugin/scripts/device_guard.py"]
+
+    def guard(self, command):
+        data = {"session_id": "s1", "tool_name": "Bash", "cwd": str(self.tmp), "tool_input": {"command": command}}
+        return decision(self.script("device_guard.py", data))[0] or ""
+
+    # MEASURES (function): a harness script on an ordinary device waits for a merged guard too
+    # IF RED (3): hold the release; every runner in every app would go on with a rule already replaced
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `touched = touched or drives(*ran)` -> `pass`
+    def test_a_harness_script_waits_for_a_merged_guard(self):
+        self.bench(pixel={"platform": "android", "serial": "ABC1234567"})
+        commands = ["python3 tools/adb_run.py home", "python3 tools/gtv_scenario.py doctor",
+                    "python3 tools/qa_suite.py --devices pixel", "python3 /x/scripts/shots.py run",
+                    "python3 tools/roku_run.py shot", "bash tools/verify_tv_focus.sh home"]
+        self.assertEqual([self.guard(c) for c in commands], [""] * len(commands))
+        (self.state / "fresh.json").unlink(missing_ok=True)
+        self.world(files=self.AHEAD)
+        for command in commands:
+            self.assertIn("newer fleet guard", self.guard(command), command)
+        self.assertEqual(self.guard("python3 /x/scripts/shots.py status"), "")
+
+    def hold(self, device):
+        """What tools/devlease.py says to a runner, with a plugin installed on this machine."""
+        scripts = self.claude / "plugins" / "cache" / "universal-app-skills" / "fleet" / "1.0.1" / "scripts"
+        for name in ("fresh.py", "common.py"):
+            (scripts / name).write_bytes((SCRIPTS / name).read_bytes())
+        shutil.copytree(SCRIPTS / "mac", scripts / "mac", dirs_exist_ok=True)
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import devlease\n"
+                "try:\n    with devlease.hold([sys.argv[2]]): print('held')\n"
+                "except RuntimeError as err: print('refused:', err)")
+        r = subprocess.run([sys.executable, "-c", code, str(PLUGIN.parent / "tools"), device], env=self.env,
+                           cwd=self.tmp, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    # MEASURES (function): a runner takes no device while a merged guard is missing, however it was started
+    # IF RED (3): hold the release; a runner started by a script or a timer would skip the guard
+    # SEEN RED: tools/devlease.py: `why = old_guard()` -> `why = ""`
+    def test_a_runner_takes_no_device_on_an_old_guard(self):
+        self.assertEqual(self.hold("pixel"), "held")
+        (self.state / "fresh.json").unlink(missing_ok=True)
+        self.world(files=self.AHEAD)
+        self.assertIn("newer fleet guard", self.hold("pixel"))
+        self.assertEqual(self.hold("mac-heavy"), "held")
+
+
+class BrokenNewest(Machine):
+    # MEASURES (function): a published copy that will not compile does not stop a session from fetching the fix
+    # IF RED (3): hold the release; one syntax error would stay on the machine until someone updated by hand
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `os.execv(sys.executable, [sys.executable, str(script), *sys.argv[1:]])` -> `pass`
+    def test_a_sync_from_a_copy_that_will_not_compile_still_updates(self):
+        cache = self.claude / "plugins" / "cache" / "universal-app-skills" / "fleet"
+        for version in ("1.0.0", "1.0.1"):
+            shutil.copytree(SCRIPTS, cache / version / "scripts", dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        (cache / "1.0.1" / "scripts" / "common.py").write_text("def (:\n")
+        self.world(published="1.0.2")
+        r = subprocess.run([sys.executable, str(cache / "1.0.1" / "scripts" / "fresh.py"), "sync"], env=self.env,
+                           cwd=self.tmp, capture_output=True, text=True, timeout=60)
+        self.assertEqual(self.installed()["user"], "1.0.2", r.stderr)
+
+
 class MergePublishes(Machine):
     def publish_after(self, *paths):
         sys.path.insert(0, str(SCRIPTS))
