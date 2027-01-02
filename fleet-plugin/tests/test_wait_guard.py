@@ -199,5 +199,59 @@ class Looks(Case):
             self.assertEqual(self.agent(fine), "", fine)
 
 
+class AgentWaits(Case):
+    def ask(self, command, tool="Bash", **given):
+        data = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": str(self.tmp), "session_id": "s1",
+                "agent_id": "a1", "agent_type": "fleet:builder", "model": "claude-sonnet-5",
+                "tool_input": {"command": command, **given}}
+        return decision(self.script("wait_guard.py", data))[0] or ""
+
+    # MEASURES (function): an agent cannot wait past its cache by splitting the sleep, by land.py, or by the Monitor tool
+    # IF RED (2): fix before merging; agents would pay for the whole conversation again after each wait
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `total += min(seconds(words[1]) or 0, under)` -> `total = max(total, min(seconds(words[1]) or 0, under))`
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `return "land.py is the session's wait.` -> `return "" and "land.py is the session's wait.`
+    def test_the_other_ways_of_waiting_are_refused(self):
+        for command in ("sleep 200; sleep 200", "sleep 150 && echo a && sleep 150"):
+            self.assertIn("5 minutes", self.ask(command), command)
+        self.assertIn("pending: land", self.ask("python3 /x/scripts/land.py 12 -R o/r"))
+        self.assertIn("pending: land", self.ask("python3 /x/scripts/land.py 12", run_in_background=True))
+        self.assertIn("does not watch GitHub", self.ask("while true; do gh pr checks 9; sleep 30; done", "Monitor",
+                                                          timeout_ms=200000))
+        self.assertIn("270000", self.ask("tail -f x.log", "Monitor", timeout_ms=900000))
+        for fine in (("sleep 100; sleep 100", "Bash", {}), ("python3 /x/scripts/land.py --help", "Bash", {}),
+                     ("tail -f x.log", "Monitor", {"timeout_ms": 270000})):
+            self.assertEqual(self.ask(fine[0], fine[1], **fine[2]), "", fine[0])
+
+    # MEASURES (function): each way of asking GitHub how checks stand counts as a look
+    # IF RED (2): fix before merging; an agent could poll without limit
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `if prog in ("curl", "wget"):` -> `if False:`
+    def test_every_way_of_asking_is_a_look(self):
+        for look in ("gh pr view 12 -R o/r --json mergeStateStatus", "gh api repos/o/r/pulls/12 --jq .mergeable_state",
+                     "gh api graphql -f query='{repository{pullRequest{statusCheckRollup{state}}}}'",
+                     "curl -s https://api.github.com/repos/o/r/commits/abc/check-runs",
+                     "curl -s https://api.github.com/repos/o/r/pulls/12"):
+            (self.state / "looks" / "s1-a1.json").unlink(missing_ok=True)
+            self.assertEqual([bool(self.ask(look)) for _ in range(4)], [False, False, False, True], look)
+        (self.state / "looks" / "s1-a1.json").unlink()
+        for fine in ("gh api repos/o/r/pulls/12/files", "gh api repos/o/r/pulls/12 --jq .title",
+                     "curl -s https://api.github.com/repos/o/r/releases/latest"):
+            self.assertEqual([self.ask(fine) for _ in range(4)], [""] * 4, fine)
+
+    # MEASURES (function): driving a Roku in a loop, and a loop left in the background, are work and not waits
+    # IF RED (2): fix before merging; ordinary device work would be refused
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `if works(toks[a:b + 1]) or (backgrounded(toks, b) and not joins):` -> `if False:`
+    def test_work_and_background_loops_are_allowed(self):
+        press = "curl -s -d '' http://192.0.2.9:8060/keypress/Down"
+        for fine in (f"for i in $(seq 100); do {press}; sleep 3; done",
+                     f"i=0; while [ $i -lt 100 ]; do {press}; sleep 3; i=$((i+1)); done",
+                     "for i in $(seq 40); do test -f x && break; sleep 30; done > w.log 2>&1 &"):
+            self.assertEqual(self.ask(fine), "", fine)
+        self.assertEqual(self.ask("for i in $(seq 40); do test -f x && break; sleep 30; done", run_in_background=True), "")
+        for waits in ("for i in $(seq 40); do test -f x && break; sleep 30; done",
+                      "for i in $(seq 40); do gh pr view 1; sleep 30; done",
+                      "for i in $(seq 40); do test -f x && break; sleep 30; done & wait"):
+            self.assertIn("5 minutes", self.ask(waits), waits)
+
+
 if __name__ == "__main__":
     unittest.main()

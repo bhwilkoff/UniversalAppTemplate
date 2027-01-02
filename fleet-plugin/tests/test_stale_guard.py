@@ -73,6 +73,42 @@ class Guard(Case):
         git("checkout", "-q", "work")
         self.assertIn("merge origin/main", self.reason("python3 tools/adb_run.py") or "")
 
+    # MEASURES (function): an old tool is caught however its path or import is written
+    # IF RED (3): hold the release; an old runner would drive a device under another spelling
+    # SEEN RED: fleet-plugin/scripts/stale_guard.py: `command = TOP.sub("__TOP__", HERE.sub("__PWD__", command))` -> `command = command`
+    # SEEN RED: fleet-plugin/scripts/stale_guard.py: `if prog in ("cd", "pushd"):` -> `if prog == "cd":`
+    # SEEN RED: fleet-plugin/scripts/stale_guard.py: `imported(args, env, listed) if ran else []` -> `[]`
+    def test_other_spellings_of_an_old_tool_are_refused(self):
+        self.tools(adb_run="older", devlease="current")
+        (self.app / ".git").mkdir()
+        (self.app / "src").mkdir()
+        for command, cwd in (('python3 "$PWD/tools/adb_run.py"', self.app),
+                             ("python3 $(pwd)/tools/adb_run.py", self.app),
+                             ('python3 "$(git rev-parse --show-toplevel)/tools/adb_run.py"', self.app / "src"),
+                             ('R=$(git rev-parse --show-toplevel); python3 $R/tools/adb_run.py', self.app / "src"),
+                             (f"pushd {self.app} && python3 tools/adb_run.py", self.tmp),
+                             ("python3 -c 'import sys; sys.path.insert(0, \"tools\"); import adb_run'", self.app),
+                             ("cd tools && python3 -c 'from adb_run import main; main()'", self.app)):
+            self.assertIn("fresh.py tools", self.reason(command, cwd=cwd) or "", command)
+        self.assertIsNone(self.reason("python3 -c 'import json; print(1)'"))
+
+    # MEASURES (function): looking at or removing an old copy's file is allowed, and running it from its folder is not
+    # IF RED (2): fix before merging; cleanup would be refused, or an old script run
+    # SEEN RED: fleet-plugin/scripts/stale_guard.py: `why = old_cache_path(str(Path(cwd or ".") / os.path.expanduser(real(word))))` -> `why = old_cache_path(real(word))`
+    def test_only_what_runs_from_an_old_cached_copy_is_refused(self):
+        cache = self.tmp / "claude" / "plugins" / "cache" / "m" / "fleet"
+        for version in ("1.0.1", "1.0.2"):
+            (cache / version / "scripts").mkdir(parents=True)
+            (cache / version / "scripts" / "land.py").write_text("")
+        (self.tmp / "claude" / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {
+            "fleet@universal-app-skills": [{"installPath": str(cache / "1.0.2")}]}}))
+        self.env["CLAUDE_CONFIG_DIR"] = str(self.tmp / "claude")
+        old = cache / "1.0.1" / "scripts"
+        for fine in (f"stat {old}/land.py", f"rm -rf {old}/land.py", f"diff {old}/land.py x"):
+            self.assertIsNone(self.reason(fine), fine)
+        for run in (f"cd {old} && python3 land.py 12", f"{old}/land.py 12"):
+            self.assertIn("1.0.2", self.reason(run) or "", run)
+
     # MEASURES (function): an agent told an old path is sent to the installed one
     # IF RED (2): fix before merging; agents loaded earlier would keep running old scripts
     # SEEN RED: fleet-plugin/scripts/stale_guard.py: `if common.version_key(found["version"]) >= common.version_key(newest.name):` -> `if True:`
