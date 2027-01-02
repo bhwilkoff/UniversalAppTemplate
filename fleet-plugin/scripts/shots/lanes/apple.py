@@ -719,7 +719,8 @@ class MacLane(Native):
         before = front_pid() if self.here else None
         process = Background(self.app, self.binary, env) if self.here else \
             subprocess.Popen([str(self.binary)], env={**os.environ, **env}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        front = ["front"] if env.get("APP_OPEN_SETTINGS") == "1" and not self.here else []
+        # Settings is a second window, smaller than the main one: the frontmost is taken, not the largest.
+        front = ["front"] if env.get("APP_OPEN_SETTINGS") == "1" else []
         try:
             def window():
                 end = time.time() + WAIT
@@ -762,7 +763,9 @@ class Background:
     def __init__(self, app, binary, env):
         self.match = re.escape(str(binary))
         before = self.found()
-        run("open", "-g", "-n", "-F", *[w for k, v in env.items() for w in ("--env", f"{k}={v}")], app)
+        # Light whatever the owner's Mac is set to, as every other picture is: for this launch only, nothing of theirs changes.
+        run("open", "-g", "-n", "-F", *[w for k, v in env.items() for w in ("--env", f"{k}={v}")], app,
+            "--args", "-NSRequiresAquaSystemAppearance", "YES")
         end = time.time() + WAIT
         while not (new := self.found() - before):
             if time.time() > end:
