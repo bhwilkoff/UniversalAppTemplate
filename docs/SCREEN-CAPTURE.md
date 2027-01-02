@@ -177,8 +177,13 @@ Mac's own row needs none. A job on the row that the lane's acts would disturb re
 **In use now.** An Android phone with its screen on and an app in front that is not its launcher, or anything playing on an
 Android device, a television, or the Roku, is left alone: "somebody is using it". iOS cannot be asked.
 
-A device that is away, locked, or leased is skipped, with the reason, and uses up no try. Pictures taken from a checkout
-that is ahead of the default branch are kept here and not published.
+**A failure is told once, and for what it is.** `devices` gives each lane one of four results. `done`. `away`: locked,
+leased, not lent, or not there, which uses up no try. `failed`: a build or a screen broke, and what was kept before it is
+still published. `unsafe`: something of ours is still running or installed on a device, or it was not put back; it is printed
+in capitals first and last. The command ends 0 when every lane is done or away, 1 for a failure, and 3 for unsafe. A build
+that fails three times at one commit is not built again on that computer until the code changes. One run at a time takes an
+app's pictures; a second is away. Pictures taken from a checkout that is ahead of the default branch are kept here and not
+published.
 
 - **Lanes.** `ios` (bench `iphone`), `ipad`, `duo`, and `mac`. The iPhone and iPad lanes ask `devicectl` themselves and read
   `~/.device-bench.json`, so an app needs none of the template's device tools for them. Only a row with the role `test`
@@ -188,13 +193,18 @@ that is ahead of the default branch are kept here and not published.
 - **A real device retakes a simulator's picture once,** on the iPhone, iPad, and Duo.
 - **Tries are counted apart.** What a real device refuses is kept under `bench` in the manifest and takes none of the three
   tries a simulator has. Screens that can show another person are left to simulators before anything opens.
+- **Labels are read apart** (`shots/reading.py`): a line is cut where two words are 0.6 of its height apart, and an empty line
+  ends a block, so two labels side by side are not read as a name. A name is known only as whole words of the app's own, and
+  an Android build's `assets/` and `res/raw/` count as the app's own, as an Apple build's data does. A name or a system word
+  a real device refused is counted under `bench`, so GitHub's machines still take that screen.
 - **The build** comes from `SHOTS_APP` (or `SHOTS_APP_IOS`, `SHOTS_APP_MAC`) when given. Otherwise, while `mac-runner
   status` says On, it is built here: a throwaway copy of HEAD under `~/.humanshaped/shots/build/APP/`, one build at a time
   through `mac/devlease.py build`, for a device and never a simulator, and proven as any other. The copy is marked
   `SHOTS_COPY=1`, for a `prepare` script that refuses to rewrite a person's checkout. Android is built the same way. When
   the Mac is not lent, an app GitHub made is needed, as before.
 - **The Mac app** is opened behind what the owner is doing (`open -g`), photographed by its window's id, never the screen or
-  a region, and quit after each screen.
+  a region, and quit after each screen. A window needs no loan of the Mac (building does), and a copy of the build that a
+  killed run left open is stopped first.
 - **The Mac build runs in a sandbox.** Before it is opened here it is signed with two entitlements and no more,
   `com.apple.security.app-sandbox` and `com.apple.security.network.client`, so it cannot read or write the owner's files.
   Extensions and login items are removed, and a build without the sandbox is refused. It is signed with the team's Apple

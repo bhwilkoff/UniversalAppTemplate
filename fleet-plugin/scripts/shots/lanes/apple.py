@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import roster
-from shots import benchrow, built, firewall, installed, left, lent as loan, store, verify
+from shots import benchrow, built, firewall, installed, left, lent as loan, reading, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
@@ -329,7 +329,7 @@ class Reader:
             if said and said != self.said:          # once for each way it fell back
                 self.said = said
                 print(said, flush=True)
-            return "".join(words)
+            return reading.text("".join(words))
 
     def stop(self):
         if self.process:
@@ -371,8 +371,12 @@ class Native:
             with self.timed("compiling the reader"):
                 self.reader = Reader(self.tool("ocr"))
             with self.timed("building the app"):
-                self.app = build(self.root, self.config, self.kind)
-                proven(self.app, self.config)
+                try:
+                    self.app = build(self.root, self.config, self.kind)
+                    proven(self.app, self.config)
+                except Exception as err:
+                    err.build = not getattr(err, "away", False)     # counted for this commit; an absent device never is
+                    raise
                 self.commit = built.checked(self.root, self.app)
             self.public = bundled(self.app)
             self.open()
@@ -638,8 +642,6 @@ class MacLane(Native):
         return not os.environ.get("GITHUB_ACTIONS")
 
     def open(self):
-        if not os.environ.get("GITHUB_ACTIONS") and not lent():
-            raise away("this Mac is not lent out (`mac-runner status`), so no window opens on the owner's screen")
         self.winid = self.tool("winid")
         plist = plistlib.loads((self.app / "Contents" / "Info.plist").read_bytes())
         self.binary = self.app / "Contents" / "MacOS" / plist["CFBundleExecutable"]
@@ -647,6 +649,8 @@ class MacLane(Native):
         self.here = not os.environ.get("GITHUB_ACTIONS")
         self.source = f"this Mac, macOS {product}, bench" if self.here else f"GitHub's Mac, macOS {product}"
         if self.here:
+            # A run that was killed can leave the capture build open. Only a process of this very build is stopped.
+            run("pkill", "-f", re.escape(str(self.binary)), check=False)
             if not may_photograph():        # `screencapture` would put a prompt on the owner's screen
                 raise away("this process may not record the screen (System Settings, Privacy & Security, Screen Recording)")
             sandbox(self.app)

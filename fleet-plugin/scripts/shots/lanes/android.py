@@ -30,7 +30,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-from shots import benchrow, built, left, store, verify
+from shots import benchrow, built, left, reading, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SHAPES = {"android": ("Android phone", "Android phone sideways", "Android tablet"), "androidtv": ("Android TV",)}
@@ -114,6 +114,18 @@ def package_of(apk):
             break
         at += max(size, 8)
     raise RuntimeError(f"{Path(apk).name} names no package")
+
+
+def packed(apk, most=20_000_000):
+    """The words the capture build ships as data (assets and raw resources), for a real device's screening: they are the
+    app's own, to everyone who installs it."""
+    out, size = [], 0
+    with zipfile.ZipFile(apk) as z:
+        for name in sorted(z.namelist()):
+            if name.startswith(("assets/", "res/raw/")) and name.endswith((".json", ".txt", ".csv", ".xml", ".md", ".html")) and size < most:
+                out.append(z.read(name)[:most - size].decode(errors="replace"))
+                size += len(out[-1])
+    return "\n".join(out)
 
 
 def proven(apk, config):
@@ -343,8 +355,13 @@ class Lane:
     def __enter__(self):
         self.out = Path(tempfile.mkdtemp(prefix=f"shots-android-{os.getpid()}-"))
         try:
-            self.apk = build(self.root, self.config, self.out / "apk")
-            proven(self.apk, self.config)
+            try:
+                self.apk = build(self.root, self.config, self.out / "apk")
+                proven(self.apk, self.config)
+                self.public = packed(self.apk)
+            except Exception as err:
+                err.build = not getattr(err, "away", False)     # counted for this commit; an absent device never is
+                raise
             self.commit = built.checked(self.root, self.apk, "android", self.android.get("folder", "android"))
             if threading_main():
                 self.old_term = signal.signal(signal.SIGTERM, stopped)
@@ -653,7 +670,7 @@ class Lane:
         if not self.ocr:
             self.ocr = self.out / "ocr"
             run("swiftc", "-O", HERE / "ocr.swift", "-o", self.ocr, timeout=300)
-        return run(self.ocr, picture, timeout=180).stdout
+        return reading.text(run(self.ocr, picture, timeout=180).stdout)
 
     def take(self, surface, how, shape, expect):
         """-> (picture, words, errors, moving). Frames until two match and the screen's words are on it, for WAIT seconds at most."""

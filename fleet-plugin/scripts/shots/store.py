@@ -117,6 +117,18 @@ def changes(mine, was, disk):
     return disk
 
 
+def freed(manifest):
+    """A refusal only a real device's screening gives was once counted among a simulator's three tries, and GitHub's
+    machines, which have no such rule, then never took the screen. Such a try is the device's own."""
+    from shots import verify
+    for row in manifest.get("pairs", {}).values():
+        tried = row.get("try")
+        if tried and tried.get("reason", "").startswith((verify.UNNAMED, verify.SYSTEMS)):
+            del row["try"]
+            row["bench"] = max((t for t in (row.get("bench"), tried) if t), key=lambda t: t.get("time", 0))
+    return manifest
+
+
 class Set:
     def __init__(self, folder):
         self.folder = Path(folder)
@@ -125,7 +137,7 @@ class Set:
         self.was = copy.deepcopy(self.manifest)
 
     def read(self):
-        return json.loads(self.path.read_text()) if self.path.is_file() else {"version": 1, "pairs": {}}
+        return freed(json.loads(self.path.read_text())) if self.path.is_file() else {"version": 1, "pairs": {}}
 
     def lock(self):
         return locked(self.folder)

@@ -272,7 +272,8 @@ def standing(app, set_):
 def broken(set_, lane):
     """Why the lane's build or machine last failed, or "" when it has taken a picture since: another writer's older note of the
     failure can outlive the fix."""
-    said = set_.manifest.get("lanes", {}).get(lane)
+    notes = [set_.manifest.get("lanes", {}).get(name) for name in (lane, f"{lane}@here", f"{lane}@github")]
+    said = max((n for n in notes if n), key=lambda n: n.get("time", 0), default=None)
     if not said or any(r.get("file") and lane_of(r.get("shape")) == lane and store.seen_at(r) > said.get("time", 0)
                        for r in set_.manifest["pairs"].values()):
         return ""
@@ -366,7 +367,22 @@ def tallied(kept, refused, lane, seconds):
     return f"{kept} kept, {refused} refused on the {lane} lane, {kept * 3600 / seconds:.0f} kept an hour."
 
 
-def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape_only=None, worker=None, send=None, used=None):
+def run(app, lane, *args, **kw):
+    """One run at a time takes an app's pictures on a computer; a second one is `away`. See `take_owed`."""
+    held = store.locked(f"{app.folder}-run", wait=0)
+    try:
+        held.__enter__()
+    except RuntimeError as err:
+        busy = RuntimeError("another run is taking this app's pictures")
+        busy.away = True
+        raise busy from err
+    try:
+        return take_owed(app, lane, *args, **kw)
+    finally:
+        held.__exit__(None, None, None)
+
+
+def take_owed(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape_only=None, worker=None, send=None, used=None):
     """Take what is owed. Returns (kept, refused). A `worker` takes its share of it, calls `send` to publish that and read what
     the others published, and goes on until nothing is owed it can take. `used` holds the devices this machine has run, over
     all its lanes."""
@@ -387,7 +403,8 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
                 print(f"not retaken  {pair['surface']}, {pair['shape']}: {why}")
         return 0, 0
     commit = app.git("rev-parse", "HEAD")
-    broke = set_.manifest.get("lanes", {}).get(lane, {})
+    noted = f"{lane}@{'github' if os.environ.get('GITHUB_ACTIONS') else 'here'}"        # one machine's failures say nothing of the other's
+    broke = set_.manifest.get("lanes", {}).get(noted, {})
     if broke.get("count", 0) >= store.TRIES and broke.get("commit") == commit and not again:
         print(f"{app.name}: the {lane} lane failed {broke['count']} times on this commit and is not tried again: {broke['reason']}")
         set_.save()
@@ -430,16 +447,17 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
         commit = getattr(taker, "commit", None) or commit       # a build's pictures are of its commit, whatever is checked out
     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
         # The machine or the build failed, not a screen: no screen's try is used up, and the lane is counted.
-        if lane not in (*BENCH_APPLE, "tvos") and not getattr(err, "away", False):
+        if getattr(err, "build", False) is True or lane not in (*BENCH_APPLE, "tvos") and not getattr(err, "away", False):
             count = broke.get("count", 0) + 1 if broke.get("commit") == commit else 1
-            set_.manifest.setdefault("lanes", {})[lane] = {"count": count, "time": time.time(), "commit": commit,
+            set_.manifest.setdefault("lanes", {})[noted] = {"count": count, "time": time.time(), "commit": commit,
                                                            "reason": verify.flat(str(err))[:300]}
             set_.save()
         raise
     end = time.time() + max_minutes * 60       # the minutes are for pictures: a build here can take several by itself
     failed = (None, None, None)
     try:
-        set_.manifest.get("lanes", {}).pop(lane, None)
+        for name in (lane, noted):
+            set_.manifest.get("lanes", {}).pop(name, None)
         print(f"the {lane} lane opened in {time.time() - began:.0f}s")
         takes = getattr(taker, "takes", None)
         if takes:       # only what the device is physically set up for; the rest stays owed, with no try used
@@ -469,8 +487,9 @@ def run(app, lane, only=None, again=False, max_minutes=20, make_lane=None, shape
             todo = share(app, set_, lane, worker, tried, device(todo[-1]["shape"]), used)
             if not todo:
                 leaves_ipad(app, set_, lane, tried)
-    except BaseException:
+    except BaseException as err:
         failed = sys.exc_info()     # so that what the lane could not clean up is said beside it, and does not hide it
+        err.kept = tally["kept"]    # what was taken before it is still published
         raise
     finally:
         opened.__exit__(*failed)
@@ -870,26 +889,36 @@ def reachable(names, rows, found):
 
 def devices(app, max_minutes=20, lanes=None, make_lane=None, away=None, send=True):
     """Take everything owed on every device here. A lane that cannot be had is skipped with its reason. The Duo is the
-    owner's own phone, so it is taken only when named (`--lane duo`). -> {lane: said}"""
+    owner's own phone, so it is taken only when named (`--lane duo`). -> {lane: "done|away|failed|unsafe: what happened"}.
+    `unsafe` is something of ours left running or installed, or a device not put back."""
     set_ = store.Set(app.folder)
     wanted = [lane for lane, needs in HERE_LANES if (lane != "duo" if lanes is None else lane in lanes)
               and needs in app.config.get("app", {}) and owed(app, set_, lane)]
     names = {ATTACHED[lane] for lane in wanted if lane in ATTACHED}
-    away = (apple_away(names) if names else {}) if away is None else away
+    if away is None:
+        try:
+            away = apple_away(names) if names else {}
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as err:
+            away = {name: f"devicectl did not answer: {verify.flat(str(err))[:200]}" for name in names}
     said, kept_all = {}, 0
     for lane in wanted:
         gone = away.get(ATTACHED.get(lane))
         if gone:
-            said[lane] = f"skipped: {gone}"
+            said[lane] = f"away: {gone}"
         else:
             try:
                 kept, refused = run(app, lane, max_minutes=max_minutes, make_lane=make_lane and make_lane(lane))
                 kept_all += kept
                 left = len(owed(app, store.Set(app.folder), lane))
-                said[lane] = f"{kept} kept, {refused} refused, {left} still owed"
-            except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as err:
-                said[lane] = f"skipped: {verify.flat(str(err))[:300]}"
+                said[lane] = f"done: {kept} kept, {refused} refused, {left} still owed"
+            except Exception as err:        # whatever one device did, the others are still taken
+                kept_all += getattr(err, "kept", 0)
+                how = "unsafe" if getattr(err, "unsafe", False) else "away" if getattr(err, "away", False) else "failed"
+                said[lane] = f"{how}: {verify.flat(str(err))[:300]}"
         print(f"== {lane}: {said[lane]}", flush=True)
+    unsafe = [f"{lane}: {line}".upper() for lane, line in said.items() if line.startswith("unsafe")]
+    for line in unsafe:
+        print(line)
     for lane, line in said.items():
         print(f"{lane:10} {line}")
     if not wanted:
@@ -903,7 +932,15 @@ def devices(app, max_minutes=20, lanes=None, make_lane=None, away=None, send=Tru
             publish(app)
         else:
             print("Not published: this checkout is ahead of the default branch.")
+    for line in (f"{lane}: {line}".upper() for lane, line in said.items() if line.startswith("unsafe")):
+        print(line, flush=True)
     return said
+
+
+def exit_code(said):
+    """3 when something is left on a device, 1 when a lane failed, 0 when every lane is done or away."""
+    how = {line.partition(":")[0] for line in said.values()}
+    return 3 if "unsafe" in how else 1 if "failed" in how else 0
 
 
 def main(argv=None):
@@ -962,8 +999,7 @@ def main(argv=None):
             from shots.lanes import apple
             return 0 if apple.MacLane(app.root, app.config).approve(a.minutes or 10) else 1
         if a.command == "devices":
-            devices(app, a.max_minutes, lanes=a.lane.split(",") if a.lane else None)
-            return 0
+            return exit_code(devices(app, a.max_minutes, lanes=a.lane.split(",") if a.lane else None))
         if a.command == "kinds":
             if not a.since:
                 raise RuntimeError("name the base with --since REF")
@@ -1057,7 +1093,7 @@ def main(argv=None):
         return 1
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as err:
         print(f"shots: {err}", file=sys.stderr)
-        return 1
+        return 3 if getattr(err, "unsafe", False) else 1
 
 
 def stop(signum, frame):
