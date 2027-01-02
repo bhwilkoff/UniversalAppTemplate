@@ -557,6 +557,8 @@ def capture(app, set_, taker, todo, commit, end, tally):
         reason = verify.judge(picture, words, shape=shape, expect=route(pair)["expect"], never_says=never, private=private,
                               public=public, others=others, errors=errors)
         # A picture of a system prompt is never kept, and never set aside to look at.
+        if bench and not reason and verify.KEYBOARD.search(words):      # it offers the owner's own words, and floats too
+            reason = "a keyboard is on the screen"
         if bench and (verify.DIALOG.search(words) or getattr(taker, "dialog", False)):
             reason, taker.dialog = "a system dialog is on the screen", True
             seen = Path(picture)
@@ -585,6 +587,9 @@ def capture(app, set_, taker, todo, commit, end, tally):
     def keep(pair, picture, words, moving, took, drawn=None):
         surface, shape, key = pair["surface"], pair["shape"], app.key(pair)
         covered = None
+        if not Path(picture).is_file():         # a lane that stopped deleted every frame it had: the screen stays owed
+            print(f"left     {surface} | {shape}: its picture was deleted when the device was left", flush=True)
+            return
         if bench and not getattr(taker, "unseen", False) and hasattr(taker, "read"):
             try:        # what is not surely the app's is painted over, and the covered picture is what is kept and judged
                 with Image.open(picture) as im:
