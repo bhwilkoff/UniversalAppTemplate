@@ -200,7 +200,8 @@ class AppOnly(Guard):
 
     def setUp(self):
         super().setUp()
-        self.bench(duo={"platform": "ios", "udid": self.DUO, "use": "app-only", "apps": ["app.example"]})
+        self.bench(duo={"platform": "ios", "udid": self.DUO, "use": "app-only", "apps": ["app.example"],
+                        "names": ["Duo"]})          # as the real bench row has it
         self.lease("duo", session="s1")
         self.app("build/A.app", "app.example")
         self.app("build/B.app", "com.other")
@@ -256,6 +257,65 @@ class AppOnly(Guard):
                         f"ios-deploy --id {self.DUO} --list",
                         f"idevicebackup2 -u {self.DUO} backup x"):
             self.assertIn("personal phone", self.denied(command) or "", command)
+
+    # MEASURES (function): the owner gets the Duo pictures they allowed, and the loan for them
+    # IF RED (2): hold the merge; no picture of the Duo could be taken
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `if pictures and "duo" in g["called"]:` -> `if False:`
+    def test_the_screen_pictures_duo_mode_and_its_loan(self):
+        """Fails when: the Duo's pictures, which the owner allowed, are blocked again."""
+        shots = SCRIPTS / "shots.py"
+        (self.tmp / "leases" / "duo.json").unlink()       # the lane takes its own lease, which a session's would block
+        for command in (f"python3 {shots} run --lane duo", f"python3 {shots} run --lane=duo --again --max-minutes 10",
+                        f"cd {self.tmp} && python3 '{shots}' run --lane duo --only Home 2>&1 | tail -20",
+                        f"python3 {shots} lend duo --minutes 60", f"python3 {shots} lend duo --end"):
+            self.assertIsNone(self.denied(command), command)
+
+    def refused(self, *commands):
+        for command in commands:
+            self.assertIn("personal phone", self.denied(command) or "", command)
+
+    # MEASURES (function): the owner's phone is not reached by another lane that names it
+    # IF RED (3): stop the release; the owner's phone could be driven
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `        given += shots_devices(args)` -> `        given += []`
+    def test_no_other_lane_that_names_the_duo(self):
+        shots = SCRIPTS / "shots.py"
+        self.refused(f"python3 {shots} run --lane ios,duo", f"python3 {shots} run --lane duo,ios",
+                     f"python3 {shots} run --lane duo --lane ios --only duo",
+                     f"python3 {shots} devices --lane duo", f"python3 {shots} run --la=ios,duo",
+                     f'python3 {shots} run --lane "$L"')
+        for command in (f"python3 {shots} run --lane ios,ipad", f"python3 {shots} devices"):
+            self.assertIsNone(self.denied(command), command)
+
+    # MEASURES (function): the owner's phone is not given to another copy of the picture script
+    # IF RED (3): stop the release; any script named shots.py could drive the phone
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `return (Path(cwd or ".") / at / script).resolve() == OUR_SHOTS` -> `return True`
+    def test_no_device_override_or_other_copy(self):
+        shots = SCRIPTS / "shots.py"
+        (self.tmp / "shots.py").write_text("")
+        self.refused(f"python3 {shots} run --lane duo --device duo", f"python3 {shots} run --lane duo --dev={self.DUO}",
+                     f"python3 {shots} lend duo --device {self.DUO}", f"DEVICE_LEASE_HOLDER_PID=1 python3 {shots} run --lane duo",
+                     "python3 shots.py run --lane duo", f"/tmp/python3 {shots} run --lane duo")
+
+    # MEASURES (function): only pictures and the loan are for the owner's phone
+    # IF RED (3): stop the release; the phone could be built for, swept, or approved on
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `        given += shots_devices(args)` -> `        given += []`
+    def test_no_other_subcommand(self):
+        shots = SCRIPTS / "shots.py"
+        self.refused(*(f"python3 {shots} {rest}" for rest in
+                       ("build --lane duo", "devices --lane duo", "looked duo", "bench --install --lane duo",
+                        "mac-approve --lane duo")))
+
+    # MEASURES (function): no second command reaches the owner's phone on the allowed line
+    # IF RED (3): stop the release; the phone could be rebooted or read behind the allowed command
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `m = DUO_SHOTS.fullmatch(command.strip())` -> `m = DUO_SHOTS.match(command.strip())`
+    def test_nothing_rides_along(self):
+        """The session holds the lease here, so only the rule for the whole line refuses these."""
+        run = f"python3 {SCRIPTS / 'shots.py'} run --lane duo"
+        d = f"--device {self.DUO}"
+        self.tools("APP_ONLY_VERBS = {}")
+        self.refused(f"{run} && xcrun devicectl device info apps {d}", f"{run}; xcrun devicectl device reboot {d}",
+                     f"{run} && python3 tools/ios_run.py --device duo", f"{run} | xcrun devicectl device reboot {d}",
+                     f"{run}\nxcrun devicectl device process launch {d} app.example", f"{run} $(idevicediagnostics -u {self.DUO} restart)")
 
     def test_a_runner_whose_device_code_does_not_know_the_rule_is_refused(self):
         """Fails when: an app that has not had the template's update can reboot the phone."""
