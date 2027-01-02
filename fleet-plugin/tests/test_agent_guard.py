@@ -451,6 +451,20 @@ class Messages(Launch):
         self.assertIsNone(self.send("d1", "x", summary="Keep disk use down, no build needed"))
         self.assertIsNone(self.send("d1", self.ASK))
 
+    # MEASURES (function): a yes/no question about a branch is not design work, in a brief or in a message that quotes it
+    # IF RED (2): fix before merging; seen twice on January 1, a builder's brief and the report of it were refused
+    # SEEN RED: fleet-plugin/models.json: `"design_verbs": [` -> `"design_verbs": ["decide",`
+    def test_a_yes_or_no_question_is_not_a_design(self):
+        ask = "Decide whether this local branch is already in main, and answer yes or no."
+        quoted = 'A builder brief saying "decide whether this local branch is already in main" was refused as design work.'
+        self.agent("a1", "fleet:builder", "sonnet")
+        for text in (ask, quoted, "Look at the branch and decide whether it is already in main."):
+            launch = {"session_id": "s1", "hook_event_name": "PreToolUse", "tool_name": "Agent", "cwd": str(self.tmp),
+                      "tool_use_id": str(len(text)), "model": "claude-sonnet-5",
+                      "tool_input": {"subagent_type": "fleet:reviewer", "prompt": text, "description": "d"}}
+            self.assertIsNone(decision(self.script("agent_guard.py", launch))[0], text)
+            self.assertIsNone(self.send("a1", text), text)
+
     # MEASURES (function): a debugger can be told to push or merge its own fix
     # IF RED (2): fix before merging; a fixed bug would sit on a branch
     # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if who["type"] in RULES.get("no_build_agents", []):` -> `if who["type"] in RULES.get("opus_agents", []):`
