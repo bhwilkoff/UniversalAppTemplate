@@ -52,7 +52,7 @@ class Desk(Case):
     # IF RED (2): fix it; ordinary GitHub commands would be refused
     # SEEN RED: fleet-plugin/scripts/shots_guard.py: `            found += [w for w in words[2:] if PICTURES.search(w)]` -> `            found += words[2:]`
     def test_other_commands_pass(self):
-        for command in ("gh run list --workflow shots.yml", "gh workflow run build.yml", "echo gh workflow run shots.yml"):
+        for command in ("gh run list --workflow shots.yml", "gh workflow run build-android.yml", "echo gh workflow run shots.yml"):
             self.assertIsNone(self.asked(command), command)
         self.assertIsNotNone(self.asked("gh api -X POST repos/a/b/actions/workflows/shots-android.yml/dispatches -f ref=x"))
         self.assertIsNotNone(self.asked(ANDROID))      # the Mac itself counts only on a Mac, so the control is the phone
