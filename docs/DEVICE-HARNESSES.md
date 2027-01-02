@@ -200,9 +200,9 @@ Wake goes through pyatv's Companion protocol (`~/.pyatv-venv`, Python
 - **If the launch works but every capture is black,** the television
   itself is off or on another input. The Apple TV cannot fix that; pyatv
   can only send a CEC request.
-- **Warm every press.** A fresh single-command Companion connection drops
-  its press. Read `power_state` on the same connection first, and never
-  press while the TV is asleep. Presses do not reset the TV's sleep timer.
+- **Hold one connection for every press.** A fresh single-command Companion
+  connection drops about a third of its presses, so `apple_device.ATV.press`
+  keeps one open for the run. Never press while the TV is asleep. Presses do not reset the TV's sleep timer.
 - **One press can block captures for 45 to 60 seconds.** The failed
   capture prints a connection blob and no error line. Reach a surface
   that needs several presses with a door instead.
@@ -213,7 +213,7 @@ Wake goes through pyatv's Companion protocol (`~/.pyatv-venv`, Python
 python3 tools/apple_device.py power --device atv       # on, off or unknown
 python3 tools/apple_device.py wake --device atv        # polled
 python3 tools/apple_device.py processes --device atv
-python3 tools/apple_device.py teardown --device atv    # leave it as found
+python3 tools/apple_device.py teardown --device atv    # stop the app; power is never touched
 python3 tools/apple_device.py off --device atv
 ```
 
@@ -278,7 +278,7 @@ python3 tools/atv_scenario.py --item <id> --vtt path/or/url/en.vtt
 python3 tools/atv_scenario.py --item <id> --expect-captions no     # the silent-film control
 bash tools/atv_see.sh out.png [min_ocr_lines]                      # one checked frame
 bash tools/atv_shot.sh atv out.png                                 # one fresh capture
-bash tools/atv_teardown.sh --device atv [--keep-power]
+bash tools/atv_teardown.sh --device atv                     # stop the app; never powers off
 python3 tools/atv_report.py [YYYY-MM-DD] [--md]                    # a day's runs in one table
 ```
 

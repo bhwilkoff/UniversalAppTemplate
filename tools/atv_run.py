@@ -9,8 +9,8 @@ viewer sees; the screen is.
 Every run, in one process: lease the device -> note its power state -> wake
 (polled) -> launch (muted, time-bounded doors) -> prove alive AND frontmost ->
 capture (power checked before every capture and press; fresh files only) -> grade
--> LEAVE IT AS FOUND (app terminated and verified gone; a TV that was off is
-turned back off and read back) -> release the lease.
+-> app terminated and verified gone (power is never touched: a TV woken for the
+run stays on) -> release the lease.
 
 Usage:
   python3 tools/atv_run.py --list

@@ -479,7 +479,6 @@ class Television(Case):
         tv.power_state.return_value = state
         tv._run.return_value = mock.Mock(stdout=said)
         tv.wake.return_value = True
-        tv.turn_off_verified.return_value = (True, "off")
         lane.ad = mock.Mock(ATV=mock.Mock(return_value=tv))
         lane.ad.devicectl.side_effect = says_gone
         lane.procs, lane.out = lane.ad, self.tmp
@@ -507,9 +506,9 @@ class Television(Case):
             lane, tv = self.lane(state)
             lane.ready({})
             lane.executable, lane.installed = "Money", True
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(apple.time, "sleep"):
                 lane.close()
-            self.assertEqual(tv.turn_off_verified.call_count, off, state)
+            self.assertEqual([call.args for call in tv._run.call_args_list].count(("turn_off",)), off, state)
             self.assertIn("uninstall", [word for call in lane.ad.devicectl.call_args_list for word in call.args])
 
     # MEASURES (function): a television someone turns off during a run is not woken again or opened into

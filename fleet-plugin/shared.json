@@ -1,6 +1,6 @@
 {
   "tools/adb_run.py": "2cb08059e57ace8233da9a043c85c646900767b833ad651921e40624ad9b4e43",
-  "tools/apple_device.py": "97306b2d2d96ee65c203ea4174607985a4fd567e51d91c9cd6dd760d099d1f5c",
+  "tools/apple_device.py": "c907ade6a19ed961f6b46bd9c085cb749dba3ef6c3e29727e62c4800101ddd66",
   "tools/bench.py": "b12d3ca0e4cc0a58cfe46df2de3dc89c95e2e8c6353b0aa7c6b875372802c5c0",
   "tools/devharness.py": "0316734ef7f0ece5a40566000b9c8b1a34a253c6d8fd9b3c63b641e78d78aee8",
   "tools/devlease.py": "52638ec155f4838657d4358e0393cb67e0b24ec0633eb5999faef010b03b22f8",
