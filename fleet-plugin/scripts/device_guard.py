@@ -14,7 +14,8 @@ mentions a simulator or a device is not a command that uses one.
     is refused too: it may be one of those.
   * An app-only device (the owner's phone) may be installed to, have this app opened,
     be screenshotted, and have this app stopped. The template's tools/apple_device.py
-    enforces the same list, for what happens inside a script.
+    enforces the same list, for what happens inside a script. The one other way in is this
+    plugin's `shots.py run --lane duo` and `shots.py lend duo`, alone on its line (DUO_SHOTS).
   * Before a device command, the matching section of the app's
     docs/DEVICE-HARNESSES.md is added as context, once per section per session.
 """
@@ -79,6 +80,16 @@ DEVICE_SCRIPTS = {"adb_run.py", "apple_device.py", "atv_run.py", "atv_scenario.p
                   "gtv_scenario.py", "ios_run.py", "ios_scenario.py", "qa_suite.py", "roku_playback_audit.py",
                   "roku_run.py", "roku_sweep.py", "verify_tv_focus.sh"}
 MAX_SECTION, MAX_TOTAL = 3500, 9000
+# The owner allowed the screen pictures' Duo mode on the phone (January 1, 2027): it installs our capture copy, opens it,
+# takes pictures, and removes it. The whole line is matched, so nothing can ride along, and no session lease is asked
+# for: the lane takes its own, and it runs only inside a loan.
+_WORD = r"""(?:"[^"$`\\\n]*"|'[^'\n]*'|[\w./~+-]+)"""
+DUO_SHOTS = re.compile(
+    rf"(?:cd +(?P<cd>{_WORD}) *&& *)?(?:/usr/bin/|/opt/homebrew/bin/)?python3 +(?P<script>{_WORD}) +"
+    rf"(?:run +--lane[ =]duo(?: +--again| +--max-minutes[ =]\d+| +--(?:only|root)[ =](?!-){_WORD})*"
+    r"|lend +duo(?: +--minutes[ =]\d+| +--end)?)"
+    r"(?: +2>&1)?(?: *\| *(?:tail|head)(?: +-n)?(?: *-?\d+)?)?")
+OUR_SHOTS = Path(__file__).resolve().with_name("shots.py")
 
 
 def heredocs(command: str):
@@ -478,6 +489,8 @@ def restricted_script(script: str, args: list[str], env: dict, groups: list, cwd
     if name in LIST_TOOLS or not limited:
         return [], None
     given, plain = device_words(args)
+    if name == "shots.py":
+        given += shots_devices(args)
     lent = [g for g in limited if g["app_only"]]
     if name == "qa_suite.py" and lent and not given and not {"-h", "--help"} & set(args):
         others = ",".join(sorted(g["name"] for g in groups if g not in limited)) or "<names>"
@@ -491,6 +504,16 @@ def restricted_script(script: str, args: list[str], env: dict, groups: list, cwd
     return hit, None
 
 
+def shots_devices(args: list[str]) -> list[str]:
+    """The devices shots.py is given by its own words: a --lane (argparse takes any beginning of it), or a loan."""
+    out = [w for w in args if "lend" in args]
+    for i, a in enumerate(args):
+        flag, eq, value = a.partition("=")
+        if len(flag) > 2 and "--lane".startswith(flag):
+            out += (value if eq else "".join(args[i + 1:i + 2]) or "$").split(",")
+    return out
+
+
 def self_limiting(script: str, cwd: str) -> bool:
     """Whether this script's own copy of the device code keeps to what the phone is for.
     A repository that has not had the template's update would reboot it after two crashes."""
@@ -500,9 +523,21 @@ def self_limiting(script: str, cwd: str) -> bool:
         return False
 
 
+def duo_shots(command: str, cwd: str) -> bool:
+    """Whether the whole line is this plugin's own Duo pictures or its loan, and nothing else."""
+    m = DUO_SHOTS.fullmatch(command.strip())
+    if not m:
+        return False
+    at, script = (os.path.expanduser((m[g] or "").strip("\"'")) for g in ("cd", "script"))
+    return (Path(cwd or ".") / at / script).resolve() == OUR_SHOTS
+
+
 def script_refusal(script: str, args: list[str], cwd: str) -> str | None:
     """Why this script may not be handed an app-only device."""
     name = os.path.basename(script)
+    if name == "shots.py":
+        return ("of shots.py, only these are for it, each alone on its line: "
+                f"python3 {OUR_SHOTS} run --lane duo, and python3 {OUR_SHOTS} lend duo --minutes 60 (or --end)")
     if name not in APP_ONLY_SCRIPTS:
         return f"{name or 'an inline script'} does more than that"
     if name == "apple_device.py" and not {"teardown", "processes"} & set(args[:1] + args[-1:]):
@@ -601,6 +636,7 @@ def device_rules(data: dict, cmds) -> str | None:
     groups = common.device_groups(cwd)
     lease_tool = Path(__file__).resolve().parent / "lease.py"
     touched = False
+    pictures = duo_shots(command, cwd)
     for argv, env in cmds:
         if not argv:
             continue
@@ -624,6 +660,8 @@ def device_rules(data: dict, cmds) -> str | None:
             if g["never"]:
                 return f"{name} is a personal device that is never touched. There is no override."
             if g["app_only"]:
+                if pictures and "duo" in g["called"]:
+                    continue
                 why = script_refusal(*ran, cwd) if ran else app_only_refusal(prog, args, g, cwd)
                 if why:
                     return (f"{name} is the owner's personal phone, on the bench only for its own layout and "
