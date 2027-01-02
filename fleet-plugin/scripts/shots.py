@@ -70,23 +70,19 @@ LANES.update(roku.SHAPES)
 LANES.update(windows.SHAPES)
 
 
-def venv():
-    return store.home() / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-
-
 def with_pillow():
     """Run again under the Python that has Pillow, when this one does not."""
     try:
         import PIL  # noqa: F401
     except ImportError:
-        if not venv().is_file() or os.environ.get("SHOTS_IN_VENV"):
+        if not store.venv().is_file() or os.environ.get("SHOTS_IN_VENV"):
             raise RuntimeError(f"Pillow is missing. Run once: python3 {HERE / 'shots.py'} setup")
         os.environ["SHOTS_IN_VENV"] = "1"
-        os.execv(venv(), [str(venv()), str(HERE / "shots.py"), *sys.argv[1:]])
+        os.execv(store.venv(), [str(store.venv()), str(HERE / "shots.py"), *sys.argv[1:]])
 
 
 def setup():
-    python = venv()
+    python = store.venv()
     if not python.is_file():
         subprocess.run([sys.executable, "-m", "venv", str(python.parents[1])], check=True, timeout=300)
     subprocess.run([str(python), "-m", "pip", "install", "-q", PILLOW], check=True, timeout=600)
@@ -557,6 +553,8 @@ def capture(app, set_, taker, todo, commit, end, tally):
         reason = verify.judge(picture, words, shape=shape, expect=route(pair)["expect"], never_says=never, private=private,
                               public=public, others=others, errors=errors)
         # A picture of a system prompt is never kept, and never set aside to look at.
+        if bench and not reason and verify.KEYBOARD.search(words):      # it offers the owner's own words, and floats too
+            reason = "a keyboard is on the screen"
         if bench and (verify.DIALOG.search(words) or getattr(taker, "dialog", False)):
             reason, taker.dialog = "a system dialog is on the screen", True
             seen = Path(picture)
@@ -585,6 +583,9 @@ def capture(app, set_, taker, todo, commit, end, tally):
     def keep(pair, picture, words, moving, took, drawn=None):
         surface, shape, key = pair["surface"], pair["shape"], app.key(pair)
         covered = None
+        if not Path(picture).is_file():         # a lane that stopped deleted every frame it had: the screen stays owed
+            print(f"left     {surface} | {shape}: its picture was deleted when the device was left", flush=True)
+            return
         if bench and not getattr(taker, "unseen", False) and hasattr(taker, "read"):
             try:        # what is not surely the app's is painted over, and the covered picture is what is kept and judged
                 with Image.open(picture) as im:

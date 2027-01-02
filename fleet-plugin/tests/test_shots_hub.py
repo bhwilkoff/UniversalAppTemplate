@@ -87,7 +87,7 @@ esac
 
     # MEASURES (function): on such a phone another app's window over ours throws the picture out, and the driven screen does not
     # IF RED (2): stop the Android lane; a person's banner or call could be published
-    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            others = visible(self.shell("dumpsys window windows")) - {self.build, "com.android.systemui"}` -> `            others = set()`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `            raise RuntimeError(f"another app was on the screen ({', '.join(sorted(others))})")` -> `            pass`
     def test_a_window_over_ours_is_caught(self):
         lane, _ = self.find(AGENT, over="org.example.chat")
         with self.assertRaisesRegex(RuntimeError, "another app was on the screen"):

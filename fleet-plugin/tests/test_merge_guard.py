@@ -1,18 +1,23 @@
 """The merge guard, fed the hook's own input, and merge.py against a made-up gh."""
 import base64
+import contextlib
 import hashlib
 import datetime as dt
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import PLUGIN, Case, decision
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
+import merge  # noqa: E402
 
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
@@ -277,6 +282,44 @@ class Merge(Case):
                                        comments=[("Held for a joke", "NONE"), ("Held: wait", "OWNER"), ("Released", "OWNER")])
         self.assertEqual((code, merged), (0, True), out)
         self.assertIn("sha=abc12345", (self.tmp / "merged").read_text())
+
+
+class Pillow(unittest.TestCase):
+    """The before-and-after step reads pictures, and the system's Python has nothing that can."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home, True)
+
+    # MEASURES (function): merge.py started by a Python without Pillow runs again under the screen tools' own Python
+    # IF RED (2): fix it; a pull request that changes a screen cannot be merged with the plain command
+    # SEEN RED: fleet-plugin/scripts/merge.py: `        if store.venv().is_file() and not os.environ.get("SHOTS_IN_VENV"):` -> `        if False:`
+    def test_it_runs_again_under_the_screen_tools_python(self):
+        python = self.home / "venv" / "bin" / "python"
+        python.parent.mkdir(parents=True)
+        python.write_text('#!/bin/sh\necho "again: $*"\n')
+        python.chmod(0o755)
+        merge_py = Path(__file__).resolve().parents[1] / "scripts" / "merge.py"
+        bare = ("import runpy, sys; sys.modules['PIL'] = None; "
+                "sys.argv = [sys.argv[1], '--help']; runpy.run_path(sys.argv[0], run_name='__main__')")
+        env = {k: v for k, v in os.environ.items() if k != "SHOTS_IN_VENV"}
+        done = subprocess.run([sys.executable, "-c", bare, str(merge_py)], capture_output=True, text=True, timeout=60,
+                              env={**env, "SHOTS_HOME": str(self.home)})
+        self.assertEqual(done.stdout, f"again: {merge_py} --help\n", done.stderr)
+
+    # MEASURES (function): with no such Python either, the person is told what is missing and the one command that adds it
+    # IF RED (2): fix it; the merge ends in a stack trace that names no remedy
+    # SEEN RED: fleet-plugin/scripts/merge.py: `            f"python3 {Path(__file__).resolve().parent / 'shots.py'} setup")` -> `            "")`
+    def test_what_is_missing_is_said(self):
+        said = io.StringIO()
+        missing = ModuleNotFoundError("No module named 'PIL'", name="PIL")
+        pull = {"state": "open", "head": {"sha": "a"}}
+        with mock.patch.object(merge, "gh", lambda *a, **k: pull), mock.patch.object(merge, "waiting", side_effect=missing), \
+                contextlib.redirect_stdout(said):
+            code = merge.main(["5", "-R", "someone/app"])
+        self.assertEqual(code, 1)
+        self.assertIn("Pillow is missing", said.getvalue())
+        self.assertIn("shots.py setup", said.getvalue())
 
 
 class RedBase(Merge):

@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import roster
-from shots import benchrow, built, firewall, installed, left, lent as loan, reading, store, verify
+from shots import benchrow, built, cover, firewall, floating, installed, left, lent as loan, reading, store, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SIMS = {"iPhone": "iPhone 17 Pro", "iPad": "iPad Pro 13-inch (M5)", "Duo": "iPhone Duo"}
@@ -32,6 +32,8 @@ WAIT, STILL, GAP, STRIP = 25, 8, 0.7, 0.07
 BOOT = 270      # seconds to start one: 71 to 227 were measured on GitHub's Mac, and one that takes longer has hung
 LOSES = 2       # simulators thrown away in a row before the machine is given up
 HINGE = (27, 3)  # the first iOS runtime whose Duo simulator takes a hinge angle (XCUIHinge, Xcode 27.3)
+BARE = 12       # seconds for the bare screen to show with nothing on it (shots/floating.py)
+FRESH = 60      # a clean bare screen this recent stands for "before" the next picture
 SNAP = 8        # the first, quick look at a screen gives up here, and leaves a slow one for the patient look
 PRODUCTS = {"sim": ("generic/platform=iOS Simulator", "Debug-iphonesimulator"), "mac": ("generic/platform=macOS", "Debug"),
             "ios": ("generic/platform=iOS", "Debug-iphoneos"), "tvos": ("generic/platform=tvOS", "Debug-appletvos")}
@@ -951,7 +953,7 @@ class DeviceLane(Native):
 
     # A bench iPhone or iPad is turned from here and left as it was found. What it was is written down first, so that a run
     # that died is put right by the next one. The owner's phone is never turned.
-    found = now = ""
+    lay = now = ""       # how it was found and how it is now; `found` is a television's power and the Duo's processes
 
     def turned_file(self):
         return store.home() / f"turned-{self.device}.json"
@@ -959,32 +961,32 @@ class DeviceLane(Native):
     def find_turn(self):
         if getattr(self, "personal", False) or self.platform not in ("ios", "ipados"):
             return
-        self.found = self.now = self.ad.orientation(self.udid)
+        self.lay = self.now = self.ad.orientation(self.udid)
         left = self.turned_file()
         if left.is_file():      # a run that died left it turned: what it had found is what it goes back to
             with contextlib.suppress(OSError, ValueError, KeyError):
-                self.found = json.loads(left.read_text())["found"]
+                self.lay = json.loads(left.read_text())["found"]
 
     def turn_for(self, shape):
         """Turn the device the shape's way. A device that cannot say how it is turned is left as it lies."""
         to = "landscapeLeft" if shape.endswith("sideways") else "portrait"
-        if not self.found or self.now.startswith(to[:8]):
+        if not self.lay or self.now.startswith(to[:8]):
             return
         left = self.turned_file()
         if not left.is_file():
             left.parent.mkdir(parents=True, exist_ok=True)
-            left.write_text(json.dumps({"found": self.found}))
+            left.write_text(json.dumps({"found": self.lay}))
         if not self.ad.turn(self.udid, to):
             raise Stuck(f"{self.device} would not turn to {to}")
         self.now = to
 
     def turn_back(self):
-        if not self.found or not self.turned_file().is_file():
+        if not self.lay or not self.turned_file().is_file():
             return
-        if self.ad.turn(self.udid, self.found):
+        if self.ad.turn(self.udid, self.lay):
             self.turned_file().unlink(missing_ok=True)
         else:
-            print(f"{self.device}: NOT PUT BACK: it is still turned, and was {self.found}", flush=True)
+            print(f"{self.device}: NOT PUT BACK: it is still turned, and was {self.lay}", flush=True)
 
     def ready(self, entry):
         if getattr(self.ad, "locked", lambda _: False)(self.udid):
@@ -1023,6 +1025,9 @@ class DeviceLane(Native):
         profile, entitled = wildcard(self.udid)
         (copy / "embedded.mobileprovision").write_bytes(profile.read_bytes())
         prefix = entitled["application-identifier"].partition(".")[0]
+        if self.platform in ("ios", "ipados"):
+            (copy / "Frameworks").mkdir(exist_ok=True)
+            run(*floating.command(copy / "Frameworks" / floating.NAME), timeout=120)
         wanted = {"application-identifier": f"{prefix}.{self.build}", "get-task-allow": True,
                   "com.apple.developer.team-identifier": entitled.get("com.apple.developer.team-identifier", prefix)}
         rights = self.out / "rights.plist"
@@ -1041,6 +1046,69 @@ class DeviceLane(Native):
         self.blanks += 1
         raise (Worn if self.blanks > LOSES else Stuck)("the device gave no picture")
 
+    # A picture is kept only between two looks at the app's bare screen with nothing on it (shots/floating.py).
+    clean = (0, "")
+
+    def shoot(self, shape, path):
+        with self.timed("taking frames"):
+            self.ad.capture(self.udid, str(path))
+        if not Path(path).is_file():
+            self.blank()
+        self.blanks = 0
+        if shape.endswith("sideways"):
+            upright(path)
+
+    def bare(self, shape):
+        """Open the app bare and see that nothing else is on the screen, or take no more."""
+        self.clean = (0, "")
+        with self.timed("looking for floating windows"):
+            self.turn_for(shape)
+            self.launch(floating.ENV)
+            frame, end = self.out / "bare.png", time.time() + BARE
+            while True:
+                time.sleep(GAP)
+                self.shoot(shape, frame)
+                why = floating.over(frame, self.always_covered(shape, frame))
+                frame.unlink(missing_ok=True)
+                if not why:
+                    break
+                if time.time() > end:
+                    self.floated(why)
+        self.clean = (time.time(), shape)
+
+    def floated(self, why):
+        raise Worn(f"{why} on {self.device}, and it takes no more")
+
+    def always_covered(self, shape, frame):
+        from PIL import Image
+        with Image.open(frame) as image:
+            size = image.size
+        # The Duo's column is as deep as its clock stands, here as in the picture that is kept.
+        pieces = self.read(frame).pieces if shape in cover.DUO else ()
+        return cover.status(size, shape, pieces)
+
+    def before(self, shape):
+        when, last = self.clean
+        if last != shape or time.time() - when > FRESH:
+            self.bare(shape)
+
+    def between(self, shape, took):
+        """What `took` gives, its picture first, kept only if the screen was clean before it and after it."""
+        self.before(shape)
+        result = took()
+        try:
+            self.bare(shape)
+        except BaseException:
+            Path(result[0]).unlink(missing_ok=True)
+            raise
+        return result
+
+    def take(self, surface, how, shape, expect):
+        return self.between(shape, lambda: Native.take(self, surface, how, shape, expect))
+
+    def snap(self, surface, how, shape):
+        return self.between(shape, lambda: Native.snap(self, surface, how, shape))
+
     @contextlib.contextmanager
     def showing(self, surface, how, shape):
         with self.timed("opening screens"):
@@ -1048,13 +1116,7 @@ class DeviceLane(Native):
             pid = self.launch(door(self.config, surface, how, shape))
 
         def frame(path):
-            with self.timed("taking frames"):
-                self.ad.capture(self.udid, str(path))
-            if not Path(path).is_file():
-                self.blank()
-            self.blanks = 0
-            if shape.endswith("sideways"):
-                upright(path)
+            self.shoot(shape, path)
 
         def alive(picture):
             # By the number this launch was given: the person's own app has the same name and must not count.
@@ -1111,7 +1173,7 @@ class PadLane(DeviceLane):
 
     def takes(self, shape):
         """An app fills the screen as the iPad lies. One that can be turned from here takes both ways."""
-        if self.found or not self.held or self.held.startswith("landscape") == shape.endswith("sideways"):
+        if self.lay or not self.held or self.held.startswith("landscape") == shape.endswith("sideways"):
             return None
         how = "sideways" if self.held.startswith("landscape") else "upright"
         return f"the iPad is lying {how}; turn it to take this one"
@@ -1318,24 +1380,32 @@ class DuoLane(DeviceLane):
         if self.display() != (self.pose, self.screen, self.turned):
             self.spoil(picture, "the phone was turned, folded, or its screen went off")
 
+    def shoot(self, shape, path):
+        with self.timed("taking frames"):
+            self.ctl("capture", "screenshot", "--display-unique-id", self.screen, "--destination", str(path), timeout=45)
+        if not Path(path).is_file():
+            self.spoil(None, "the phone gave no picture")
+        if shape == "Duo open":
+            upright(path)
+
+    def floated(self, why):
+        for path in self.out.glob("*.png"):
+            path.unlink(missing_ok=True)
+        raise Worn(f"{why} on the Duo, and it is left alone from here")
+
     def take(self, surface, how, shape, expect):
         self.lent()             # a loan that ended takes no more
+        self.before(shape)
         with self.timed("opening screens"):
             self.launch(door(self.config, surface, how, shape))
         self.untouched(None)
 
-        def frame(path):
-            with self.timed("taking frames"):
-                self.ctl("capture", "screenshot", "--display-unique-id", self.screen, "--destination", str(path), timeout=45)
-            if not Path(path).is_file():
-                self.spoil(None, "the phone gave no picture")
-            if shape == "Duo open":
-                upright(path)
-
-        picture, words, moving = self.settle(frame, expect)
+        picture, words, moving = self.settle(lambda path: self.shoot(shape, path), expect)
         self.untouched(picture)
         if verify.DIALOG.search(words) or not re.search(expect, verify.flat(words), re.I):
             self.spoil(picture, "the frame does not show the screen that was asked for")
+        self.bare(shape)        # and nothing floated over it (a failure deletes every frame)
+        self.untouched(picture)
         return picture, words, [], moving
 
 
@@ -1352,6 +1422,9 @@ class TvLane(DeviceLane):
 
     kind = platform = "tvos"
     unseen = True       # nothing says which app is in front of a television, so a person looks before a picture is published
+
+    def between(self, shape, took):
+        return took()       # that person sees what floats, too
 
     def __init__(self, root, config, device=None):
         super().__init__(root, config, device or os.environ.get("SHOTS_TV", "atv"))
