@@ -142,6 +142,15 @@ def proven(apk, config):
     return built
 
 
+def invented(apk, config):
+    """Whether this build can show only invented data: it holds none of the real server's addresses the app names, for Android or,
+    when it names none there, for its other platforms. An app that names none anywhere has proven nothing."""
+    apps = config["app"]
+    never = apps["android"].get("never_built") or [word for made in apps.values() for word in made.get("never_built", [])]
+    with zipfile.ZipFile(apk) as z:
+        return bool(never) and not any(word.encode() in data for data in map(z.read, z.namelist()) for word in never)
+
+
 def fetch(root, into, folder="android"):
     """The capture build a GitHub job made for this code: for HEAD, or for a commit whose Android folder is the same."""
     def git(*args):
@@ -358,6 +367,7 @@ class Lane:
             try:
                 self.apk = build(self.root, self.config, self.out / "apk")
                 proven(self.apk, self.config)
+                self.invented = invented(self.apk, self.config)
                 self.public = packed(self.apk)
             except Exception as err:
                 err.build = not getattr(err, "away", False)     # counted for this commit; an absent device never is

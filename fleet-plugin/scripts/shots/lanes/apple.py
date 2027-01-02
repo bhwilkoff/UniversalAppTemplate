@@ -364,6 +364,9 @@ class Native:
     screen is shown (`showing`), and photographs it in one of two ways: `take` waits for its words, and `snap` does not."""
 
     kind = ""
+    # `proven` refused the real server's address, and a copy for a device or this Mac is signed with no right to anything of the
+    # owner's (`DeviceLane.sign`, `sandbox`): what the app draws is its invented data (shots/cover.py).
+    invented = True
 
     def __init__(self, root, config):
         self.root, self.config = Path(root), config

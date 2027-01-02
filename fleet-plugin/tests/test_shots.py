@@ -223,6 +223,18 @@ class Set(Case):
         self.assertEqual(copy.state("view home", "web, 375 wide", "k2"), "current")
         self.assertEqual(copy.get("view about", "web, 375 wide")["try"]["reason"], "blank")
 
+    # MEASURES (function): a screen taken again that looks the same has the date it was taken again, so a merge does not call its
+    #   picture older than the code
+    # IF RED (2): fix it; a merge would be held for a picture that is right
+    # SEEN RED: fleet-plugin/scripts/shots/store.py: `            os.utime(self.folder / row["file"], (row["checked"], row["checked"]))` -> `            pass`
+    def test_the_same_picture_taken_again_is_as_new_as_the_look(self):
+        self.keep(self.tmp / "s", "view home", 1000, b"one")
+        set_ = store.Set(self.tmp / "s")
+        kept = set_.folder / set_.get("view home", "web, 375 wide")["file"]
+        os.utime(kept, (1000, 1000))
+        set_.moved("view home", "web, 375 wide", "k2", "c2", now=5000)
+        self.assertEqual((kept.stat().st_mtime, kept.read_bytes()), (5000, b"one"))
+
     # MEASURES (function): a screen the app no longer has leaves the branch, though the branch still held it
     # IF RED (2): hold the merge; removed screens and devices would stay on the public branch for ever
     # SEEN RED: fleet-plugin/scripts/shots/store.py: `        if pairs is not None:` -> `        if False:`

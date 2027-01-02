@@ -528,6 +528,14 @@ def unopened(err):
     return f"it did not open: {verify.flat(str(err))[:120]}"
 
 
+def proved(set_, surface):
+    """The words this screen's other pictures prove are the app's. A simulator had nobody's own data to show. A real device's
+    covered picture holds only what stood where the system cannot draw, or was proved there, and the line that lies where a
+    banner comes on one device lies lower on another."""
+    return "\n".join(r["words"] for r in set_.manifest["pairs"].values() if r["surface"] == surface and r.get("words") and r.get("file")
+                     and (r.get("screened") == verify.COVERED or not verify.real_device(r.get("source") or "")))
+
+
 def capture(app, set_, taker, todo, commit, end, tally):
     """Take the screens of one device. A lane that can `snap` photographs each as soon as it is still, and the words are read
     while the next one opens. One that is not right yet is taken a second time by `take`, which waits for its words. Both looks
@@ -538,6 +546,8 @@ def capture(app, set_, taker, todo, commit, end, tally):
     bench = not getattr(taker, "sealed", False) and getattr(taker, "real", False)
     strangers = bench and not getattr(taker, "no_people", "")
     route = lambda pair: routes.route(app.config, pair["surface"], pair["shape"])
+    lane = {"alone": getattr(taker, "alone", False), "invented": getattr(taker, "invented", False)}
+    looked, doubted = [], []        # (when, pair, what was read) of each frame; the screens with a line a banner could be
 
     def judged(pair, picture, words, errors):
         surface, shape = pair["surface"], pair["shape"]
@@ -572,13 +582,21 @@ def capture(app, set_, taker, todo, commit, end, tally):
         print(f"refused  {surface} | {shape}: {reason} [{took:.0f}s]", flush=True)
         set_.save()
 
-    def keep(pair, picture, words, moving, took):
+    def keep(pair, picture, words, moving, took, drawn=None):
         surface, shape, key = pair["surface"], pair["shape"], app.key(pair)
         covered = None
         if bench and not getattr(taker, "unseen", False) and hasattr(taker, "read"):
             try:        # what is not surely the app's is painted over, and the covered picture is what is kept and judged
-                picture, words, covered = cover.apply(picture, taker.read, shape, public, private, route(pair)["expect"],
-                                                      getattr(taker, "alone", False))
+                with Image.open(picture) as im:
+                    size = im.size
+                own = public + "\n" + proved(set_, surface)
+                if drawn is None and lane["invented"] and any(b[4] != "strip" for b in cover.find(words, size, shape, own, **lane)):
+                    aside = Path(picture).with_name(f"doubted-{len(doubted)}.png")      # looked at again after the others
+                    shutil.copyfile(picture, aside)
+                    Path(picture).unlink()
+                    doubted.append((time.time(), pair, aside, words, moving, took))
+                    return
+                picture, words, covered = cover.apply(picture, taker.read, shape, own, private, route(pair)["expect"], drawn=drawn or (), **lane)
             except cover.Unsafe as err:
                 return refuse(pair, str(err), None, took)
         with Image.open(picture) as im:
@@ -600,6 +618,55 @@ def capture(app, set_, taker, todo, commit, end, tally):
         print(f"kept     {surface} | {shape} [{took:.0f}s]", flush=True)
         set_.save()
 
+    def look(pair):
+        """(picture, words, moving) of this screen opened anew, or RuntimeError when it is not the screen."""
+        picture, words, errors, moving = taker.take(pair["surface"], route(pair)["how"], pair["shape"], route(pair)["expect"])
+        looked.append((time.time(), pair, words))
+        reason = judged(pair, picture, words, errors)
+        if reason:
+            raise RuntimeError(reason)
+        return picture, words, moving
+
+    def another(pair):
+        """A screen to open between two looks at this one: one this device has shown before, and never one that can show others."""
+        alike = lambda name: (routes.route(app.config, name, pair["shape"]) or {}).get("same_as") or name
+        can = [p for p in app.pairs if p["shape"] == pair["shape"] and alike(p["surface"]) != alike(pair["surface"]) and route(p)
+               and not verify.shows_others(p["surface"], route(p)) and not verify.system_sheet(p, app.files)
+               and verify.real_device((set_.get(p["surface"], p["shape"]) or {}).get("source") or "")]
+        return can[0] if can else None
+
+    def settle(when, pair, aside, words, moving, took, again):
+        """Who drew the lines that stand where a banner comes: what leaves and returns with the screen is the app's. When that
+        cannot be seen, they are covered."""
+        began, drawn, worn = time.time(), [], None
+        others = lambda: [said for at, p, said in looked if at > when and p["shape"] == pair["shape"] and p["surface"] != pair["surface"]]
+        try:
+            if again and time.time() < end:
+                if not others() and (other := another(pair)):
+                    Path(look(other)[0]).unlink(missing_ok=True)
+                if others():
+                    second = look(pair)
+                    Path(second[0]).unlink(missing_ok=True)
+                    time.sleep(cover.LASTS)
+                    third = look(pair)
+                    drawn = cover.drawn([words, second[1], third[1]], others())
+                    Path(third[0]).replace(aside)
+                    words, moving = third[1], third[2]
+        except TROUBLE as err:
+            worn = err if getattr(err, "over", False) else None
+        keep(pair, aside, words, moving, took + time.time() - began, drawn)
+        if worn:
+            raise worn
+
+    def settled(again=True):
+        """The screens set aside are kept, looked at again while the device allows it."""
+        while doubted:
+            try:
+                settle(*doubted.pop(0), again)
+            except TROUBLE:
+                settled(False)
+                raise
+
     patient, over = list(todo), None
     personal = getattr(taker, "personal", False)        # the owner's phone: one patient look, and stop at the first doubt
     quick = hasattr(taker, "snap") and not personal
@@ -607,8 +674,9 @@ def capture(app, set_, taker, todo, commit, end, tally):
         patient, waiting = [], collections.deque()
 
         def answer():
-            pair, picture, moving, words, took = waiting.popleft()
+            pair, picture, moving, words, took, at = waiting.popleft()
             try:
+                looked.append((at, pair, words.result()))
                 reason = judged(pair, picture, words.result(), [])
             except TROUBLE as err:
                 reason = unopened(err)
@@ -634,42 +702,49 @@ def capture(app, set_, taker, todo, commit, end, tally):
                         break
                     patient.append(pair)
                     continue
-                waiting.append((pair, picture, moving, reader.submit(taker.read, picture), time.time() - started))
+                waiting.append((pair, picture, moving, reader.submit(taker.read, picture), time.time() - started, time.time()))
                 while waiting and (len(waiting) > 3 or waiting[0][3].done()):
                     answer()
             while waiting:
                 answer()
         if over:
+            settled(False)
             raise over
-    for pair in patient:
-        if time.time() > end:
-            return
-        found, started = route(pair), time.time()
-        stuck = False
-        for _ in range(1 if quick or personal else 2):         # two looks at each screen, whichever way the first was
-            picture = None
-            try:
-                picture, words, errors, moving = taker.take(pair["surface"], found["how"], pair["shape"], found["expect"])
-                reason = judged(pair, picture, words, errors)
-            except TROUBLE as err:
-                if getattr(err, "over", False):
-                    raise
-                picture, reason, stuck = None, unopened(err), getattr(err, "stuck", False)
-            if not reason or reason == "private":
+    try:
+        for pair in patient:
+            if time.time() > end:
                 break
-        if personal and reason:
-            if picture:
-                Path(picture).unlink(missing_ok=True)
-            refuse(pair, reason, None, time.time() - started)
-            if not reason.startswith(OURS):
-                raise Worn(f"the Duo is left alone from here: {reason}")
-            continue
-        if stuck:
-            print(f"left     {surface_of(pair)}: {reason}", flush=True)
-        elif reason:
-            refuse(pair, reason, picture, time.time() - started)
-        else:
-            keep(pair, picture, words, moving, time.time() - started)
+            found, started = route(pair), time.time()
+            stuck = False
+            for _ in range(1 if quick or personal else 2):         # two looks at each screen, whichever way the first was
+                picture = None
+                try:
+                    picture, words, errors, moving = taker.take(pair["surface"], found["how"], pair["shape"], found["expect"])
+                    looked.append((time.time(), pair, words))
+                    reason = judged(pair, picture, words, errors)
+                except TROUBLE as err:
+                    if getattr(err, "over", False):
+                        raise
+                    picture, reason, stuck = None, unopened(err), getattr(err, "stuck", False)
+                if not reason or reason == "private":
+                    break
+            if personal and reason:
+                if picture:
+                    Path(picture).unlink(missing_ok=True)
+                refuse(pair, reason, None, time.time() - started)
+                if not reason.startswith(OURS):
+                    raise Worn(f"the Duo is left alone from here: {reason}")
+                continue
+            if stuck:
+                print(f"left     {surface_of(pair)}: {reason}", flush=True)
+            elif reason:
+                refuse(pair, reason, picture, time.time() - started)
+            else:
+                keep(pair, picture, words, moving, time.time() - started)
+    except TROUBLE:
+        settled(False)
+        raise
+    settled()
 
 
 def work(app, worker, max_minutes, only=None):
@@ -872,7 +947,8 @@ def rescreen(app, read):
     done = dropped = 0
     with store.locked(app.folder), tempfile.TemporaryDirectory(prefix="shots-run-") as temp:
         set_ = store.Set(app.folder)
-        for name in list(set_.manifest["pairs"]):
+        # Those with the smallest place for a banner first: what they prove, the others need.
+        for name in sorted(set_.manifest["pairs"], key=lambda n: cover.BANNER.get(n.rpartition("|")[2], (0, 0))[1]):
             row = set_.manifest["pairs"][name]          # a save gives new row objects, so each is looked up
             if not (row.get("file") and row.get("screened") != verify.COVERED and verify.real_device(row.get("source") or "")
                     and row["shape"] not in ("Apple TV", "Android TV") and not row["source"].startswith("Windows")):
@@ -881,8 +957,13 @@ def rescreen(app, read):
             with Image.open(stored) as image:
                 image.convert("RGB").save(frame)
             alone = row["shape"] == "Mac" or row["shape"] == "Roku"
+            # What the lane proved of the build before it took this. Nothing can be looked at again, so what a banner could be is covered.
+            kind = routes.platform(row["shape"])
+            said = app.config["app"].get(kind, {})
+            invented = kind == "apple" or bool(said.get("no_people") if kind == "roku" else kind == "android" and said.get("never_built"))
             try:
-                picture, words, covered = cover.apply(frame, read, row["shape"], public, private, alone=alone)
+                picture, words, covered = cover.apply(frame, read, row["shape"], public + "\n" + proved(set_, row["surface"]), private,
+                                                      alone=alone, invented=invented)
             except cover.Unsafe as err:
                 print(f"dropped  {row['surface']}, {row['shape']}: {err}")
                 stored.unlink(missing_ok=True)

@@ -110,6 +110,7 @@ class Lane:
         self.root, self.config = Path(root), config
         self.roku = config.get("app", {}).get("roku", {})
         self.no_people = self.roku.get("no_people", "")
+        self.invented = bool(self.no_people)        # so a name on it is a film's or an actor's, and is not covered
         self.source, self.lease, self.host, self.ocr, self.deployed, self.password = "", None, None, None, False, None
         name = re.sub(r"[^a-z0-9]+", "-", self.root.name.lower()).strip("-")
         self.build = f"{name}.roku.shots"
