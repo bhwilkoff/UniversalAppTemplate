@@ -870,6 +870,22 @@ class Run(Case):
         rows = store.Set(app.folder / "before").manifest["pairs"]
         self.assertEqual({r["surface"] for r in rows.values() if r.get("file")}, {"view home"})
 
+    # MEASURES (function): a `before` picture another system drew is taken again here
+    # IF RED (2): fix it; `before` says nothing is owed, and the merge stays refused until the folder is deleted by hand
+    # SEEN RED: fleet-plugin/scripts/shots.py: `                if row and row.get("file") and here not in row.get("source", ""):` -> `                if False:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots.py -k test_a_before_picture_from_elsewhere
+    def test_a_before_picture_from_elsewhere_is_taken_again(self):
+        app = self.app(CONFIG)
+        (app.root / "index.html").write_text(SITE["index.html"].replace("<body>", "<body>\n"))
+        subprocess.run(["git", "-C", str(app.root), "commit", "-qam", "d"], check=True, env=self.env, timeout=30)
+        with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "shots")}):
+            cli.earlier(cli.App(app.root), "HEAD~1", make_lane=Fake)
+            before = store.Set(app.folder / "before")
+            before.get("view home", "web, 375 wide")["source"] = "a browser on Plan9"
+            before.save()
+            cli.earlier(cli.App(app.root), "HEAD~1", make_lane=Fake)
+        self.assertNotIn("Plan9", store.Set(app.folder / "before").get("view home", "web, 375 wide")["source"])
+
     # MEASURES (function): a branch run takes only the screens the branch draws another way, and what it keeps can be filed here
     # IF RED (2): hold the merge; a branch run would take every screen, or a merge would not find its pictures
     # SEEN RED: fleet-plugin/scripts/shots.py: `        if app.only is not None and (surface, shape) not in app.only:` -> `        if False:`
