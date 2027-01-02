@@ -228,6 +228,32 @@ class Sandbox(Case):
         self.assertEqual(len(stopped), 1)
 
 
+class Settings(Case):
+    # MEASURES (function): a Settings door on the owner's Mac takes the frontmost window, and every launch there is light
+    # IF RED (2): fix it; the main window would be filed as Settings, or pictures would be dark when the owner's Mac is
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `        front = ["front"] if env.get("APP_OPEN_SETTINGS") == "1" else []` -> `        front = []`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `            "--args", "-NSRequiresAquaSystemAppearance", "YES")` -> `            )`
+    def test_settings_window_and_light(self):
+        lane = apple.MacLane.__new__(apple.MacLane)
+        lane.here, lane.stole, lane.winid, lane.app, lane.binary = True, False, "winid", "Sing.app", self.tmp / "Sing"
+        lane.config, lane.spent = {}, {}
+        said = []
+
+        def run(*command, **_):
+            said.append([str(word) for word in command])
+            return mock.Mock(stdout="7")
+
+        with mock.patch.object(apple, "run", run), mock.patch.object(apple, "front_pid", return_value=1), mock.patch("time.sleep"), \
+                mock.patch.object(apple, "door", return_value={"APP_OPEN_SETTINGS": "1"}), \
+                mock.patch.object(apple.Background, "found", side_effect=[set(), {42}]), \
+                mock.patch.object(apple.Background, "send_signal"), mock.patch.object(apple.Background, "wait"), \
+                mock.patch.object(apple.Background, "poll", return_value=0):
+            with lane.showing("Settings", {}, "Mac") as (frame, _):
+                frame(self.tmp / "a.png")
+        opened, asked = next(c for c in said if c[0] == "open"), next(c for c in said if c[0] == "winid")
+        self.assertEqual((opened[-3:], asked[1:]), (["--args", "-NSRequiresAquaSystemAppearance", "YES"], ["42", "front"]))
+
+
 def setUpModule():
     """A lane writes down what it installed. Never into this computer's own record."""
     home = tempfile.TemporaryDirectory()
