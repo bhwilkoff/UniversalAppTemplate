@@ -837,6 +837,17 @@ class Devicectl:
                 return ""
             return json.loads(said.read_text()).get("result", {}).get("orientation", {}).get("currentDeviceNonFlatOrientation", "")
 
+    def orientation(self, udid):
+        """How the device says it is turned (`portrait`, `landscapeLeft`), or "" when it cannot say."""
+        said = self.devicectl("device", "orientation", "get", "--device", udid, timeout=60)
+        found = re.search(r"Orientation:\s*(\w+)", said.stdout or "")
+        return found[1] if not said.returncode and found else ""
+
+    def turn(self, udid, to):
+        """Turn it, and say whether it then says so."""
+        done = self.devicectl("device", "orientation", "set", "--device", udid, to, timeout=60)
+        return not done.returncode and self.orientation(udid) == to
+
     def terminate_verified(self, udid, executable):
         pids = self.app_pids(udid, executable)
         if pids is None:
@@ -933,6 +944,44 @@ class DeviceLane(Native):
         if not closed:
             raise RuntimeError(f"an app named {self.executable} could not be closed: {said}")
         self.source = f"{entry.get('model') or self.device}, bench"
+        self.find_turn()
+
+    # A bench iPhone or iPad is turned from here and left as it was found. What it was is written down first, so that a run
+    # that died is put right by the next one. The owner's phone is never turned.
+    found = now = ""
+
+    def turned_file(self):
+        return store.home() / f"turned-{self.device}.json"
+
+    def find_turn(self):
+        if getattr(self, "personal", False) or self.platform not in ("ios", "ipados"):
+            return
+        self.found = self.now = self.ad.orientation(self.udid)
+        left = self.turned_file()
+        if left.is_file():      # a run that died left it turned: what it had found is what it goes back to
+            with contextlib.suppress(OSError, ValueError, KeyError):
+                self.found = json.loads(left.read_text())["found"]
+
+    def turn_for(self, shape):
+        """Turn the device the shape's way. A device that cannot say how it is turned is left as it lies."""
+        to = "landscapeLeft" if shape.endswith("sideways") else "portrait"
+        if not self.found or self.now.startswith(to[:8]):
+            return
+        left = self.turned_file()
+        if not left.is_file():
+            left.parent.mkdir(parents=True, exist_ok=True)
+            left.write_text(json.dumps({"found": self.found}))
+        if not self.ad.turn(self.udid, to):
+            raise Stuck(f"{self.device} would not turn to {to}")
+        self.now = to
+
+    def turn_back(self):
+        if not self.found or not self.turned_file().is_file():
+            return
+        if self.ad.turn(self.udid, self.found):
+            self.turned_file().unlink(missing_ok=True)
+        else:
+            print(f"{self.device}: NOT PUT BACK: it is still turned, and was {self.found}", flush=True)
 
     def ready(self, entry):
         if getattr(self.ad, "locked", lambda _: False)(self.udid):
@@ -941,6 +990,8 @@ class DeviceLane(Native):
     def close(self):
         """Stop the capture copy and remove it. Removing it also takes down a system prompt it left."""
         try:
+            with contextlib.suppress(Exception):
+                self.turn_back()
             if self.installed:
                 if getattr(self, "executable", None):
                     try:
@@ -990,6 +1041,7 @@ class DeviceLane(Native):
     @contextlib.contextmanager
     def showing(self, surface, how, shape):
         with self.timed("opening screens"):
+            self.turn_for(shape)
             pid = self.launch(door(self.config, surface, how, shape))
 
         def frame(path):
@@ -1055,8 +1107,8 @@ class PadLane(DeviceLane):
         self.held = self.ad.lying(self.udid)
 
     def takes(self, shape):
-        """Nothing turns a real iPad from here, and an app fills the screen as it lies."""
-        if not self.held or self.held.startswith("landscape") == shape.endswith("sideways"):
+        """An app fills the screen as the iPad lies. One that can be turned from here takes both ways."""
+        if self.found or not self.held or self.held.startswith("landscape") == shape.endswith("sideways"):
             return None
         how = "sideways" if self.held.startswith("landscape") else "upright"
         return f"the iPad is lying {how}; turn it to take this one"

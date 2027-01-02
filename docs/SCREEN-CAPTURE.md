@@ -191,8 +191,9 @@ published.
 - **Lanes.** `ios` (bench `iphone`), `ipad`, `duo`, and `mac`. The iPhone and iPad lanes ask `devicectl` themselves and read
   `~/.device-bench.json`, so an app needs none of the template's device tools for them. Only a row with the role `test`
   takes a capture build there.
-- **The iPad is taken as it lies.** Nothing turns it from here, so one pass gives `iPad sideways` and another, after it is
-  stood up, gives `iPad`. The other is left owed.
+- **The bench iPhone and iPad are turned from here** (`devicectl device orientation`, Xcode 27), so one pass gives both
+  ways, and each is turned back to how it was found, also by the next run after one that died. A device that cannot say how
+  it is turned is taken as it lies. The Duo is never turned.
 - **A real device retakes a simulator's picture once,** on the iPhone, iPad, and Duo.
 - **Tries are counted apart.** What a real device refuses is kept under `bench` in the manifest and takes none of the three
   tries a simulator has. Screens that can show another person are left to simulators before anything opens.
