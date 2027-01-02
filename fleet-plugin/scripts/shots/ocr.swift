@@ -49,6 +49,22 @@ func name(_ level: VNRequestTextRecognitionLevel, _ cpu: Bool) -> String {
 
 var ways: [(VNRequestTextRecognitionLevel, Bool)] = [(.accurate, false), (.accurate, true), (.fast, false), (.fast, true)]
 
+/// One line as JSON: its text and box, and each word's, in pixels from the top left. `shots/reading.py` keeps labels apart by it.
+func line(_ found: VNRecognizedText, _ observed: VNRecognizedTextObservation, _ image: CGImage) -> String {
+    let text = found.string
+    let (wide, high) = (Double(image.width), Double(image.height))
+    func box(_ r: CGRect) -> [Double] { [r.minX * wide, (1 - r.maxY) * high, r.width * wide, r.height * high] }
+    var words: [[String: Any]] = []
+    for word in text.split(whereSeparator: { $0.isWhitespace }) {
+        var one: [String: Any] = ["text": String(word)]
+        if let at = try? found.boundingBox(for: word.startIndex..<word.endIndex) { one["box"] = box(at.boundingBox) }
+        words.append(one)
+    }
+    let row: [String: Any] = ["text": text, "box": box(observed.boundingBox), "words": words]
+    guard let data = try? JSONSerialization.data(withJSONObject: row), let said = String(data: data, encoding: .utf8) else { return text }
+    return said
+}
+
 /// The words, and which ways failed first. A way that fails here is not tried again: on a virtual Mac that cost most of a run.
 func read(_ path: String) throws -> (lines: [String], fell: String) {
     let image = try picture(path)
@@ -58,7 +74,7 @@ func read(_ path: String) throws -> (lines: [String], fell: String) {
             let found = try words(image, level, cpu: cpu).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
             ways.removeFirst(tried)
             // A fallback is said, so a word misread by the faster level is not mistaken for a word the screen lacks.
-            return (found.compactMap { $0.topCandidates(1).first?.string }, failed.isEmpty ? "" : "ocr read with \(name(level, cpu)) after \(failed)")
+            return (found.compactMap { one in one.topCandidates(1).first.map { line($0, one, image) } }, failed.isEmpty ? "" : "ocr read with \(name(level, cpu)) after \(failed)")
         } catch {
             let e = error as NSError
             failed += "\(name(level, cpu)) failed (\(e.domain) \(e.code)); "
