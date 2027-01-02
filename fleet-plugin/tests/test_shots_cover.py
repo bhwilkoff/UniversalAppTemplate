@@ -193,7 +193,7 @@ class Stored(Case):
 class Compared(Case):
     # MEASURES (function): a cover on one of two compared pictures is put on both, so it is not read as a change
     # IF RED (2): fix it; a merge would be held for a name the cover took away
-    # SEEN RED: fleet-plugin/scripts/compare.py: `    union = sorted(set(boxes[0]) | set(boxes[1]))` -> `    union = sorted(boxes[1])`
+    # SEEN RED: fleet-plugin/scripts/compare.py: `    if not before or not after or sorted(boxes[0]) == sorted(boxes[1]):` -> `    if True:`
     def test_a_cover_is_not_a_change(self):
         paths = []
         for name, ink in (("before", "black"), ("after", "white")):
@@ -232,9 +232,9 @@ class Published(Case):
         kept = set_.folder / row["file"]
         self.assertIsNone(verify.unpublishable(row, kept))
         kept.write_bytes(b"something else")
-        self.assertIn("not the one", verify.unpublishable(row, kept))
+        self.assertIn("not the one", verify.unpublishable(row, kept) or "published")
         old = {"shape": "iPhone", "source": "iPhone, bench", "time": verify.COVERED_SINCE + 1, "screened": verify.SCREENING}
-        self.assertIn("not screened", verify.unpublishable(old, kept))
+        self.assertIn("not screened", verify.unpublishable(old, kept) or "published")
         self.assertIsNone(verify.unpublishable({**old, "time": verify.COVERED_SINCE - 10}, kept))
 
 

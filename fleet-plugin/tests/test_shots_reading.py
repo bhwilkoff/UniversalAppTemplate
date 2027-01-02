@@ -35,7 +35,7 @@ class Apart(unittest.TestCase):
 
     # MEASURES (function): lines that stand together follow each other, each block apart from the next
     # IF RED (1): fix it; a name wrapped onto two lines of one card would be split from itself by the card beside it
-    # SEEN RED: fleet-plugin/scripts/shots/reading.py: `        block = next((b for b in out if follows(b[-1][1], box)), None)` -> `        block = None`
+    # SEEN RED: fleet-plugin/scripts/shots/reading.py: `        block = next((b for b in out if follows(b[-1][1], piece[1])), None)` -> `        block = None`
     def test_lines_of_one_block_stay_together(self):
         said = "\n".join([line(0, ("Tonight", 0)), line(0, ("Library", 0), x=900), line(120, ("Songs", 0)), line(120, ("Saved", 0), x=900)])
         self.assertEqual(reading.text(said), "Tonight\nSongs\n\nLibrary\nSaved\n")
