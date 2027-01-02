@@ -70,23 +70,19 @@ LANES.update(roku.SHAPES)
 LANES.update(windows.SHAPES)
 
 
-def venv():
-    return store.home() / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-
-
 def with_pillow():
     """Run again under the Python that has Pillow, when this one does not."""
     try:
         import PIL  # noqa: F401
     except ImportError:
-        if not venv().is_file() or os.environ.get("SHOTS_IN_VENV"):
+        if not store.venv().is_file() or os.environ.get("SHOTS_IN_VENV"):
             raise RuntimeError(f"Pillow is missing. Run once: python3 {HERE / 'shots.py'} setup")
         os.environ["SHOTS_IN_VENV"] = "1"
-        os.execv(venv(), [str(venv()), str(HERE / "shots.py"), *sys.argv[1:]])
+        os.execv(store.venv(), [str(store.venv()), str(HERE / "shots.py"), *sys.argv[1:]])
 
 
 def setup():
-    python = venv()
+    python = store.venv()
     if not python.is_file():
         subprocess.run([sys.executable, "-m", "venv", str(python.parents[1])], check=True, timeout=300)
     subprocess.run([str(python), "-m", "pip", "install", "-q", PILLOW], check=True, timeout=600)

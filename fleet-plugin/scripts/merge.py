@@ -17,6 +17,7 @@ import base64
 import datetime as dt
 import difflib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -32,6 +33,7 @@ import purpose  # noqa: E402
 import screens  # noqa: E402
 import shots_only  # noqa: E402
 import skill_routes  # noqa: E402
+from shots import store  # noqa: E402
 
 PASSED = {"success", "neutral", "skipped"}
 SETTLE = 120    # seconds a new head may take to start its workflows
@@ -564,6 +566,24 @@ def waiting(repo, pr, now, fixes=(), older=None):
     return undesigned(repo, pr) or unread_skills(repo, pr, older)
 
 
+def with_pillow():
+    """Run again under the screen tools' Python when this one has no Pillow: the before-and-after step reads pictures. With no
+    such Python the run goes on, since a change with no screens needs none."""
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        if store.venv().is_file() and not os.environ.get("SHOTS_IN_VENV"):
+            os.environ["SHOTS_IN_VENV"] = "1"
+            os.execv(store.venv(), [str(store.venv()), str(Path(__file__).resolve()), *sys.argv[1:]])
+
+
+def no_pillow(err):
+    if (err.name or "").partition(".")[0] != "PIL":
+        raise err
+    return ("Pillow is missing, so the before-and-after pictures cannot be compared. Run once: "
+            f"python3 {Path(__file__).resolve().parent / 'shots.py'} setup")
+
+
 def for_pr(argv):
     ap = argparse.ArgumentParser(prog="merge.py for-pr", description="The skills a pull request's files need, and whether its screens were looked at.")
     ap.add_argument("number", type=int)
@@ -590,6 +610,9 @@ def for_pr(argv):
         return 0
     except (RuntimeError, OSError, subprocess.TimeoutExpired, KeyError, ValueError) as err:
         print(f"Not done: {err}")
+        return 1
+    except ModuleNotFoundError as err:
+        print(f"Not done: {no_pillow(err)}")
         return 1
 
 
@@ -631,7 +654,11 @@ def main(argv=None):
     except (RuntimeError, OSError, subprocess.TimeoutExpired, KeyError, ValueError) as err:
         print(f"Not done: {err}")
         return 1
+    except ModuleNotFoundError as err:
+        print(f"Not done: {no_pillow(err)}")
+        return 1
 
 
 if __name__ == "__main__":
+    with_pillow()
     sys.exit(main())
