@@ -303,37 +303,93 @@ PAUSE = RULES.get("agent_pause_seconds", 280)
 DURATION = re.compile(r"(\d+(?:\.\d+)?)([smhd]?)")
 
 
+IDLE = {"sleep", "echo", "printf", "date", "test", "[", "[[", "((", "true", "false", ":", "gh", "cat", "tail", "head", "ls",
+        "grep", "wc", "continue", "fi", "done"}
+
+
+def parts(toks: list[str]):
+    """(words, the punctuation that ends them) for each command."""
+    words = []
+    for t in toks:
+        if t and all(c in shell.PUNCT for c in t):
+            if words:
+                yield words, t.replace("\n", "") or ";"
+            words = []
+        else:
+            words.append(t)
+    if words:
+        yield words, ""
+
+
+def works(loop: list[str]) -> bool:
+    """Whether a loop runs a fixed number of steps and does something at each (driving a Roku
+    with its remote), which is work and not a wait: nothing in it can end it early."""
+    if "do" not in loop or {"break", "exit", "return"} & set(loop):
+        return False
+    head = loop[1:loop.index("do")]
+    if loop[0] != "for" and not (head and head[0] in ("[", "[[", "((", "test") and COMPARE & set(head)):
+        return False
+    for words, _ in parts(loop[loop.index("do") + 1:-1]):
+        run = deadline(words)[0]
+        if run and not shell.ASSIGN.match(run[0]) and os.path.basename(run[0]) not in IDLE:
+            return True
+    return False
+
+
+def backgrounded(toks: list[str], done: int) -> bool:
+    for t in toks[done + 1:]:
+        if t and all(c in shell.PUNCT for c in t):
+            if t.replace("\n", "") == "&":
+                return True
+            if set(t) & set(";\n|") or t == "&&":
+                return False
+    return False
+
+
 def longest(command: str, cwd: str = "", cap: float = float("inf"), depth: int = 0, env: dict | None = None) -> float:
-    """The longest a loop, sleep, or watcher in this line can wait, in seconds. A `timeout`
-    around a loop or a sleep ends it; a `timeout` around work is no wait and counts nothing."""
+    """How long the loops, sleeps, and watchers in this line keep whoever runs it waiting, in
+    seconds, one after another. A `timeout` around a loop or a sleep ends it; a `timeout` around
+    work is no wait and counts nothing. Work, and what is put in the background, are no wait."""
     text, here = shell.heredocs(prepared(command))
     text, nested = shell.scan(text)
     nested += [body for _, body in here]
     toks = shell.tokens(text)
-    best = 0.0
+    joins = any(words[0] == "wait" for words, _ in parts(toks))       # `... & wait` waits after all
+    total = best = 0.0
     for a, b in spans(toks):
+        if works(toks[a:b + 1]) or (backgrounded(toks, b) and not joins):
+            continue
         wait = measure(toks[a:b + 1])
         if wait == 0:
             continue
         if wait is None or wait == float("inf"):
             wait = cap if cap != float("inf") else 0
-        best = max(best, min(wait, cap))
+        total += min(wait, cap)
     raw = shell.segments(text)
     env = variables(raw, session_env(command) if env is None else env)
-    for words, limit in (deadline(s) for s in raw):
+    inside = 0
+    for words, end in parts(toks):
+        for w in words:
+            inside += w in OPENERS
+            if w not in shell.KEYWORDS:
+                break
+        closing = words[0] == "done"
+        words, limit = deadline(words)
+        if closing:
+            inside -= 1
         if not words:
             continue
         under = min(cap, limit) if limit is not None and limit > 0 else cap
         prog = os.path.basename(words[0])
-        if prog == "sleep" and len(words) > 1:
-            best = max(best, min(seconds(words[1]) or 0, under))
+        if prog == "sleep" and len(words) > 1 and inside <= 0 and (end != "&" or joins):
+            total += min(seconds(words[1]) or 0, under)
         never = endless(words)
         name, args = shell.program(words)
         if name == "gh" and args[:2] == ["event", "listen"]:      # its own deadline is the wait
             stated = [m for v in shell.values(args, "--timeout") if (m := DURATION.fullmatch(v))]
             own = float(stated[0][1]) * UNITS[stated[0][2]] if stated else float("inf")
             best = max(best, min(own, under)) if min(own, under) != float("inf") else best
-        elif never and never[0] == "watches" and under != float("inf"):
+        elif never and never[0] == "watches" and under != float("inf") and end != "&":
             best = max(best, under)
         if depth < 3 and (prog in shell.SHELLS or prog == "eval"):
             code = next((words[k + 1] for k, w in enumerate(words[:-1]) if k and re.fullmatch(r"-[a-z]*c", w)), None)
@@ -343,12 +399,12 @@ def longest(command: str, cwd: str = "", cap: float = float("inf"), depth: int =
                 nested.append(code)
             elif named := next((w for w in words[1:] if not w.startswith("-")), None):
                 nested += read(shell.expand(named, env), cwd)
-            cap_inside = under
-            best = max([best, *(longest(n, cwd, cap_inside, depth + 1, env) for n in nested)])
+            if end != "&" or joins:
+                total += max([0.0, *(longest(n, cwd, under, depth + 1, env) for n in nested)])
             nested = []
     if depth < 3:
         best = max([best, *(longest(n, cwd, cap, depth + 1, env) for n in nested)])
-    return best
+    return max(best, min(total, cap))
 
 
 def a_look(command: str) -> tuple[str, str] | None:
@@ -358,6 +414,14 @@ def a_look(command: str) -> tuple[str, str] | None:
         if not argv:
             continue
         prog, args = shell.program(argv)
+        if prog in ("curl", "wget"):
+            url = next((a for a in args if "api.github.com/" in a), "")
+            if not url or {"-d", "--data", "-X", "--request"} & set(args) or "/logs" in url \
+                    or not (STANDS.search(url) or PULL.search(url) or url.endswith("/graphql")):
+                continue
+            found = re.search(r"repos/([^/\s]+/[^/\s]+)/", url)
+            number = PULL.search(url)
+            return (number[1] if number else ""), (found[1] if found else "")
         if prog != "gh" or any(a.startswith("--log") for a in args):
             continue
         repo = next(iter(shell.values(args, "-R", "--repo")), "")
@@ -366,17 +430,28 @@ def a_look(command: str) -> tuple[str, str] | None:
             if not skip and not a.startswith("-"):
                 words.append(a)
             skip = a in ("-R", "--repo")
+        api = words[:1] == ["api"]
+        shown = " ".join(shell.values(args, "--jq", "-q"))
+        sent = {"-X", "--method"} & set(args)
         looks = (words[:1] == ["run"] and words[1:2] in (["list"], ["view"], ["watch"])
                  or words[:1] == ["pr"] and words[1:2] in (["checks"], ["status"])
-                 or words[:2] == ["pr", "view"] and any("statusCheckRollup" in a for a in args)
+                 or words[:2] == ["pr", "view"] and any(FIELDS.search(a) for a in args)
                  or words[:2] == ["event", "listen"]
-                 or words[:1] == ["api"] and any(
-                     re.search(r"actions/runs|check-runs|/commits/[^/]+/status", a) and "/logs" not in a for a in words[1:]))
+                 or api and any(STANDS.search(a) and "/logs" not in a for a in words[1:])
+                 or api and not sent and any(PULL.search(a) for a in words[1:]) and (not shown or "merge" in shown or "state" in shown)
+                 or api and "graphql" in words and any(FIELDS.search(a) for a in args))
         if looks:
             number = next((w for w in words[2:3] if w.isdigit()), "")
             found = re.search(r"repos/([^/\s]+/[^/\s]+)/", " ".join(words))
+            if not number and (pull := PULL.search(" ".join(words))):
+                number = pull[1]
             return number, repo or (found[1] if found else "")
     return None
+
+
+STANDS = re.compile(r"actions/runs|check-runs|check-suites|/commits/[^/]+/status")
+PULL = re.compile(r"repos/[^/\s]+/[^/\s]+/pulls/(\d+)(?:\?|$|\s)")
+FIELDS = re.compile(r"statusCheckRollup|mergeStateStatus|mergeable|checkSuites|checkRuns")
 
 
 def looked(data: dict, command: str) -> str | None:
@@ -429,13 +504,44 @@ def advice(kind: str, what: str) -> str:
             f"`{limiter(3600)} {what} ...`, or stop it with `kill` in the same command line.")
 
 
+def waits_in_land(command: str) -> bool:
+    """land.py waits up to 90 minutes, which is a session's to do."""
+    for argv, _ in shell.commands(command):
+        ran = shell.harness(argv) if argv else None
+        if ran and os.path.basename(ran[0]) == "land.py" and not {"-h", "--help"} & set(ran[1]):
+            stated = shell.values(ran[1], "--minutes")
+            if not stated or not re.fullmatch(r"[0-4](\.\d+)?", stated[-1]):
+                return True
+    return False
+
+
+def monitor(data: dict) -> str | None:
+    """A Monitor inside an agent is a wait like any other; a session's is how it is woken."""
+    given = data.get("tool_input") or {}
+    if not data.get("agent_id"):
+        return None
+    if a_look(str(given.get("command") or "")):
+        return ("an agent does not watch GitHub. Hand back now, with `pending: land <repo>#<n>`. The session waits "
+                "for free.")
+    if given.get("persistent") or (given.get("timeout_ms") or 300000) > 300000:
+        return "an agent's cache ends after 5 minutes. Give the Monitor `timeout_ms: 270000`, or hand back with `pending:`."
+    return None
+
+
 def main(data: dict) -> None:
+    if data.get("tool_name") == "Monitor" and not common.guards_off():
+        if why := monitor(data):
+            common.deny(f"Blocked by the fleet wait guard: {why} {common.SWITCH}")
+        return
     if data.get("tool_name") != "Bash" or common.guards_off():
         return
     command = str((data.get("tool_input") or {}).get("command") or "")
     found = problem(command, data.get("cwd") or "")
     why = advice(*found) if found else None
-    if not why and data.get("agent_id") and longest(command, data.get("cwd") or "") > PAUSE:
+    background = (data.get("tool_input") or {}).get("run_in_background")
+    if not why and data.get("agent_id") and waits_in_land(command):
+        why = "land.py is the session's wait. Push, hand back `pending: land <repo>#<n>`, and end."
+    if not why and data.get("agent_id") and not background and longest(command, data.get("cwd") or "") > PAUSE:
         why = ("an agent's cache ends after 5 minutes, and the next turn then pays for the whole conversation. Wait "
                "270 seconds at a time, or hand back with `pending:`. For a check on GitHub, push, hand back "
                "`pending: land <repo>#<n>`, and end.")

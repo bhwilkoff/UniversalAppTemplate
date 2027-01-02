@@ -70,25 +70,60 @@ def old_tool(script: str, cwd: str, listed: dict) -> str | None:
     return None
 
 
+# How a command names the folder it is in, and its repository's top: read as paths, not run.
+HERE = re.compile(r"\$\(\s*pwd\s*\)|`pwd`|\$\{PWD\}|\$PWD\b")
+TOP = re.compile(r"\$\(\s*git rev-parse --show-toplevel\s*\)|`git rev-parse --show-toplevel`")
+IMPORTS = re.compile(r"(?:^|[;\n:])[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import[ \t]+([\w, \t]+)|import[ \t]+([\w., \t]+))")
+PATHS = re.compile(r"sys\.path\.(?:insert\(\s*\d+\s*,|append\()\s*[rf]?['\"]([^'\"]+)['\"]")
+
+
+def top_of(cwd: str) -> str:
+    here = Path(cwd or ".").resolve()
+    return str(next((p for p in (here, *here.parents) if (p / ".git").exists()), here))
+
+
+def imported(args: list[str], env: dict, listed: dict) -> list[str]:
+    """The shared tools that `python -c` code would load, as paths it may load them from."""
+    code = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == "-c"), "")
+    names = set()
+    for found in IMPORTS.finditer(code):
+        words = [found[1], *(found[2] or "").split(",")] if found[1] else (found[3] or "").split(",")
+        names |= {w.split()[0].split(".")[-1] for w in words if w and w.split()}
+    wanted = [n for n in (Path(p).name for p in listed) if n.endswith(".py") and n[:-3] in names]
+    folders = [*PATHS.findall(code), *filter(None, env.get("PYTHONPATH", "").split(":")), ".", "tools"]
+    return [str(Path(f) / n) for f in folders for n in wanted]
+
+
 def refusal(command: str, cwd: str) -> str | None:
     from commit_guard import session_env
     listed = common.read_json(PLUGIN / "shared.json", {}) or {}
+    command = TOP.sub("__TOP__", HERE.sub("__PWD__", command))
+    folders = []                                                     # what pushd left behind
     for argv, env in shell.commands(command):
         if not argv:
             continue
+        real = lambda word, env=env: shell.expand(word, env).replace("__PWD__", cwd or ".").replace("__TOP__", top_of(cwd))
         prog, args = shell.program(argv)
-        if prog == "cd":
+        if prog in ("cd", "pushd"):
+            if prog == "pushd":
+                folders.append(cwd)
             to = shell.expand(next((a for a in args if a != "--"), "~"), session_env(command))
-            cwd = str(Path(cwd or ".") / os.path.expanduser(to))
+            cwd = str(Path(cwd or ".") / os.path.expanduser(real(to)))
             continue
-        if prog not in shell.TEXT_PROGRAMS:
-            for word in argv:
-                why = old_cache_path(shell.expand(word, env))
-                if why:
-                    return why
+        if prog == "popd":
+            cwd = folders.pop() if folders else cwd
+            continue
         ran = shell.harness(argv)
-        if ran and ran[0]:
-            why = old_tool(ran[0], cwd, listed)
+        # Only what is run: a `stat` or an `rm` of an old copy's file runs nothing of it.
+        run = [argv[0]] if "/" in argv[0] else []
+        run += [ran[0]] if ran and ran[0] else args[:1] if prog in ("source", ".") else []
+        for word in run:
+            why = old_cache_path(str(Path(cwd or ".") / os.path.expanduser(real(word))))
+            if why:
+                return why
+        scripts = [ran[0]] if ran and ran[0] else imported(args, env, listed) if ran else []
+        for script in scripts:
+            why = old_tool(real(script), cwd, listed)
             if why:
                 return why
     return None

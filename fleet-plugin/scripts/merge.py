@@ -15,6 +15,7 @@ changes a screen and nobody but its builder looked at the result (screens.py), o
 import argparse
 import base64
 import datetime as dt
+import difflib
 import json
 import re
 import subprocess
@@ -313,18 +314,122 @@ def publish_after(repo, number):
         print(f"pending: could not publish ({err}). Run `python3 {fresh.__file__} publish`")
 
 
-ENTRY = re.compile(r"^\+## (\d{3})\b", re.M)
+DECIDED = re.compile(r"(?:^|/)DECISIONS[^/]*\.md$")
+# "## 083 - X", "### 83:", "## Decision 083", "## ADR-12". A range ("001-032") is an index, not an entry.
+HEADING = re.compile(r"^(#{1,4})[ \t]+(?:(?:Decision|ADR)[ \t-]*)?(\d{1,4})\b(?![ \t]*[\u2013\u2014-][ \t]*\d)", re.I)
+REWRITTEN = 8                          # more changed words than this is a rewrite, not a mended typo
 PLAN = re.compile(r"^docs/(?:.*/)?[^/]*PLAN[^/]*\.md$")
 DESIGNED = re.compile(r"^Co-Authored-By:.*\bClaude (?:Opus|Fable)\b", re.I | re.M)
-QUOTE = re.compile(r'["\u201c]([^"\u201c\u201d]+)["\u201d]')
+QUOTE = re.compile(r'"([^"]+)"|\u201c([^\u201d]+)\u201d')
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b|\b(?:January|February|March|April|May|June|July|August|September|October|"
                   r"November|December) \d{1,2},? 20\d\d\b")
+NEAR, AFTER = 160, 80                  # how close to a quotation its speaker and date are named
 
 
-def owners_words(text):
-    """A dated quotation of four words or more, beside the word owner."""
-    flat = " ".join(text.split())
-    return bool(DATE.search(flat)) and "owner" in flat.lower() and any(len(q.split()) >= 4 for q in QUOTE.findall(flat))
+def owners_words(text, unless=""):
+    """A quotation of four words or more that names the owner and a date right beside it, and is
+    not already in `unless` (the entry as it was)."""
+    flat, old, end = " ".join(text.split()), " ".join(unless.split()), 0
+    for found in QUOTE.finditer(flat):
+        said = found[1] or found[2]
+        around = (flat[max(end, found.start() - NEAR):found.start()], flat[found.end():found.end() + AFTER])
+        end = found.end()
+        if len(said.split()) >= 4 and said not in old and any(
+                re.search(r"\bowner\b", side, re.I) and DATE.search(side) for side in around):
+            return True
+    return False
+
+
+def entries_in(text):
+    """{number: its text} of a decision record."""
+    out, number, level = {}, None, 0
+    for line in text.splitlines():
+        found = HEADING.match(line)
+        if found:
+            number, level = found[2].zfill(3), len(found[1])
+            out[number] = line + "\n"
+        elif number and re.match(rf"#{{1,{level}}}[ \t]", line):
+            number = None
+        elif number:
+            out[number] += line + "\n"
+    return out
+
+
+def rewritten(before, after):
+    old, new = before.split(), after.split()
+    steps = difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
+    return sum(max(b - a, d - c) for tag, a, b, c, d in steps if tag != "equal") > REWRITTEN
+
+
+def stamp(text):
+    try:
+        return dt.datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def commands_at(moments):
+    """[(model, command, began, ended, transcript)] of every `git commit` this computer's Claude transcripts show
+    running at one of these moments. The model is the reply's own: the co-author line names the session's,
+    whoever ran the command."""
+    found, root = [], common.claude_dir() / "projects"
+    for path in root.rglob("*.jsonl") if root.is_dir() and moments else []:
+        try:
+            if path.stat().st_mtime < min(moments) - 5:
+                continue
+            calls = {}
+            with open(path, errors="replace") as f:
+                for line in f:
+                    if '"tool_use' not in line:
+                        continue
+                    if "commit" not in line and not any(i in line for i in calls):
+                        continue
+                    row = json.loads(line)
+                    message = row.get("message") or {}
+                    for part in message.get("content") if isinstance(message.get("content"), list) else []:
+                        if not isinstance(part, dict):
+                            continue
+                        command = str((part.get("input") or {}).get("command") or "")
+                        if part.get("type") == "tool_use" and re.search(r"\bgit\b[^\n]*?\bcommit\b", command):
+                            calls[part.get("id")] = (message.get("model"), command, stamp(row.get("timestamp")))
+                        elif part.get("type") == "tool_result" and part.get("tool_use_id") in calls:
+                            model, command, began = calls.pop(part["tool_use_id"])
+                            ended = stamp(row.get("timestamp"))
+                            if began and ended and any(began - 2 <= m <= ended + 2 for m in moments):
+                                found.append((model, command, began, ended, str(path)))
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    return found
+
+
+def wrote(transcript, subject):
+    """Whether one of a transcript's own tool calls holds a commit's first line: who wrote the
+    message, when the command took it from a file."""
+    escaped = json.dumps(subject, ensure_ascii=False)[1:-1]
+    try:
+        with open(transcript, errors="replace") as f:
+            return any(escaped in line and '"type":"tool_use"' in line.replace('": "', '":"') for line in f)
+    except OSError:
+        return False
+
+
+def times(commit):
+    """The author's time, which survives a rebase, then the committer's, which an amend leaves."""
+    return [when for who in ("author", "committer") if (when := stamp((commit["commit"].get(who) or {}).get("date")))]
+
+
+def designed(commit, calls):
+    """Whether a designing model made a commit: the model whose command made it, where this
+    computer has the transcript (calls: commands_at), else the model its co-author line names."""
+    message = commit["commit"]["message"]
+    for when in times(commit):
+        ran = [c for c in calls if c[2] - 2 <= when <= c[3] + 2]
+        subject = message.split("\n")[0][:50]
+        ran = [c for c in ran if subject in c[1]] or [c for c in ran if wrote(c[4], subject)] or ran
+        if ran:                         # a long command that also commits spans other agents' commits
+            model = min(ran, key=lambda c: c[3] - c[2])[0]
+            return bool(re.search(r"opus|fable", model or ""))
+    return bool(DESIGNED.search(message))
 
 
 def machine_made(repo, pr) -> bool:
@@ -334,30 +439,45 @@ def machine_made(repo, pr) -> bool:
             or (head.get("ref") == "fleet/template-sync" and (head.get("repo") or {}).get("full_name") == repo))
 
 
+def unread_entries(repo, pr, changed):
+    """[(what, its path, its lines, its text, the text it had)] the pull request adds or rewrites."""
+    head, base = (pr.get("head") or {}).get("sha") or "", (pr.get("base") or {}).get("ref") or ""
+    new, were, now = [], {}, []
+    for f in changed:
+        name = f["filename"]
+        if DECIDED.search(name):
+            were.update(entries_in(record(repo, base, f.get("previous_filename") or name)))
+            now.append((name, entries_in(record(repo, head, name))))
+        elif PLAN.match(name) and f.get("status") == "added":
+            new.append((name, name, None, record(repo, head, name), ""))
+    for name, found in now:
+        for number, text in found.items():
+            before = were.get(number)
+            if before is None or rewritten(before, text):          # moved to an archive unchanged: neither
+                lines = {l for l in text.splitlines() if l.strip()} - set((before or "").splitlines())
+                new.append((f"entry {number}", name, lines, text, before or ""))
+    return new
+
+
 def undesigned(repo, pr):
     """Why a decision or a plan nobody who designs has read holds the merge, or None."""
     if common.guards_off() or machine_made(repo, pr):
         return None
-    head = pr.get("head") or {}
-    new = []                                          # (what, its path, its text)
-    for f in changed_files(repo, pr):
-        name = f["filename"]
-        numbers = ENTRY.findall(f.get("patch") or "") if name == "DECISIONS.md" else []
-        if numbers:
-            text = record(repo, head.get("sha") or "", name)
-            for number in numbers:
-                found = re.search(rf"^## {number}\b.*?(?=^## \d|\Z)", text, re.M | re.S)
-                new.append((f"entry {number}", name, found[0] if found else ""))
-        elif PLAN.match(name) and f.get("status") == "added":
-            new.append((name, name, record(repo, head.get("sha") or "", name)))
-    unquoted = [n for n in new if not owners_words(n[2])]
+    new = unread_entries(repo, pr, changed_files(repo, pr))
+    unquoted = [n for n in new if not owners_words(n[3], n[4])]
     if not unquoted:
         return None
-    touched = set()
-    for c in pages(f"repos/{repo}/pulls/{pr['number']}/commits"):
-        if DESIGNED.search(c["commit"]["message"]):
-            touched |= {f["filename"] for f in pages(f"repos/{repo}/commits/{c['sha']}", "files")}
-    left = [what for what, path, _ in unquoted if path not in touched]
+    touched = []                                       # (path, the lines a designer's commit added, or None)
+    commits = pages(f"repos/{repo}/pulls/{pr['number']}/commits")
+    calls = commands_at([when for c in commits for when in times(c)])
+    for c in commits:
+        if designed(c, calls):
+            for f in pages(f"repos/{repo}/commits/{c['sha']}", "files"):
+                patch = f.get("patch")                 # GitHub sends none for a very large change
+                touched.append((f["filename"], None if patch is None else
+                                {l[1:] for l in patch.splitlines() if l.startswith("+")}))
+    left = [what for what, path, lines, _, _ in unquoted
+            if not any(name == path and (lines is None or added is None or lines & added) for name, added in touched)]
     if left:
         return (f"nobody who designs has read {', '.join(left)}. Launch fleet:designer to read it and commit what "
                 "it changes, or quote the owner's words with their date in it")
