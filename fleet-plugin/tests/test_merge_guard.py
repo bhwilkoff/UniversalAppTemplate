@@ -120,23 +120,80 @@ class Merge(Case):
         merged = (self.tmp / "merged").exists()
         return r.returncode, merged, r.stdout
 
+    BARE = "## 083 - X\n\n**Decision.** Do it.\n"
+    SONNET = "x\n\nCo-Authored-By: Claude Sonnet 5 <a@b>"
+    OPUS = "x\n\nCo-Authored-By: Claude Opus 5.6 <a@b>"
+
+    def decide(self, head, message=SONNET, before="", patch=None, when="2027-01-01T18:00:00Z", name="DECISIONS.md"):
+        """(merged, what was said) for a pull request that takes a decision record from `before` to `head`."""
+        pack = lambda text: {"content": base64.b64encode(text.encode()).decode()}
+        added = patch if patch is not None else "@@\n" + "".join(f"+{l}\n" for l in head.splitlines())
+        by = {"date": when}
+        more = {"pulls/7/files": [{"filename": name, "status": "modified", "patch": added}],
+                f"contents/{name}?ref=main": pack(before), f"contents/{name}?ref=abc12345": pack(head),
+                "pulls/7/commits": [{"sha": "c1", "commit": {"message": message, "author": by, "committer": by}}],
+                "commits/c1": {"files": [{"filename": name, "patch": added}]}}
+        _, merged, out = self.merge(more=more)
+        return merged, out
+
     # MEASURES (function): a decision nobody who designs has read is not merged; the owner's words or a designer's commit let it
     # IF RED (2): fix before merging; design decisions would be written by a building model unread
-    # SEEN RED: fleet-plugin/scripts/merge.py: `left = [what for what, path, _ in unquoted if path not in touched]` -> `left = []`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `left = [what for what, path, lines, _, _ in unquoted` -> `left = [] and [what for what, path, lines, _, _ in unquoted`
     def test_a_decision_needs_an_author_who_designs(self):
-        def attempt(entry, message):
-            more = {"pulls/7/files": [{"filename": "DECISIONS.md", "status": "modified", "patch": "@@\n+## 083 - X"}],
-                    "contents/DECISIONS.md": {"content": base64.b64encode(entry.encode()).decode()},
-                    "pulls/7/commits": [{"sha": "c1", "commit": {"message": message}}],
-                    "commits/c1": {"files": [{"filename": "DECISIONS.md"}]}}
-            return self.merge(more=more)
-        bare = "## 083 - X\n\n**Decision.** Do it.\n"
-        _, merged, out = attempt(bare, "x\n\nCo-Authored-By: Claude Sonnet 5 <a@b>")
+        merged, out = self.decide(self.BARE)
         self.assertFalse(merged, out)
         self.assertIn("entry 083", out)
-        self.assertTrue(attempt(bare, "x\n\nCo-Authored-By: Claude Opus 5.6 <a@b>")[1])
-        quoted = bare + '**Why**: the owner, January 1, 2027: "always choose the right model"\n'
-        self.assertTrue(attempt(quoted, "x\n\nCo-Authored-By: Claude Sonnet 5 <a@b>")[1])
+        self.assertTrue(self.decide(self.BARE, self.OPUS)[0])
+        for said in ('**Why**: the owner, January 1, 2027: "always choose the right model"\n',
+                     '"always choose the right model," the owner, 2027-01-01.\n'):
+            self.assertTrue(self.decide(self.BARE + said)[0], said)
+
+    # MEASURES (function): any quotation beside the word owner, or a designer's work elsewhere, is not a reading
+    # IF RED (2): fix before merging; the check would pass almost any entry
+    # SEEN RED: fleet-plugin/scripts/merge.py: `re.search(r"\bowner\b", side, re.I) and DATE.search(side) for side in around` -> `DATE.search(flat) for side in around`
+    def test_a_quotation_counts_only_when_it_is_the_owners(self):
+        filler = "The build takes a long time on this Mac, and more words follow here to keep them apart. " * 3
+        loose = self.BARE + f'Decided January 1, 2027. The error was "could not find the file". {filler}The owner is busy.\n'
+        self.assertFalse(self.decide(loose)[0])
+        merged, out = self.decide(self.BARE, self.OPUS, patch="@@\n+A typo mended in entry 002.\n")
+        self.assertFalse(merged, out)
+
+    # MEASURES (function): other heading forms and rewritten entries are read; a mended typo and a move are not
+    # IF RED (2): fix before merging; a decision could be changed or added without anyone who designs seeing it
+    # SEEN RED: fleet-plugin/scripts/merge.py: `if before is None or rewritten(before, text):` -> `if before is None:`
+    def test_rewritten_and_differently_headed_entries_are_read(self):
+        for head in ("### 083: X\n\nDo it.\n", "## Decision 083\n\nDo it.\n"):
+            self.assertIn("entry 083", self.decide(head)[1], head)
+        old = "## 050 - X\n\nA guard asks before a device is touched, and it says which one is meant by name.\n"
+        new = "## 050 - X\n\nNothing asks anything before a device is touched, so any session may drive any of them now.\n"
+        merged, out = self.decide(new, before=old)
+        self.assertFalse(merged, out)
+        self.assertIn("entry 050", out)
+        self.assertTrue(self.decide(old.replace("by name", "by its name"), before=old)[0])
+        self.assertTrue(self.decide(old, before=old)[0])
+        self.assertTrue(self.decide("## Index\n\n### 001\u2013032 \u2014 the archive\n")[0])
+
+    # MEASURES (function): the model that ran the commit decides, whatever its co-author line says
+    # IF RED (2): fix before merging; a designer's own work would be refused, or a builder's passed under an Opus session
+    # SEEN RED: fleet-plugin/scripts/merge.py: `model = min(ran, key=lambda c: c[3] - c[2])[0]` -> `model = None`
+    def test_the_model_that_ran_the_commit_is_believed(self):
+        claude = Path(self.env.get("CLAUDE_CONFIG_DIR") or self.home / ".claude")
+        folder = claude / "projects" / "p" / "s" / "subagents"
+        folder.mkdir(parents=True)
+
+        def ran(model, second):
+            call = {"type": "tool_use", "id": "u1", "input": {"command": 'git commit -m "x"'}}
+            (folder / "agent-a.jsonl").write_text("\n".join(json.dumps(row) for row in (
+                {"timestamp": f"2027-01-01T18:00:0{second}Z", "message": {"model": model, "content": [call]}},
+                {"timestamp": "2027-01-01T18:00:05Z",
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": "u1", "content": ""}]}})) + "\n")
+
+        ran("claude-opus-5-6", 0)
+        when = "2027-01-01T18:00:01Z"
+        merged, out = self.decide(self.BARE, self.SONNET, when=when)
+        self.assertTrue(merged, out)
+        ran("claude-sonnet-5-6", 0)
+        self.assertFalse(self.decide(self.BARE, self.OPUS, when=when)[0])
 
     # MEASURES (function): a failed, unfinished, not yet started, or held pull request stays open, and the reason is said
     # IF RED (1): pull the plugin release; broken code reaches main through the tool meant to stop it
