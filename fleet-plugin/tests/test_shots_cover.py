@@ -51,6 +51,24 @@ class Found(unittest.TestCase):
                                  ("are you coming", 50, 100), ("Question 3 of 10", 500, 100), ("Libr?ry", 50, 1300, 0.3)),
                          ["banner", "contact", "name", "unread"])
 
+    # MEASURES (function): the app's own title over its explanation, its dashes, and the marks beside a line are not covered
+    # IF RED (2): fix it; a settings page would be half bars and dropped
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `            if all(holds(known, block[i][0]) for i in touched) or listed and all(p in verify.CALENDAR or holds(known, p) for p in parts):` -> `            if listed and all(p in verify.CALENDAR or holds(known, p) for p in parts):`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `    words = words.translate(ALIKE)` -> `    pass`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `    return bool(line) and (says(known, line) or bool(back) and says(known, line[back.end():]))` -> `    return says(known, line)`
+    def test_the_apps_own_lines_stay(self):
+        public = 'Haptics "Buzz on correct and wrong answers." Play a friend \u2014 higher wins. Duels case salmon, apricot'
+        self.assertEqual((reasons(("Haptics", 50, 900), ("Buzz on correct and wrong answers.", 50, 950),
+                                  ("Salmon", 50, 1200), ("Apricot", 50, 1250), public=public),
+                          reasons(("Play a friend - higher wins.", 50, 80), ("\u2039 Back Duels", 500, 80), public=public)),
+                         ([], []))
+
+    # MEASURES (function): a payee in the app's data over a line with its date is not read as one name
+    # IF RED (2): fix it; a ledger would be all bars
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `            listed = any(re.search(r"\d|\u2022", block[i][0]) for i in touched)` -> `            listed = False`
+    def test_a_payee_over_its_date_stays(self):
+        self.assertEqual(reasons(("Shell", 50, 900), ("Jun 8 \u2022 Gas", 50, 950), public='"Shell", "Gas"'), [])
+
     # MEASURES (function): a name on two lines of one block is found
     # IF RED (3): stop the bench lanes
     # SEEN RED: fleet-plugin/scripts/shots/cover.py: `    for found in verify.NAME.finditer(joined.replace("\n", " ")):` -> `    for found in []:`

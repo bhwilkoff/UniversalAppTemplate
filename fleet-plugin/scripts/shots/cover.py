@@ -12,6 +12,7 @@ from shots import reading, verify
 
 SURE = 0.5          # a line read with less confidence than this is not known to say what was read
 LINES, AREA = 0.25, 0.10        # more than this covered, and the picture shows too little of the app
+ALIKE = str.maketrans({"\u2014": "-", "\u2013": "-", "\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"'})
 # What the system draws, as (left, top, width, height) shares of the picture, covered whatever it says. A phone held sideways
 # and a television have none.
 STATUS = {"iPhone": ((0, 0, 1, .07),), "Android phone": ((0, 0, 1, .07),), "Android tablet": ((0, 0, 1, .04),),
@@ -35,13 +36,22 @@ class Unsafe(RuntimeError):
 
 
 def plain(words):
-    """As words are compared: one space between them, lower case, and every number alike."""
+    """As words are compared: one space between them, lower case, and every number, dash, and quote alike."""
+    words = words.translate(ALIKE)
     return re.sub(r"\d+", "0", " ".join(words.split()).lower())
 
 
 def says(known, words):
     """Whether `known` holds `words` as whole words."""
     return bool(re.search(rf"(?<!\w){re.escape(plain(words))}(?!\w)", known))
+
+
+def holds(known, line):
+    """Whether the app says this line, leaving out the marks the reader takes from what stands at its ends (a bullet, a
+    chevron, the Back beside a title)."""
+    line = re.sub(r"^[^\w'\"]+|[^\w.!?'\")]+$", "", line)
+    back = re.match(r"(?i)back\W+", line)
+    return bool(line) and (says(known, line) or bool(back) and says(known, line[back.end():]))
 
 
 def status(size, shape, pieces=()):
@@ -64,9 +74,17 @@ def names(block, known):
     out = set()
     for found in verify.NAME.finditer(joined.replace("\n", " ")):
         name = found.group()
-        if all(word.rstrip(".") in verify.CALENDAR for word in name.split()) or says(known, name):
+        if all(word.rstrip(".") in verify.CALENDAR for word in name.split()) or holds(known, name):
             continue
-        out |= {index for start, end, index in spans if start < found.end() and found.start() < end}
+        touched = {index for start, end, index in spans if start < found.end() and found.start() < end}
+        # A title over its line of explanation, or two colors side by side, are the app's own lines and not a name.
+        if len(touched) > 1:
+            parts = [joined[max(start, found.start()):min(end, found.end())].strip() for start, end, index in spans if index in touched]
+            # A payee over its date: a line with a number or a dot between fields is not a wrapped sentence.
+            listed = any(re.search(r"\d|\u2022", block[i][0]) for i in touched)
+            if all(holds(known, block[i][0]) for i in touched) or listed and all(p in verify.CALENDAR or holds(known, p) for p in parts):
+                continue
+        out |= touched
     return out
 
 
@@ -93,7 +111,7 @@ def find(read, size, shape, public, alone=False):
             why = "name"
         elif any(not says(known, c) for c in CONTACT.findall(text)):
             why = "contact"
-        elif y < down_to * high and x + w > right_of * wide and re.search(r"[^\W\d_]{2}", text) and not says(known, text):
+        elif y < down_to * high and x + w > right_of * wide and re.search(r"[^\W\d_]{2}", text) and not holds(known, text):
             why = "banner"
         elif sure < SURE:
             why = "unread"

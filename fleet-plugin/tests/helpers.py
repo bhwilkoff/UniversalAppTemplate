@@ -10,6 +10,9 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent
 SCRIPTS = PLUGIN / "scripts"
+# A test that takes a fake device in this process asks nothing of the plugin installed on this computer,
+# which would ask GitHub whether a newer guard exists (devlease.py).
+os.environ["CLAUDE_CONFIG_DIR"] = str(Path(tempfile.gettempdir()) / "fleet-tests-have-no-claude")
 
 
 def facts(**changes):
