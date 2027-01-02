@@ -3,7 +3,6 @@ import unittest
 
 from helpers import Case, decision
 
-APPLE = "gh workflow run shots.yml --ref feat/thing"
 ANDROID = "cd ~/app && gh workflow run shots-android.yml"
 
 
@@ -56,7 +55,7 @@ class Desk(Case):
         for command in ("gh run list --workflow shots.yml", "gh workflow run build.yml", "echo gh workflow run shots.yml"):
             self.assertIsNone(self.asked(command), command)
         self.assertIsNotNone(self.asked("gh api -X POST repos/a/b/actions/workflows/shots-android.yml/dispatches -f ref=x"))
-        self.assertIsNotNone(self.asked(APPLE))
+        self.assertIsNotNone(self.asked(ANDROID))      # the Mac itself counts only on a Mac, so the control is the phone
 
 
 if __name__ == "__main__":
