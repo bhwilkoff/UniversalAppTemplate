@@ -58,7 +58,7 @@ class BareScreen(Case):
     # IF RED (3): stop the bench lanes; a build the library did not load into would pass every picture
     # SEEN RED: fleet-plugin/scripts/shots/floating.py: `    if not (red > 180 and blue > 180 and green < 120):` -> `    if False:`
     def test_a_screen_that_is_not_bare_cannot_tell(self):
-        self.assertIn("did not show", floating.over(frame(self.tmp / "app.png", back=(255, 255, 255)), STRIP))
+        self.assertIn("did not show", floating.over(frame(self.tmp / "app.png", back=(255, 255, 255)), STRIP) or "")
 
 
 @unittest.skipUnless(Image, "Pillow is not installed")
@@ -137,7 +137,10 @@ class Left(Case):
                     raise err
                 return super().take(*args)
 
-        rows, said = covers.LookedAtAgain.run_with(self, Spoils(self.tmp))
+        try:
+            rows, said = covers.LookedAtAgain.run_with(self, Spoils(self.tmp))
+        except FileNotFoundError as err:
+            self.fail(f"the run crashed on a frame the lane had deleted: {err}")
         self.assertIn("floats over it", said)
         self.assertIn("its picture was deleted", said)
         self.assertFalse(rows.get("Entry", {}).get("file"))      # it was waiting to be looked at again
