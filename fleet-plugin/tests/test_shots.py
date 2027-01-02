@@ -881,10 +881,10 @@ class Run(Case):
         with mock.patch.dict(os.environ, {"SHOTS_HOME": str(self.tmp / "shots")}):
             cli.earlier(cli.App(app.root), "HEAD~1", make_lane=Fake)
             before = store.Set(app.folder / "before")
-            before.get("view home", "web, 375 wide")["source"] = "a browser on Linux"
+            before.get("view home", "web, 375 wide")["source"] = "a browser on Plan9"
             before.save()
             cli.earlier(cli.App(app.root), "HEAD~1", make_lane=Fake)
-        self.assertNotIn("Linux", store.Set(app.folder / "before").get("view home", "web, 375 wide")["source"])
+        self.assertNotIn("Plan9", store.Set(app.folder / "before").get("view home", "web, 375 wide")["source"])
 
     # MEASURES (function): a branch run takes only the screens the branch draws another way, and what it keeps can be filed here
     # IF RED (2): hold the merge; a branch run would take every screen, or a merge would not find its pictures
