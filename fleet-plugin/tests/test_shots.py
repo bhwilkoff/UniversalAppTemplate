@@ -394,6 +394,7 @@ class Bench(Case):
         shot = self.tmp / "shot.png"
         shot.write_bytes(b"x")
         lane.settle = lambda frame, expect: (shot, "Money", False)
+        lane.bare = lane.before = lambda shape: None        # the look for floating windows (test_shots_floating)
         with self.assertRaisesRegex(RuntimeError, "not running"):
             lane.take("Home", {"expect": "Money"}, "iPhone", "Money")
         self.assertFalse(shot.exists())
