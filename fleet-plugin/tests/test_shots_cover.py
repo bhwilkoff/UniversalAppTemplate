@@ -287,6 +287,7 @@ class LookedAtAgain(Case):
     def test_a_phone_that_gives_up_leaves_it_covered(self):
         rows, said = self.run_with(Phone(self.tmp, wears_out=True))
         self.assertIn("takes no more", said)
+        self.assertIn("Entry", rows, said)
         self.assertEqual([b[1] for b in rows["Entry"]["covered"]["boxes"]], [0, 180, 250])
         self.assertNotIn("Mom", rows["Entry"]["words"])
 
