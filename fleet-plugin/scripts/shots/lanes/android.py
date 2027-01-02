@@ -283,24 +283,14 @@ def said_by(xml, package):
 SCREEN_READERS = ("com.google.android.marvin.talkback", "com.android.talkback", "com.amazon.logan")
 
 
-# What the system draws around an app: the bars, the screen's rounded corners and back gesture, and what lies behind it all.
-FRAME = ("STATUS_BAR", "NAVIGATION_BAR", "NAVIGATION_BAR_PANEL", "WALLPAPER")
-
-
-def floating(said, ours):
-    """What else has a window showing on the device's own screen, from `dumpsys window windows`: picture-in-picture, a banner,
-    an alert, a keyboard, an overlay. None when the list cannot be read or does not hold the app, so nothing can be told."""
-    shown, found = set(), False
+def visible(said):
+    """The packages with a window showing on the device's own screen, from `dumpsys window windows`."""
+    shown = set()
     for block in re.split(r"(?m)^\s*Window #\d+ ", said)[1:]:
         own = re.search(r"mDisplayId=(\d+)", block)       # the first: the last block carries the rest of the dump
-        if not own or own[1] != "0" or "isVisible=true" not in block:
-            continue
-        package, kind = re.search(r"\bpackage=([\w.]+)", block), re.search(r"\bty=(\w+)", block)
-        if package and package[1] == ours:
-            found = True
-        elif not kind or kind[1] not in FRAME:
-            shown.add(package[1] if package else "an unnamed window")
-    return shown if found else None
+        if own and own[1] == "0" and "isVisible=true" in block and not re.search(r" ty=(?:NAVIGATION_BAR|STATUS_BAR)", block):
+            shown.update(re.findall(r"\bpackage=([\w.]+)", block)[:1])
+    return shown
 
 
 def hub(said, ours=""):
@@ -354,11 +344,15 @@ class Lane:
             raise RuntimeError("something else was in front of the app")
         if "mInputShown=true" in self.shell("dumpsys input_method | grep mInputShown"):
             raise RuntimeError("the keyboard was up")
-        others = floating(self.shell("dumpsys window windows", check=True), self.build)
-        if others is None:
-            raise RuntimeError("the window list could not be read, so nothing says what floats over the app")
-        if others:
-            raise RuntimeError(f"another app was on the screen ({', '.join(sorted(others))})")
+        if self.job:        # no tree there: the window list says whose windows show on the device's own screen
+            others = visible(self.shell("dumpsys window windows")) - {self.build, "com.android.systemui"}
+            if others:
+                raise RuntimeError(f"another app was on the screen ({', '.join(sorted(others))})")
+        elif "dumped to" in self.shell("uiautomator dump /sdcard/shots-ui.xml", timeout=60):
+            xml = self.adb("exec-out", "cat", "/sdcard/shots-ui.xml", binary=True).stdout
+            others = {n.get("package") for n in ElementTree.fromstring(xml).iter("node")} - {self.build, "com.android.systemui", None, ""}
+            if others:
+                raise RuntimeError("another app was on the screen")
 
     def adb(self, *args, **kw):
         return run(adb_path(), "-s", self.serial, *args, **kw)
@@ -699,8 +693,6 @@ class Lane:
             time.sleep(2)
             if not self.front():
                 raise RuntimeError("not in front")
-        if self.real:       # asked before the frames and after them, so that nothing came or went between
-            self.only_ours()
         before, after = self.out / "before.png", self.out / "after.png"
         end, since = time.time() + WAIT, None
         self.frame(before)

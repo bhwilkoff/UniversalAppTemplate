@@ -224,6 +224,10 @@ published.
   the search put 840 covers on 219 of them and would have refused 32. By place, no cover stands outside a banner's place.
   Then eight CentMemo screens were taken on the bench iPhone with no other picture to go by: all kept, and nothing covered but
   the status bar. Of 104 made-up messages drawn over real frames of the iPhone, iPad, and Duo, none could be read afterward.
+- **The covers protect other people the owner knows, and nothing here refuses a picture only because something else is open
+  on the device.** The owner, January 2, 2027: "Your job is to make sure that the privacy of other people I know are not
+  compromised... Other people put content online that I read and watch and use. None of that is private." So a video, a
+  window, or a setting on the screen is not a reason to stop. The banner places and the email, phone, and address covers stay.
 - **A picture taken again that looks the same** keeps its file and gets the new date, so a merge does not call it older than
   the code.
 - **Labels are read apart** (`shots/reading.py`): a line is cut where two words are 0.6 of its height apart, and an empty line
