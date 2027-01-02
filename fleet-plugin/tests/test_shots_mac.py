@@ -1,6 +1,7 @@
 """The Mac capture build on the owner's own Mac: sandboxed, so it cannot read or write their files, and never in front of
 what they are doing. No app is signed or opened here: every command is recorded and answered."""
 import plistlib
+import re
 import sys
 import tempfile
 import os
@@ -94,6 +95,22 @@ class Sandbox(Case):
         with mock.patch.object(apple, "sandbox"), self.assertRaisesRegex(RuntimeError, "may not record") as held:
             lane.open()
         self.assertTrue(held.exception.away)
+
+    # MEASURES (function): a Mac window is opened without the Mac being lent, and a killed run's copy of that build is stopped first
+    # IF RED (2): fix it; Mac pictures wait for a loan they do not need, or an old window stays on the owner's screen
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/apple.py: `            run("pkill", "-f", re.escape(str(self.binary)), check=False)` -> `            pass`
+    def test_a_window_needs_no_loan_and_old_ones_are_stopped(self):
+        lane = self.lane()
+        asked = mock.Mock(return_value=mock.Mock(returncode=0, stdout="15.0", stderr=""))
+        with mock.patch.object(apple, "lent", lambda: False), mock.patch.object(apple, "run", asked), \
+                mock.patch.object(apple, "sandbox"), mock.patch.object(apple, "proven"), mock.patch.object(firewall, "asking", lambda: None):
+            try:
+                lane.open()
+                said = "opened"
+            except RuntimeError as err:
+                said = str(err)
+        self.assertEqual(said, "opened")
+        self.assertIn(("pkill", "-f", re.escape(str(lane.binary))), [call.args for call in asked.call_args_list])
 
     def rules(self, rows, key=KEY):
         """A rules file as LuLu writes one: a keyed archive, holding `rows` under `key`."""

@@ -264,8 +264,12 @@ class Lane:
                 self.source = "Windows PC, bench"
             self.out = Path(tempfile.mkdtemp(prefix=f"shots-windows-frames-{os.getpid()}-"))
             started = time.time()
-            folder = build(self.root, self.config, self.out / "build")
-            program = proven(folder, self.config)
+            try:
+                folder = build(self.root, self.config, self.out / "build")
+                program = proven(folder, self.config)
+            except Exception as err:
+                err.build = not getattr(err, "away", False)     # counted for this commit; an absent device never is
+                raise
             self.commit = built.checked(self.root, program, "windows")
             self.link.send(folder)
             self.spent["building and copying"] = time.time() - started

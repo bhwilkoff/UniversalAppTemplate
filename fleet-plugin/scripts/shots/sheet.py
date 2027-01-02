@@ -47,6 +47,8 @@ def make(set_, surface, pairs):
             for x, width, height, shape, state, row, im in line:
                 sheet.paste(im.resize((width, height)), (x, y))
                 said = store.day(row["time"]) + ("" if state == "current" else f", {state}: the code has changed")
+                lines = sum(b[4] != "strip" for b in (row.get("covered") or {}).get("boxes", ()))
+                said += f", {lines} line{'s' if lines != 1 else ''} covered" if lines else ""
                 draw.text((x, y + height + 8), shape, font=font, fill=(0, 0, 0))
                 draw.text((x, y + height + 36), said, font=font, fill=(0, 0, 0))
             y += max(t[2] for t in line) + 70 + GAP

@@ -28,7 +28,7 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
-from shots import benchrow, built, left, verify
+from shots import benchrow, built, left, reading, verify
 
 HERE = Path(__file__).resolve().parents[1]
 SHAPES = {"roku": ("Roku",)}
@@ -273,9 +273,14 @@ class Lane:
         with Image.open(io.BytesIO(raw)) as im:
             im.save(path)
 
+    alone = True        # the channel's own picture: no status bar or banner is in it
+
+    def read(self, picture):
+        return self.words(picture)
+
     def words(self, picture):
         done = run(self.ocr, picture, timeout=180)
-        return done.stdout.decode(errors="replace")
+        return reading.text(done.stdout.decode(errors="replace"))
 
     def settle(self, expect, wait):
         """Frames until two match and `expect` is on them, or the time is up. -> (picture, words, moving)"""

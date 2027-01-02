@@ -36,7 +36,7 @@ import layout  # noqa: E402
 import purpose  # noqa: E402
 import roster  # noqa: E402
 import screens  # noqa: E402
-from shots import store, verify  # noqa: E402
+from shots import cover, store, verify  # noqa: E402
 
 FIX_LIST = "docs/fix-list.json"
 READER = "opus"
@@ -83,10 +83,10 @@ def published(root):
     out, folder = {}, screens.base() / "published"
     for row in json.loads(listed.stdout)["pairs"].values():
         if row.get("file") and row.get("key"):
-            out[row["surface"], row["shape"], row["key"].split(".")[0]] = (head, row["file"], system(row))
+            out[row["surface"], row["shape"], row["key"].split(".")[0]] = (head, row["file"], system(row), covers(row))
 
     def fetch(found):
-        at, name, _ = found
+        at, name = found[:2]
         kept = folder / f"{at[:12]}-{hashlib.sha256(name.encode()).hexdigest()[:16]}{Path(name).suffix}"
         if not kept.is_file():
             got = git("show", f"{at}:{name}")
@@ -95,7 +95,7 @@ def published(root):
             folder.mkdir(parents=True, exist_ok=True)
             kept.write_bytes(got.stdout)
         return str(kept)
-    return {key: drawn(lambda found=found: fetch(found), found[2]) for key, found in out.items()}
+    return {key: drawn(lambda found=found: fetch(found), found[2], found[3]) for key, found in out.items()}
 
 
 def system(row):
@@ -104,14 +104,19 @@ def system(row):
     return found[1] if found else None
 
 
-def drawn(get, by):
-    get.system = by
+def drawn(get, by, boxes=()):
+    get.system, get.boxes = by, boxes
     return get
+
+
+def covers(row):
+    """The boxes painted over a real device's picture."""
+    return [tuple(b) for b in (row.get("covered") or {}).get("boxes", ())]
 
 
 def kept(folder):
     """{(screen, device, mark): a file} of a set on this computer."""
-    return {(row["surface"], row["shape"], row["key"].split(".")[0]): drawn(lambda path=folder / row["file"]: str(path), system(row))
+    return {(row["surface"], row["shape"], row["key"].split(".")[0]): drawn(lambda path=folder / row["file"]: str(path), system(row), covers(row))
             for row in store.Set(folder).manifest["pairs"].values()
             if row.get("file") and row.get("key") and (folder / row["file"]).is_file()}
 
@@ -124,6 +129,20 @@ def sources(root, app):
         if row["app"] == app and row.get("path") and path.is_file() and purpose.digest(path) == row["picture"]:
             filed[row["surface"], row["shape"], row["look"]] = drawn(lambda path=path: str(path), None)
     return published(root), local, filed
+
+
+def level(before, after, boxes, folder):
+    """(before, after) with the same covers on both, so that a cover is never a change. boxes: (before's, after's)."""
+    if not before or not after or sorted(boxes[0]) == sorted(boxes[1]):
+        return before, after
+    folder.mkdir(parents=True, exist_ok=True)
+    union = sorted(set(boxes[0]) | set(boxes[1]))
+    return tuple(str(cover.paint(path, union, folder / f"{purpose.digest(path)[:16]}-{purpose.digest(other)[:16]}.png"))
+                 for path, other in ((before, after), (after, before)))
+
+
+def boxes_of(order, key, path):
+    return next((source[key].boxes for source in order if key in source and source[key]() == path), ())
 
 
 ANY = object()
@@ -164,6 +183,8 @@ def changed_pairs(root, app, base_sha, sha, files=None):
         earlier = find((same, public, local, filed), was_at, by) if old else None
         # There is a picture from before, but another system's fonts drew it: comparing the two would find what nobody changed.
         other = bool(old and after and not earlier and was_at not in tried and find((public, local, filed), was_at))
+        boxes = (boxes_of((same, public, local, filed), was_at, earlier), boxes_of((local, filed, public), (*key, p["look"]), after))
+        earlier, after = level(earlier, after, boxes, store.home() / app / "level")
         out[key] = {**p, "new": old is None, "after": after, "before": earlier, "elsewhere": other}
     return pairs, was, out
 
