@@ -951,7 +951,7 @@ class DeviceLane(Native):
 
     # A bench iPhone or iPad is turned from here and left as it was found. What it was is written down first, so that a run
     # that died is put right by the next one. The owner's phone is never turned.
-    found = now = ""
+    lay = now = ""       # how it was found and how it is now; `found` is a television's power and the Duo's processes
 
     def turned_file(self):
         return store.home() / f"turned-{self.device}.json"
@@ -959,32 +959,32 @@ class DeviceLane(Native):
     def find_turn(self):
         if getattr(self, "personal", False) or self.platform not in ("ios", "ipados"):
             return
-        self.found = self.now = self.ad.orientation(self.udid)
+        self.lay = self.now = self.ad.orientation(self.udid)
         left = self.turned_file()
         if left.is_file():      # a run that died left it turned: what it had found is what it goes back to
             with contextlib.suppress(OSError, ValueError, KeyError):
-                self.found = json.loads(left.read_text())["found"]
+                self.lay = json.loads(left.read_text())["found"]
 
     def turn_for(self, shape):
         """Turn the device the shape's way. A device that cannot say how it is turned is left as it lies."""
         to = "landscapeLeft" if shape.endswith("sideways") else "portrait"
-        if not self.found or self.now.startswith(to[:8]):
+        if not self.lay or self.now.startswith(to[:8]):
             return
         left = self.turned_file()
         if not left.is_file():
             left.parent.mkdir(parents=True, exist_ok=True)
-            left.write_text(json.dumps({"found": self.found}))
+            left.write_text(json.dumps({"found": self.lay}))
         if not self.ad.turn(self.udid, to):
             raise Stuck(f"{self.device} would not turn to {to}")
         self.now = to
 
     def turn_back(self):
-        if not self.found or not self.turned_file().is_file():
+        if not self.lay or not self.turned_file().is_file():
             return
-        if self.ad.turn(self.udid, self.found):
+        if self.ad.turn(self.udid, self.lay):
             self.turned_file().unlink(missing_ok=True)
         else:
-            print(f"{self.device}: NOT PUT BACK: it is still turned, and was {self.found}", flush=True)
+            print(f"{self.device}: NOT PUT BACK: it is still turned, and was {self.lay}", flush=True)
 
     def ready(self, entry):
         if getattr(self.ad, "locked", lambda _: False)(self.udid):
@@ -1111,7 +1111,7 @@ class PadLane(DeviceLane):
 
     def takes(self, shape):
         """An app fills the screen as the iPad lies. One that can be turned from here takes both ways."""
-        if self.found or not self.held or self.held.startswith("landscape") == shape.endswith("sideways"):
+        if self.lay or not self.held or self.held.startswith("landscape") == shape.endswith("sideways"):
             return None
         how = "sideways" if self.held.startswith("landscape") else "upright"
         return f"the iPad is lying {how}; turn it to take this one"

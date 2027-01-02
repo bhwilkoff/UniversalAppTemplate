@@ -30,6 +30,11 @@ def home():
     return Path(os.environ.get("SHOTS_HOME") or Path.home() / ".humanshaped" / "shots")
 
 
+def venv():
+    """The Python that `shots.py setup` gave Pillow."""
+    return home() / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
 def slug(surface):
     name = re.sub(r"[^A-Za-z0-9]+", "-", surface).strip("-")[:48] or "screen"
     return f"{name}-{hashlib.sha256(surface.encode()).hexdigest()[:6]}"
