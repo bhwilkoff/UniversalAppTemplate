@@ -51,8 +51,8 @@ only as far as needed to see the bug.
 - Every capture through `capture_fresh()`. Power state asked, never
   inferred from pixels. Readable-but-wrong-app is a failure.
 - Android: debug build, quoted extras.
-- Teardown is a step with an assertion; restore power state, volume, and
-  local processes (`tools/dev_cleanup.sh`).
+- Teardown is a step with an assertion; restore volume and local processes,
+  and never put an Apple TV to sleep (`tools/dev_cleanup.sh`).
 
 ## Judging the result (section 9)
 

@@ -20,7 +20,7 @@ Every function here exists because the obvious one-liner lied at least once:
   * Launch env is JSON (`-e '{"K":"V"}'`); the KEY=VALUE form fails with
     NSCocoaErrorDomain 3840.
 
-    python3 tools/apple_device.py teardown --device atv   # leave it as found
+    python3 tools/apple_device.py teardown --device atv   # stop the app; power is never touched
     python3 tools/apple_device.py power --device atv      # On / Off / unknown
     python3 tools/apple_device.py processes --device ipad
 """
@@ -29,6 +29,7 @@ import json
 import os
 import plistlib
 import re
+import select
 import subprocess
 import sys
 import time
@@ -196,6 +197,42 @@ def reboot(udid, timeout=120):
 
 # ── pyatv (Apple TV power + remote) ──────────────────────────────────────────
 
+# The remote held open for a whole run, run by the python beside atvremote: one key name per line in, "ok" or
+# "err <why>" per line out. It lives here so that a copy of this file can never arrive without it.
+PRESS_HELPER = """
+import asyncio, sys
+import pyatv
+from pyatv.const import Protocol
+from pyatv.storage.file_storage import FileStorage
+
+async def main(address, ident):
+    loop = asyncio.get_event_loop()
+    storage = FileStorage.default_storage(loop)
+    await storage.load()
+    confs = await pyatv.scan(loop, identifier=ident, hosts=[address] if address else None, timeout=8, storage=storage)
+    if not confs:
+        print("err no device", flush=True)
+        return 1
+    atv = await pyatv.connect(confs[0], loop, protocol=Protocol.Companion, storage=storage)
+    print("ready", flush=True)
+    reader = asyncio.StreamReader()
+    await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
+    try:
+        while True:
+            key = (await reader.readline()).decode().strip()
+            if not key:
+                return 0
+            try:
+                await getattr(atv.remote_control, key)()
+                print("ok", flush=True)
+            except Exception as e:
+                print("err", e, flush=True)
+    finally:
+        atv.close()
+
+sys.exit(asyncio.run(main(sys.argv[1], sys.argv[2])))
+"""
+
 class ATV:
     """The Companion-protocol side of one Apple TV. `entry` is a bench entry; a TV
     with no address/pyatv_id has no remote and no power control, and every method
@@ -259,15 +296,55 @@ class ATV:
         return False
 
     def press(self, key):
-        """One remote press, WARMED with power_state on the same connection. Refuses
-        to press into a sleeping TV (the press would be lost, the frame would lie).
-        Presses do NOT reset the TV's sleep timer."""
+        """One remote press on a connection held open for the run. A one-shot `atvremote ... select` opens a
+        fresh connection per press, and about a third of those presses arrived with a phase missing or not at
+        all (a tvOS release pass, December 2026: 11 of 30 one-shot, 30 of 30 held), which an app cannot act on.
+        Refuses to press into a sleeping TV (the press would be lost, the frame would lie). Presses do NOT
+        reset the TV's sleep timer."""
         if not self.available:
             return False, self.why_unavailable()
         if self.power_state() != "on":
             return False, "TV is not on — press refused"
-        r = self._run("power_state", key, timeout=40)
-        return r.returncode == 0, (r.stderr or r.stdout).strip()[-160:]
+        return self._helper_press(key)
+
+    def _helper_answer(self, timeout=40):
+        """The helper's next line, or "" when it has ended or said nothing in time."""
+        ready, _, _ = select.select([self._helper.stdout], [], [], timeout)
+        return self._helper.stdout.readline().strip() if ready else ""
+
+    def _helper_press(self, key):
+        try:
+            if getattr(self, "_helper", None) is None or self._helper.poll() is not None:
+                self._helper = subprocess.Popen(
+                    [str(app_config.PYATV.with_name("python")), "-c", PRESS_HELPER,
+                     self.entry.get("address") or "", self.entry["pyatv_id"]],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                first = self._helper_answer()
+                if first != "ready":
+                    self.close()
+                    return False, f"press helper did not connect: {first or 'no answer'}"
+            self._helper.stdin.write(key + "\n")
+            self._helper.stdin.flush()
+            answer = self._helper_answer()
+        except OSError as e:
+            self.close()
+            return False, f"press helper died: {e}"
+        if not answer:          # a late answer would be read as the next press's, so this connection is done
+            self.close()
+        return answer == "ok", answer or "press helper gave no answer"
+
+    def close(self):
+        """End the held connection. The helper also ends by itself when this process does."""
+        helper, self._helper = getattr(self, "_helper", None), None
+        if helper is None:
+            return
+        try:
+            helper.stdin.close()
+            helper.wait(timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            helper.kill()
+            helper.wait()
+        helper.stdout.close()
 
     def launch_app(self, bundle):
         """Bring an ALREADY-RUNNING app to the foreground without relaunching it —
@@ -277,15 +354,6 @@ class ATV:
             return False
         r = self._run(f"launch_app={bundle}", timeout=40)
         return r.returncode == 0
-
-    def turn_off_verified(self, settle=4):
-        """Power off and READ IT BACK. (ok, state)."""
-        if not self.available:
-            return False, self.why_unavailable()
-        self._run("turn_off", timeout=40)
-        time.sleep(settle)
-        state = self.power_state()
-        return state == "off", state or "unknown"
 
 
 # ── a launch that survives the bench's known failure modes ───────────────────
@@ -392,24 +460,17 @@ def launch_guarded(entry, bundle, env, outdir, settle=6, executable=None,
 # ── leave-as-found ───────────────────────────────────────────────────────────
 
 def teardown(entry, found_power=None, executable=None):
-    """Put the device back as it was found. Returns (ok, lines).
+    """Terminate the app and verify from the device. Returns (ok, lines).
 
-    Terminates the app and verifies from the device; for an Apple TV that was OFF
-    when the run found it (found_power == "off"), powers it back off and reads the
-    state back. A TV that was already on is left on — someone may be using it.
-    A teardown is a STEP with an assertion, not an intention: a harness that touches
-    someone's living room cleans up or reports that it could not."""
+    Power is never touched (owner: never sleep a test device): a TV woken for a run stays on. `found_power`
+    is accepted so callers can go on passing what they found. A teardown is a STEP with an assertion, not an
+    intention: a harness that touches someone's living room cleans up or reports that it could not."""
     lines, ok = [], True
     udid = entry.get("udid")
     if udid:
         t_ok, detail = terminate_verified(udid, executable)
         lines.append(f"app: {detail}")
         ok &= t_ok
-    if entry.get("platform") == "tvos" and found_power == "off":
-        atv = ATV(entry)
-        p_ok, state = atv.turn_off_verified()
-        lines.append(f"power: {state}" + ("" if p_ok else " — did NOT power off; check it by hand"))
-        ok &= p_ok
     return ok, lines
 
 
@@ -450,12 +511,9 @@ def frame_is_home_screen(png, ocr_bin=None):
 def _main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=["teardown", "power", "wake", "processes", "off"])
+    ap.add_argument("action", choices=["teardown", "power", "wake", "processes"])
     ap.add_argument("--device", required=True, help="bench name (or raw UDID)")
     ap.add_argument("--owner-ok", action="store_true")
-    ap.add_argument("--power-off", action="store_true",
-                    help="teardown: also power an Apple TV off (default: only if "
-                         "--found-off)")
     a = ap.parse_args()
     e = bench.require(a.device, allow_owner=a.owner_ok, app_only_ok=a.action in ("teardown", "processes"))
     if a.action == "power":
@@ -463,14 +521,10 @@ def _main():
         return 0
     if a.action == "wake":
         return 0 if ATV(e).wake() else 1
-    if a.action == "off":
-        ok, st = ATV(e).turn_off_verified()
-        print(f"power now: {st}")
-        return 0 if ok else 1
     if a.action == "processes":
         print(app_pids(e["udid"]))
         return 0
-    ok, lines = teardown(e, found_power="off" if a.power_off else None)
+    ok, lines = teardown(e)
     for l in lines:
         print(f"  {l}")
     return 0 if ok else 1

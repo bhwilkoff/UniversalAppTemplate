@@ -1412,7 +1412,10 @@ class TvLane(DeviceLane):
                     installed.clear(self.device, self.build)
                 print(f"{self.device}: {said}")
             if self.found == "off":
-                print(f"{self.device}: power now {self.atv.turn_off_verified()[1]}")
+                # Said here, not in the app's tools/apple_device.py, which never powers a test device off.
+                self.atv._run("turn_off", timeout=40)
+                time.sleep(4)
+                print(f"{self.device}: power now {self.atv.power_state() or 'unknown'}")
         finally:
             if getattr(self, "lease", None):
                 self.lease.__exit__(None, None, None)

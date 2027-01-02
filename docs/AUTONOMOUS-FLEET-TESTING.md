@@ -402,10 +402,10 @@ A bench lives in somebody's home. Every run follows the same manners, and
 each one is a step with an assertion, not an intention.
 
 - **Teardown is verified by the device.** The runners terminate the app by
-  pid, then ask the device whether the process is gone, then restore the
-  power state they found and read it back (`apple_device.teardown()`,
-  `tools/atv_teardown.sh`, `pidof` on Android). The Apple TV, iPhone and
-  Android reports all grade it as `left_as_found`. `--leave-running` exists for the rare run that needs
+  pid, then ask the device whether the process is gone
+  (`apple_device.teardown()`, `tools/atv_teardown.sh`, `pidof` on Android).
+  Power is never touched: an Apple TV woken for a run stays on. The Apple TV,
+  iPhone and Android reports all grade it as `left_as_found`. `--leave-running` exists for the rare run that needs
   it.
 - **Doors are muted and time-bounded.** An audible run is opt-in
   (`--audible`), and you ask the owner first. A player-level mute can also
