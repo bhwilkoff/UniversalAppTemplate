@@ -27,6 +27,9 @@ ALIKE = str.maketrans({"\u2014": "-", "\u2013": "-", "\u2019": "'", "\u2018": "'
 # and a television have none.
 STATUS = {"iPhone": ((0, 0, 1, .07),), "Android phone": ((0, 0, 1, .07),), "Android tablet": ((0, 0, 1, .04),),
           "iPad": ((0, 0, 1, .03),), "iPad sideways": ((0, 0, 1, .03),)}
+# Where the bar was measured, its depth in pixels: on the iPhone 12 the clock ends at 95 and the app starts at 141, so a deeper
+# strip cut the tops off its buttons (seven pictures, January 1, 2027).
+BAR = {(1170, 2532): 140}
 # The Duo's clock, battery, and signal stand in a column at the top right, and what is playing shows beside and above them:
 # (left edge, how far down it reaches at least, and with no clock read). Measured on 95 pictures of the real phone open and
 # the simulator's closed (January 1, 2027): the column can stand a tenth of the screen lower than usual.
@@ -70,7 +73,8 @@ def holds(known, line):
 def status(size, shape, pieces=()):
     wide, high = size
     if shape not in DUO:
-        return [(int(x * wide), int(y * high), int(w * wide), int(h * high), "strip") for x, y, w, h in STATUS.get(shape, ())]
+        return [(int(x * wide), int(y * high), int(w * wide), BAR.get((wide, high), int(h * high)), "strip")
+                for x, y, w, h in STATUS.get(shape, ())]
     left, least, unread = DUO[shape]
     clocks = [(y + h) / high + UNDER for text, (x, y, w, h), _ in pieces
               if CLOCK.match(text.strip()) and x >= left * wide and y < unread * high]
@@ -153,6 +157,7 @@ def find(read, size, shape, public, alone=False, invented=False, drawn=()):
         unknown |= {id(block[i]) for i in names(block, known)}
     for piece in pieces:
         text, (x, y, w, h), sure = piece
+        letters = re.search(r"[^\W\d_]{2}", text)
         place = y < down_to and x + w > right_of            # where the system can draw over the app
         trusted = invented and not place or place and among(piece, drawn)
         if any(not says(known, c) for c in CONTACT.findall(text)):
@@ -163,9 +168,9 @@ def find(read, size, shape, public, alone=False, invented=False, drawn=()):
             why = "name"
         elif any(not says(known, c) for c in HANDLE.findall(text)):
             why = "contact"
-        elif place and re.search(r"[^\W\d_]{2}", text) and not holds(known, text):
+        elif place and letters and not holds(known, text):
             why = "banner"
-        elif sure < SURE:
+        elif sure < SURE and (letters or not invented):     # a button's dots, read as a doubtful word, are no message
             why = "unread"
         else:
             continue

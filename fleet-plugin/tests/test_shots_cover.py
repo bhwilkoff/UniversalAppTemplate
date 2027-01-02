@@ -44,8 +44,8 @@ class Found(unittest.TestCase):
     # IF RED (3): stop the bench lanes; somebody else's words would be published
     # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif id(piece) in unknown:` -> `        elif False:`
     # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        if any(not says(known, c) for c in CONTACT.findall(text)):` -> `        if False:`
-    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif place and re.search(r"[^\W\d_]{2}", text) and not holds(known, text):` -> `        elif False:`
-    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif sure < SURE:` -> `        elif False:`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif place and letters and not holds(known, text):` -> `        elif False:`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif sure < SURE and (letters or not invented):     # a button's dots, read as a doubtful word, are no message` -> `        elif False:`
     def test_what_is_not_the_apps_is_covered(self):
         self.assertEqual(reasons(("Agnes Moorehead", 50, 900), ("Ann Lee", 50, 1000), ("call 303-555-0142", 50, 1100),
                                  ("are you coming", 50, 100), ("Question 3 of 10", 500, 100), ("Libr?ry", 50, 1300, 0.3)),
@@ -117,6 +117,17 @@ class Found(unittest.TestCase):
         for shape in ("iPhone", "iPad", "Duo closed", "Duo open", "Android phone"):
             self.assertEqual(reasons(*banner, ("agnes@example.com", 50, 1800), shape=shape, invented=True), ["banner", "contact", "name"], shape)
             self.assertIn("strip", [b[4] for b in cover.find(read_of(("9:41", 50, 20)), SIZE, shape, APP, invented=True)])
+
+    # MEASURES (feature): at the top of an iPhone 12 the clock is covered, and the app's round buttons under it are whole, the
+    #   dots on one of them too
+    # IF RED (3): stop the iPhone lane; the clock is published, or every screen has its buttons cut off
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `BAR = {(1170, 2532): 140}` -> `BAR = {}`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `BAR = {(1170, 2532): 140}` -> `BAR = {(1170, 2532): 90}`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif sure < SURE and (letters or not invented):     # a button's dots, read as a doubtful word, are no message` -> `        elif sure < SURE:`
+    def test_the_bar_ends_where_the_app_starts(self):
+        found = cover.find(read_of(("5:25", 108, 55), ("\u2022\u2022\u2022", 1024, 200, 0.3)), (1170, 2532), "iPhone", APP, invented=True)
+        self.assertEqual([b[4] for b in found], ["strip"])
+        self.assertTrue(95 < found[0][3] < 141, found[0])
 
     # MEASURES (function): a line that leaves and returns with its screen is the app's. A banner that is gone, one sent again,
     #   one that stays on every screen, and a line no other screen was opened beside are not
