@@ -97,6 +97,44 @@ class OneSlot(Mac):
             self.assertEqual(self.d.build(["true"], wait=0), 75)
         self.assertEqual(json.loads((self.leases / "mac-heavy.json").read_text())["owner"], "other-app")
 
+    def ticket(self, rank, pid, at=1.0, owner="pictures"):
+        """Somebody else's place in line for the build slot."""
+        (self.leases / "queue").mkdir(parents=True, exist_ok=True)
+        (self.leases / "queue" / f"{pid}.json").write_text(json.dumps(
+            {"pid": pid, "rank": rank, "at": at, "owner": owner, "task": "waiting"}))
+
+    # MEASURES (function): while a picture build waits, no other build or check takes the free slot
+    # IF RED (2): fix it; somebody waits through every preflight on the Mac to see one picture
+    # SEEN RED: fleet-plugin/scripts/mac/devlease.py: `            ahead = _before_me() if dev == SLOT and not held else []` -> `            ahead = []`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_resources.py -k test_a_picture_build_goes_first
+    def test_a_picture_build_goes_first(self):
+        self.ticket(self.d.PICTURE, os.getppid())
+        ok, holder = self.d.try_lease(self.d.SLOT, "preflight")
+        self.assertFalse(ok)
+        self.assertIn("a picture build", holder)
+
+    # MEASURES (function): a picture build passes a check that has waited longer
+    # IF RED (2): fix it; pictures wait behind every check already in line
+    # SEEN RED: fleet-plugin/scripts/mac/devlease.py: `    return sorted(line, key=lambda t: (t["rank"], t["at"]))` -> `    return sorted(line, key=lambda t: t["at"])`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_resources.py -k test_a_picture_build_passes_an_older_check
+    def test_a_picture_build_passes_an_older_check(self):
+        self.ticket(self.d.OTHER, os.getppid(), owner="an-app")
+        with self.d.in_line(self.d.PICTURE, "pictures"):
+            ok, holder = self.d.try_lease(self.d.SLOT, "build")
+        self.addCleanup(self.d.release, self.d.SLOT)
+        self.assertTrue(ok, holder)
+
+    # MEASURES (function): a build that waits says its place in line
+    # IF RED (1): fix it; a waiting session cannot tell whether it is next or fifth
+    # SEEN RED: fleet-plugin/scripts/mac/devlease.py: `                print(f"waiting up to {wait:g} s for room to build, {said}: {why}", file=sys.stderr, flush=True)` -> `                pass`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_resources.py -k test_a_waiting_build_says_its_place
+    def test_a_waiting_build_says_its_place(self):
+        self.ticket(self.d.PICTURE, os.getppid())
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(self.d.build(["true"], wait=0.2), 75)
+        self.assertIn("place 2 of 2 in line", said.getvalue())
+
     # MEASURES (function): a build whose holder died does not keep the slot, and one that ended gives it back
     # IF RED (2): fix it; after one crash nothing could build on this Mac for 15 minutes
     # SEEN RED: fleet-plugin/scripts/mac/devlease.py: `if not _alive(d.get("pid")):` -> `if False:`

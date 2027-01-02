@@ -208,7 +208,7 @@ def source_copy(root, into, commit="HEAD"):
 
 def in_the_slot(root, command):
     """The build command, run through the Mac's one build slot (mac/devlease.py build): one at a time, and only with room."""
-    return [sys.executable, str(HERE.parent / "mac" / "devlease.py"), "build", "--minutes", "45", "--wait", "900", "--",
+    return [sys.executable, str(HERE.parent / "mac" / "devlease.py"), "build", "--picture", "--minutes", "45", "--wait", "900", "--",
             "bash", "-c", 'cd "$1" && shift && exec "$@" -jobs "${MAC_BUILD_JOBS:-2}"', "build", str(root), *command]
 
 
