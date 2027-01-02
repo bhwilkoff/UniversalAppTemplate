@@ -182,3 +182,7 @@ class Keyboard(unittest.TestCase):
             self.assertTrue(verify.KEYBOARD.search(said), said)
         for said in ("Space to think\nStart over", "Question 123 of 200", "Return to your shelf"):
             self.assertFalse(verify.KEYBOARD.search(said), said)
+
+
+if __name__ == "__main__":
+    unittest.main()
