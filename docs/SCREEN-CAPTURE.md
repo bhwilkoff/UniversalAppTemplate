@@ -222,6 +222,8 @@ published.
   picture are painted on both, so a cover is never read as a change, and the sheet says how many lines are covered.
   Measured on 350 simulator pictures of five apps, which hold nobody's data, so that every cover is wrong (January 1, 2027):
   the search put 840 covers on 219 of them and would have refused 32. By place, no cover stands outside a banner's place.
+  Then eight CentMemo screens were taken on the bench iPhone with no other picture to go by: all kept, and nothing covered but
+  the status bar. Of 104 made-up messages drawn over real frames of the iPhone, iPad, and Duo, none could be read afterward.
 - **A picture taken again that looks the same** keeps its file and gets the new date, so a merge does not call it older than
   the code.
 - **Labels are read apart** (`shots/reading.py`): a line is cut where two words are 0.6 of its height apart, and an empty line
