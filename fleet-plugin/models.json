@@ -26,10 +26,16 @@
     "redesign",
     "architect",
     "propose",
-    "come up with",
-    "decide"
+    "come up with"
   ],
   "design_followers": [
+    "new",
+    "some",
+    "my",
+    "your",
+    "their",
+    "another",
+    "better",
     "a",
     "an",
     "the",
@@ -51,6 +57,14 @@
     "redesign",
     "propose",
     "architect"
+  ],
+  "design_not_objects": [
+    "review", "reviews", "check", "audit", "critique", "pass", "findings", "notes", "doc", "docs", "document",
+    "rules", "system", "tokens", "token", "skill", "skills", "guard", "agent", "test", "tests", "fix", "patch",
+    "list", "summary", "count"
+  ],
+  "no_build_agents": [
+    "fleet:designer"
   ],
   "build_starts_refused": [
     "build",

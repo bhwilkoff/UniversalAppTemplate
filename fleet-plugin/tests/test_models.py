@@ -46,6 +46,18 @@ class Models(Case):
         self.assertIn("Rename the files (general-purpose on claude-opus-5)", r.stdout)
         self.assertNotIn("Plan the screen (", r.stdout)
 
+    # MEASURES (function): --check does not pass on no data, and counts a wrong job no stop recorded
+    # IF RED (2): fix before merging; "always" could be claimed with nothing looked at
+    # SEEN RED: fleet-plugin/scripts/models.py: `return 2` -> `return 0`
+    def test_check_does_not_pass_on_no_data(self):
+        r = self.run_models("report", "--days", "3650", "--check")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("Not checked", r.stdout)
+        path = self.transcript("a", "general-purpose", "claude-opus-5", "Rename the files")
+        path.write_text(path.read_text().replace("2027-01-01T00:00", "2099-01-01T00:00"))
+        r = self.run_models("report", "--days", "3650", "--check")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
     # MEASURES (function): a reply written as three lines is counted once
     # IF RED (2): fix before merging; every price share would be inflated
     # SEEN RED: fleet-plugin/scripts/models.py: `key = msg.get("id") or d.get("uuid")` -> `key = len(replies)`

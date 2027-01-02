@@ -386,16 +386,30 @@ class Jobs(Launch):
         self.assertIn("fleet:logs", self.brief("general-purpose", "Job: read logs", model="sonnet") or "")
         self.assertIn("fleet:designer", self.brief("Plan", "anything", model="sonnet") or "")
 
+    # MEASURES (function): the ways a design is asked for are caught, and an ordinary review or build is not refused
+    # IF RED (2): fix before merging; design would be done by Sonnet, or ordinary launches refused
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `text = re.sub(r"(?<![\w*_])(?:\*{1,3}|_{2})(?=\w)` -> `text = re.sub(r"(?!)`
+    def test_design_asks_as_people_write_them(self):
+        for ask in ("Design new onboarding", "Design and then build the picker", "**Design** the settings page",
+                    "I want you to design the share sheet", "Can you redesign our grid",
+                    "Decide how the cache should work"):
+            self.assertIn("fleet:designer", self.brief("fleet:reviewer", ask) or "", ask)
+        for fine in ("Review the diff and decide whether it can merge", "Then decide which findings are real",
+                     "Read the log, and propose a fix for each failure", "Design review: read PR 12 against DESIGN.md",
+                     "Build the picker. Decide which helper to reuse.", "Design a test that fails without the fix"):
+            self.assertIsNone(self.brief("fleet:reviewer", fine), fine)
+        self.assertIsNone(self.brief("fleet:reviewer", "Look.", title="Design review of the header"))
+
     # MEASURES (function): asking a building model for a design is refused, and talk about design is not
     # IF RED (2): fix before merging; design would be done on the building model, or ordinary briefs refused
-    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `[ \t]+(?:{followers}))\b", text` -> `)\b", text`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `[ \t]+(?:{followers}))\b",` -> `)\b",`
     def test_a_design_ask_goes_to_the_designer(self):
         for ask in ("Design a narrow per-app way to allow names", "Fix it. Then design how the cache works.",
                     "- Please redesign the grid"):
             self.assertIn("fleet:designer", self.brief("fleet:reviewer", ask) or "", ask)
         self.assertIsNone(self.brief("fleet:designer", "Design a narrow per-app way to allow names"))
         for fine in ("Load the design skills", "Read the design review findings", "Follow the designer's plan",
-                     "Decide nothing; list what the log says", "Design notes are in the folder"):
+                     "Decide nothing; list what the log says", "Design history is in the git log"):
             self.assertIsNone(self.brief("fleet:reviewer", fine), fine)
         self.assertIn("design", self.brief("fleet:reviewer", "Look.", title="Redesign the header") or "")
 
@@ -437,6 +451,27 @@ class Messages(Launch):
         self.assertIsNone(self.send("d1", "x", summary="Keep disk use down, no build needed"))
         self.assertIsNone(self.send("d1", self.ASK))
 
+    # MEASURES (function): a debugger can be told to push or merge its own fix
+    # IF RED (2): fix before merging; a fixed bug would sit on a branch
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if who["type"] in RULES.get("no_build_agents", []):` -> `if who["type"] in RULES.get("opus_agents", []):`
+    def test_a_debugger_may_be_told_to_push(self):
+        self.agent("b1", "fleet:debugger", "opus")
+        for summary in ("Push the fix", "Merge when green"):
+            self.assertIsNone(self.send("b1", "x", summary=summary), summary)
+
+    # MEASURES (function): a message that starts a stopped Opus or Fable agent again takes a place, and is refused past the limit
+    # IF RED (2): fix before merging; resumed agents would run beside the limit
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `    full = resume(data, who)` -> `    full = ""`
+    def test_a_resumed_agent_counts_against_the_limit(self):
+        folder = self.state / "agents"
+        self.agent("f1", "fleet:deep", "fable")
+        self.agent("f2", "fleet:deep", "fable")
+        for name in ("f1", "f2"):
+            (folder / f"{name}.json").write_text((folder / f"{name}.json").read_text().replace('"live": true', '"live": false'))
+        self.assertIsNone(self.send("f1", "go on"))
+        self.assertIsNone(self.send("f1", "and this too"))
+        self.assertIn("limit is 1", self.send("f2", "go on") or "")
+
 
 class Workflows(Launch):
     def run_workflow(self, script):
@@ -453,6 +488,15 @@ class Workflows(Launch):
         self.assertIsNone(self.run_workflow("await agent('x', {agentType: 'fleet:logs'})"))
         self.assertIn("Opus", self.run_workflow("await agent('do it', {model: 'opus'})") or "")
         self.assertIsNone(self.run_workflow("log('no agents')"))
+
+    # MEASURES (function): a comment names no model, and shorthand or spread options do
+    # IF RED (2): fix before merging; a workflow would run unnamed models, or an ordinary one be refused
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `|[{,]\s*(model|agentType)\s*(?=[,}])` -> ``
+    def test_a_comment_names_no_model_and_shorthand_does(self):
+        self.assertIn("name no model", self.run_workflow("// model: sonnet\n/* agentType: x */\nawait agent('do it')") or "")
+        for fine in ("const model = 'sonnet'; await agent('x', {model})", "await agent('x', {effort, model })",
+                     "await agent('x', {...options})", "await agent('see http://x', {model: 'sonnet'})"):
+            self.assertIsNone(self.run_workflow(fine), fine)
 
 
 class Running(Launch):
@@ -476,6 +520,14 @@ class Running(Launch):
     # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if fam in ("sonnet", "haiku") and agent_type in RULES.get("opus_agents", []):` -> `if False:`
     def test_a_designer_on_sonnet_is_stopped(self):
         self.assertIn("Sonnet", self.first_call("claude-sonnet-5", "fleet:designer") or "")
+
+    # MEASURES (function): a fleet agent found on a costlier model than its definition is stopped
+    # IF RED (2): fix before merging; a builder or a log reader could run on Fable unnoticed
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if fixed and fixed != "fable" and fam != "opus" and COST[fam] > COST[fixed]:` -> `if False:`
+    def test_a_fleet_agent_costlier_than_its_definition_is_stopped(self):
+        self.assertIn("Fable", self.first_call("claude-fable-5", "fleet:builder", agent="y1") or "")
+        self.assertIn("Sonnet", self.first_call("claude-sonnet-5", "fleet:logs", agent="y2") or "")
+        self.assertIsNone(self.first_call("claude-haiku-4-5", "fleet:builder", agent="y3"))
 
     # MEASURES (function): a second Fable that no launch claimed is stopped
     # IF RED (2): fix before merging; two Fable tasks would run at once

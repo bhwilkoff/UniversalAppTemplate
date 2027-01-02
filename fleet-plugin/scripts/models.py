@@ -202,6 +202,13 @@ def wrong(row: dict) -> str:
     return ""
 
 
+def on_this_version(row: dict) -> bool:
+    """A job this copy's rules held. A row no stop recorded has no version: its time says."""
+    if row["version"]:
+        return row["version"] == version()
+    return row["at"] >= Path(__file__).resolve().parent.parent.stat().st_mtime
+
+
 def waiting_share(found: list[dict]) -> float:
     total = sum(price(r["tokens"], r["model"]) for r in found)
     return 100 * sum(price(r["waited"], r["model"]) for r in found) / total if total else 0.0
@@ -241,6 +248,7 @@ def fixed_often(repos: set, days: int = 14) -> list[str]:
 
 
 def report(days: float) -> tuple[str, list]:
+    """(the report, the rows it read)."""
     found = scan(days)
     out = [f"Models, last {days:g} days: {len(found)} transcripts."]
     by = collections.Counter()
@@ -271,7 +279,7 @@ def report(days: float) -> tuple[str, list]:
     out += [f"  {n:4}  {guard}: {rule}" for (guard, rule), n in passed.most_common(10) if n]
     often = fixed_often({r["repo"] for r in found if r["repo"]})
     out += ["", f"Files fixed three times or more in 14 days: {len(often)}"] + [f"  {f}" for f in often[:20]]
-    return "\n".join(out), bad
+    return "\n".join(out), found
 
 
 def replay() -> str:
@@ -327,10 +335,17 @@ def main(argv=None) -> int:
     if a.what == "replay":
         print(replay())
         return 0
-    text, bad = report(a.days)
+    text, found = report(a.days)
     print(text)
-    current = [r for r, _ in bad if r["version"] == version()]
-    return 1 if a.check and current else 0
+    if not a.check:
+        return 0
+    jobs = [r for r in found if r["agent"] != "main" and on_this_version(r)]
+    failed = [r for r in jobs if wrong(r)]
+    if not jobs:
+        print(f"Not checked: no job has run on fleet {version()} in these days, so nothing is shown.")
+        return 2
+    print(f"Check: {len(failed)} of {len(jobs)} jobs on fleet {version()} ran on the wrong model.")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
