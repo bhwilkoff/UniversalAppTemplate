@@ -343,8 +343,12 @@ class Lane:
     def __enter__(self):
         self.out = Path(tempfile.mkdtemp(prefix=f"shots-android-{os.getpid()}-"))
         try:
-            self.apk = build(self.root, self.config, self.out / "apk")
-            proven(self.apk, self.config)
+            try:
+                self.apk = build(self.root, self.config, self.out / "apk")
+                proven(self.apk, self.config)
+            except Exception as err:
+                err.build = not getattr(err, "away", False)     # counted for this commit; an absent device never is
+                raise
             self.commit = built.checked(self.root, self.apk, "android", self.android.get("folder", "android"))
             if threading_main():
                 self.old_term = signal.signal(signal.SIGTERM, stopped)
