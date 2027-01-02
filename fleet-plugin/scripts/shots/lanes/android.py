@@ -226,7 +226,7 @@ def build(root, config, into=None):
     command = ["./gradlew", f":app:{task}", "--no-daemon", "--console=plain", *extra]
     env = dict(os.environ)
     if here:
-        command = [sys.executable, str(HERE.parent / "mac" / "devlease.py"), "build", "--minutes", "45", "--wait", "900", "--",
+        command = [sys.executable, str(HERE.parent / "mac" / "devlease.py"), "build", "--picture", "--minutes", "45", "--wait", "900", "--",
                    "bash", "-c", 'cd "$1" && shift && exec "$@"', "build", str(folder), *command]
         env.setdefault("ANDROID_HOME", str(Path.home() / "Library/Android/sdk"))
     with open(log, "w") as out:

@@ -45,6 +45,8 @@ more than two hours. Each tool had a limit of its own, and none knew about the o
   slot is what keeps repositories from building on top of each other.
 - **One slot,** the `mac-heavy` lease. `preflight.py`, the Mac runner, and
   `devlease.py build` all take it, and it is free again as soon as its holder ends or dies.
+- **Pictures go first.** Whoever waits for the slot stands in line and is told their place. A picture build
+  (`devlease.py build --picture`, which the screenshot lanes pass) is ahead of every waiting check and build.
 - **A build by hand goes through it:** `python3 tools/devlease.py build -- ./gradlew :app:lintRelease`.
   It waits up to 10 minutes for room, uses a quarter of the cores, starts no Kotlin daemon, ends after
   30 minutes (`--minutes`), and stops only what it started. Exit 75 means it never ran. The sizes are
