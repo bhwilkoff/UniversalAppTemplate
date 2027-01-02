@@ -35,17 +35,17 @@ def read_of(*lines):
     return reading.text("\n".join(said))
 
 
-def reasons(*lines, shape="iPad", size=SIZE, public=APP):
-    return sorted(b[4] for b in cover.find(read_of(*lines), size, shape, public) if b[4] != "strip")
+def reasons(*lines, shape="iPad", size=SIZE, public=APP, **lane):
+    return sorted(b[4] for b in cover.find(read_of(*lines), size, shape, public, **lane) if b[4] != "strip")
 
 
 class Found(unittest.TestCase):
     # MEASURES (function): a name, an address or number, a banner line, and an unsure line are covered, and the app's own are not
     # IF RED (3): stop the bench lanes; somebody else's words would be published
-    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        if id(piece) in unknown:` -> `        if False:`
-    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif any(not says(known, c) for c in CONTACT.findall(text)):` -> `        elif False:`
-    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif y < down_to * high and x + w > right_of * wide and re.search(r"[^\W\d_]{2}", text) and not says(known, text):` -> `        elif False:`
-    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif sure < SURE:` -> `        elif False:`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif id(piece) in unknown:` -> `        elif False:`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        if any(not says(known, c) for c in CONTACT.findall(text)):` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif place and letters and not holds(known, text):` -> `        elif False:`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif sure < SURE and (letters or not invented):     # a button's dots, read as a doubtful word, are no message` -> `        elif False:`
     def test_what_is_not_the_apps_is_covered(self):
         self.assertEqual(reasons(("Agnes Moorehead", 50, 900), ("Ann Lee", 50, 1000), ("call 303-555-0142", 50, 1100),
                                  ("are you coming", 50, 100), ("Question 3 of 10", 500, 100), ("Libr?ry", 50, 1300, 0.3)),
@@ -93,6 +93,64 @@ class Found(unittest.TestCase):
                          [True, False, True, True])
         closed = cover.status((1398, 2034), "Duo closed")[0]
         self.assertEqual((closed[0] <= 1200, closed[3] >= 450), (True, True))
+
+    # What a reader gave of five apps' own screens, which no search of their code finds: cut, joined, misread, and put together
+    # while the app ran.
+    OWN = (("Salmon Apricot Citron Pistachio", 50, 900), ("King Soop", 50, 1000), ("Jun 12 \u2022 Blue Pan Pizza Great meals", 50, 1100),
+           ("@anawhitf...", 50, 1200), ("On your bank s website, open Apple Card", 50, 1300), ("\u2022OU", 50, 1400, 0.3))
+
+    # MEASURES (feature): a build that can show only invented data keeps every line of its own, whatever the reader made of it,
+    #   and a build that could hold somebody's data is still covered by what its lines say
+    # IF RED (3): stop the bench lanes; either the app's own words are hidden and merges are held, or a name is published
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        trusted = invented and not place or place and among(piece, drawn)` -> `        trusted = place and among(piece, drawn)`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        trusted = invented and not place or place and among(piece, drawn)` -> `        trusted = not place`
+    def test_what_an_invented_build_draws_stays(self):
+        self.assertEqual(reasons(*self.OWN, invented=True), [])
+        self.assertEqual(reasons(*self.OWN), ["contact", "name", "name", "name", "name", "unread"])
+
+    # MEASURES (function): in an invented build too, a banner's lines, the strip, and an address a keyboard offers are covered
+    # IF RED (3): stop the bench lanes; the owner's messages would be published
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        trusted = invented and not place or place and among(piece, drawn)` -> `        trusted = invented`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        if any(not says(known, c) for c in CONTACT.findall(text)):` -> `        if False:`
+    def test_the_owners_things_are_covered_in_an_invented_build(self):
+        banner = (("Agnes Moorehead", 150, 120), ("are you coming tonight", 150, 180))
+        for shape in ("iPhone", "iPad", "Duo closed", "Duo open", "Android phone"):
+            self.assertEqual(reasons(*banner, ("agnes@example.com", 50, 1800), shape=shape, invented=True), ["banner", "contact", "name"], shape)
+            self.assertIn("strip", [b[4] for b in cover.find(read_of(("9:41", 50, 20)), SIZE, shape, APP, invented=True)])
+
+    # MEASURES (feature): at the top of an iPhone 12 the clock is covered, and the app's round buttons under it are whole, the
+    #   dots on one of them too
+    # IF RED (3): stop the iPhone lane; the clock is published, or every screen has its buttons cut off
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `BAR = {(1170, 2532): 140}` -> `BAR = {}`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `BAR = {(1170, 2532): 140}` -> `BAR = {(1170, 2532): 90}`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `        elif sure < SURE and (letters or not invented):     # a button's dots, read as a doubtful word, are no message` -> `        elif sure < SURE:`
+    def test_the_bar_ends_where_the_app_starts(self):
+        found = cover.find(read_of(("5:25", 108, 55), ("\u2022\u2022\u2022", 1024, 200, 0.3)), (1170, 2532), "iPhone", APP, invented=True)
+        self.assertEqual([b[4] for b in found], ["strip"])
+        self.assertTrue(95 < found[0][3] < 141, found[0])
+
+    # MEASURES (function): a line that leaves and returns with its screen is the app's. A banner that is gone, one sent again,
+    #   one that stays on every screen, and a line no other screen was opened beside are not
+    # IF RED (3): stop the bench lanes; a message would be taken for the app's own title
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `    if len(later) < 2 or not between:` -> `    if False:`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `    return [piece for piece in first if all(among(piece, look) for look in later)` -> `    return [piece for piece in first if any(among(piece, look) for look in later)`
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `            and sum(among(piece, other.pieces) for other in between) * 2 < len(between)]` -> `            ]`
+    def test_only_what_comes_and_goes_with_the_screen_is_the_apps(self):
+        title, gone, again, stays = ("Jun 12 \u2022 Every visit", 50, 90), ("Mom", 300, 90), ("running late", 300, 150), ("Pay rent", 600, 90)
+        looks = [read_of(title, gone, again, stays), read_of(("Jun 12 - Every visit", 52, 92), again, stays), read_of(title, stays)]
+        kept = cover.drawn(looks, [read_of(("Story", 50, 90), stays)])
+        self.assertEqual([p[0] for p in kept], [title[0]])
+        self.assertEqual((cover.drawn(looks, []), cover.drawn(looks[:2], [read_of()])), ([], []))
+        self.assertEqual(reasons(title, gone, invented=True, drawn=kept), ["banner"])
+
+    # MEASURES (function): a screen that did not turn with its picture is refused: its clock stands up the side, under no strip
+    # IF RED (3): stop the iPhone lane; the owner's clock and signal would be published
+    # SEEN RED: fleet-plugin/scripts/shots/cover.py: `    if on_its_side(pieces):` -> `    if False:`
+    def test_a_screen_on_its_side_is_unsafe(self):
+        lying = "\n".join(json.dumps({"text": t, "box": [x, 300, 40, 20 * len(t)], "words": [], "sure": 1.0})
+                          for t, x in (("9:41", 20), ("Settings", 200), ("Library", 400)))
+        with self.assertRaisesRegex(cover.Unsafe, "on its side"):
+            cover.find(reading.text(lying), (2532, 1170), "iPhone sideways", APP, invented=True)
 
     # MEASURES (function): words with no places cannot be covered, so the picture is not kept
     # IF RED (3): stop the bench lanes
@@ -178,6 +236,73 @@ class Painted(Case):
         self.assertIn("own words", str(self.applied(self.LINES, expect="Nothing says this")[0]))
 
 
+class Phone:
+    """A phone with a capture build that shows only invented data. A message lies over the first frame of Entry."""
+    real = invented = True
+    source, build = "iPhone 12, bench", "app.sing.shots"
+
+    def __init__(self, folder, wears_out=False):
+        self.folder, self.lines, self.opened, self.wears_out = folder, set(), [], wears_out
+
+    def take(self, surface, how, shape, expect):
+        if self.wears_out and len(self.opened) == 2:
+            err = RuntimeError("the phone takes no more")
+            err.over = True
+            raise err
+        lines = [(surface, 50, {"Entry": 1500, "Story": 1560}[surface]), ("Agnes Moorehead", 50, 1700)] + [("Tonight", 50, 700 + 80 * n) for n in range(8)]
+        lines += [("Jun 12 \u2022 Every visit", 50, 250)] if surface == "Entry" else []
+        lines += [("Mom", 50, 180)] if not self.opened else []
+        self.opened.append(surface)
+        image = Image.new("RGB", (1170, 2532), "white")
+        for text, x, y in lines:
+            image.paste("black", (x, y, x + 20 * len(text), y + 40))
+        path = self.folder / f"{len(self.opened)}.png"
+        image.save(path)
+        self.lines |= set(lines)
+        return path, self.read(path), [], False
+
+    def read(self, path):
+        with Image.open(path) as image:
+            return read_of(*[line for line in sorted(self.lines, key=lambda line: line[2]) if image.getpixel((line[1] + 2, line[2] + 5))[:3] == (0, 0, 0)])
+
+
+@unittest.skipUnless(Image, "Pillow is not installed")
+class LookedAtAgain(Case):
+    def run_with(self, phone, surfaces=("Entry", "Story")):
+        pairs = [{"surface": s, "shape": "iPhone", "look": "l", "where": "a.swift:1"} for s in surfaces]
+        config = {"app": {"apple": {}}, "routes": {s: {"ios": {"door": {}}, "expect": s} for s in surfaces}}
+        app = mock.Mock(folder=self.tmp / "set", config=config, pairs=pairs, files={}, public=lambda: "Tonight", key=lambda pair: "k")
+        set_, out = store.Set(app.folder), io.StringIO()
+        with contextlib.redirect_stdout(out), mock.patch.object(cover, "LASTS", 0), mock.patch.object(verify, "private_words", lambda: []), \
+                mock.patch.object(cli.routes, "route", lambda c, surface, shape: {"how": {}, "expect": surface}):
+            try:
+                cli.capture(app, set_, phone, pairs, "c", 10 ** 12, cli.collections.Counter())
+            except RuntimeError as err:
+                out.write(str(err))
+        return {row["surface"]: row for row in store.Set(app.folder).manifest["pairs"].values()}, out.getvalue()
+
+    # MEASURES (feature): a screen whose title the app puts together is looked at again beside another screen, and is kept whole,
+    #   with the message that lay over it the first time nowhere in it
+    # IF RED (3): stop the bench lanes; titles are hidden and merges held, or a message is published
+    # SEEN RED: fleet-plugin/scripts/shots.py: `                    drawn = cover.drawn([words, second[1], third[1]], others())` -> `                    drawn = []`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `                    Path(third[0]).replace(aside)` -> `                    pass`
+    def test_the_apps_title_stays_and_the_message_does_not(self):
+        rows, said = self.run_with(Phone(self.tmp))
+        self.assertIn("Every visit", rows["Entry"]["words"], said)
+        self.assertNotIn("Mom", rows["Entry"]["words"])
+        self.assertEqual([[b[4] for b in rows[s]["covered"]["boxes"]] for s in ("Entry", "Story")], [["strip"], ["strip"]])
+
+    # MEASURES (function): when the phone gives up before the second look, the screen is kept with what a banner could be covered
+    # IF RED (3): stop the bench lanes; the message would be published, or the run's pictures lost
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        keep(pair, aside, words, moving, took + time.time() - began, drawn)` -> `        pass`
+    def test_a_phone_that_gives_up_leaves_it_covered(self):
+        rows, said = self.run_with(Phone(self.tmp, wears_out=True))
+        self.assertIn("takes no more", said)
+        self.assertIn("Entry", rows, said)
+        self.assertEqual([b[1] for b in rows["Entry"]["covered"]["boxes"]], [0, 180, 250])
+        self.assertNotIn("Mom", rows["Entry"]["words"])
+
+
 @unittest.skipUnless(Image, "Pillow is not installed")
 class Stored(Case):
     # MEASURES (feature): a picture stored before covering is covered with no device, and one that cannot be is dropped
@@ -185,7 +310,7 @@ class Stored(Case):
     # SEEN RED: fleet-plugin/scripts/shots.py: `                stored.unlink(missing_ok=True)` -> `                pass`
     # SEEN RED: fleet-plugin/scripts/shots.py: `                row.update(screened=verify.COVERED, words=verify.flat(words), sha=store.digest(stored),` -> `                row.update(words=verify.flat(words), sha=store.digest(stored),`
     def test_stored_pictures_are_covered(self):
-        app = mock.Mock(folder=self.tmp / "set", public=lambda: "Library")
+        app = mock.Mock(folder=self.tmp / "set", config={"app": {}}, public=lambda: "Library")
         set_ = store.Set(app.folder)
         for name in ("good", "bad"):
             path = self.tmp / f"{name}.webp"
@@ -205,6 +330,33 @@ class Stored(Case):
         self.assertEqual((counts, kept["screened"], after.get("bad", "iPad").get("file")), ((1, 1), verify.COVERED, None))
         self.assertIsNone(verify.unpublishable(kept, app.folder / kept["file"]))
         self.assertEqual(len(list((app.folder / "p").rglob("*.webp"))), 1)
+
+
+    # MEASURES (function): a line where a banner comes stays in a stored picture when a simulator's picture of the screen has it,
+    #   or a real one that was covered, and one only an uncovered picture showed does not
+    # IF RED (2): fix it; every stored title the app puts together would be a bar
+    # SEEN RED: fleet-plugin/scripts/shots.py: `                     and (r.get("screened") == verify.COVERED or not verify.real_device(r.get("source") or "")))` -> `                     )`
+    # SEEN RED: fleet-plugin/scripts/shots.py: `public + "\\n" + proved(set_, row["surface"]), private,` -> `public, private,`
+    def test_what_another_picture_proved_stays(self):
+        app = mock.Mock(folder=self.tmp / "set", config={"app": {}}, public=lambda: "Library")
+        set_ = store.Set(app.folder)
+        path = self.tmp / "a.webp"
+        Image.new("RGB", SIZE, "white").save(path)
+        for shape, source, words, screened in (("iPhone", "GitHub, iPhone 17 Pro simulator, iOS 27.2", "Jun 12 \u2022 Every visit", 1),
+                                               ("Mac", "this Mac, macOS 27, bench", "3 of 9 done", verify.COVERED), ("iPad", "iPad, bench", "Mom", 1)):
+            set_.keep("Entry", shape, path, key="k", commit="c", source=source, build="b", size=list(SIZE), words=words, hashed=1,
+                      screened=screened, covered={"boxes": []} if screened == verify.COVERED else None)
+        lines = [("Library", 50, 600 + 80 * n) for n in range(12)] + [("Jun 12 - Every visit", 50, 90), ("3 of 9 done", 600, 90),
+                                                                      ("Mom", 50, 160)]
+        seen = []
+
+        def read(path):
+            seen.append(path)
+            return read_of(*lines[:14 if len(seen) > 1 else 15])
+        with mock.patch.object(cli, "with_pillow"), contextlib.redirect_stdout(io.StringIO()):
+            cli.rescreen(app, read)
+        boxes = store.Set(app.folder).get("Entry", "iPad")["covered"]["boxes"]
+        self.assertEqual([b[1] for b in boxes if b[4] != "strip"], [160])
 
 
 @unittest.skipUnless(Image, "Pillow is not installed")

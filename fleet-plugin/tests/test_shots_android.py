@@ -80,6 +80,20 @@ class Capture(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "not a capture build"):
                 android.proven(apk(self.tmp / "b.apk", real), CONFIG)
 
+    # MEASURES (function): a build is taken to show only invented data when the real server's addresses were looked for and are
+    #   not in it, those the app names for its other platforms too
+    # IF RED (3): stop the Android lanes; a person's real data would be published uncovered
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        return bool(never) and not any(` -> `        return not any(`
+    # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `    never = apps["android"].get("never_built") or [word for made in apps.values() for word in made.get("never_built", [])]` -> `    never = apps["android"].get("never_built") or ["no such address"]`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_shots_android.py -k test_invented_only_when_looked_for
+    def test_invented_only_when_looked_for(self):
+        made = self.tmp / "a.apk"
+        apk(made, "com.sam.sing.shots")
+        with zipfile.ZipFile(made, "a") as z:
+            z.writestr("classes.dex", "https://api.sing.app")
+        for others, want in (({}, False), ({"apple": {"never_built": ["api.sing.app"]}}, False), ({"apple": {"never_built": ["db.sing.app"]}}, True)):
+            self.assertEqual(android.invented(made, {"app": {"android": {}, **others}}), want, others)
+
     # MEASURES (function): a status bar or another app cannot make a screen pass as the right one
     # IF RED (2): fix the word reader before any Android picture is published
     # SEEN RED: fleet-plugin/scripts/shots/lanes/android.py: `        if node.get("package") == package:` -> `        if True:`

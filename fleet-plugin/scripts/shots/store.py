@@ -191,14 +191,16 @@ class Set:
             self.save()
 
     def moved(self, surface, shape, key, commit, now=None, screened=None, covered=None):
-        """The new picture matched the old: the old file stays, and only its key moves. False, and nothing is changed, when
-        the file is no longer the one the row was written for."""
+        """The new picture matched the old: the old file stays, and only its key moves, and its date, which says when this was
+        last seen to be the screen (a merge refuses a picture older than the code). False, and nothing is changed, when the
+        file is no longer the one the row was written for."""
         with self.lock():
             self.save()
             row = self.get(surface, shape)
             if not self.intact(row):
                 return False
             row.update(key=key, commit=commit, checked=now or time.time(), sha=digest(self.folder / row["file"]))     # checked: so that publish keeps this row
+            os.utime(self.folder / row["file"], (row["checked"], row["checked"]))
             for gone in ("try", "bench", "suspect"):
                 row.pop(gone, None)
             if screened is not None:

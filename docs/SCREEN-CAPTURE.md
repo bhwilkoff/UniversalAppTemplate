@@ -197,17 +197,35 @@ published.
 - **A real device retakes a simulator's picture once,** on the iPhone, iPad, and Duo.
 - **Tries are counted apart.** What a real device refuses is kept under `bench` in the manifest and takes none of the three
   tries a simulator has. Screens that can show another person are left to simulators before anything opens.
-- **A real device's picture is covered before it is stored** (`shots/cover.py`). The status bar is painted over, and on the
-  Duo its column at the top right, where the clock and what is playing stand. So is each name, address, number, or handle the
-  app's own words do not hold, a line where a banner comes, and text read with little confidence. The box is filled with the
-  color at its edge and a bar stands for the line; nothing is blurred. The covered picture is read again, and it is deleted,
-  with the frame, when it still holds any of that, when more than a quarter of its lines or a tenth of its area is covered,
-  or when the screen's own words are gone. Publishing takes only the file that was proven. A television's picture is still
-  looked at by a person, and a Windows PC's names are still refused. `shots.py rescreen` covers the pictures stored before.
-  When a change is judged, the boxes of either picture are painted on both, so a cover is never read as a change, and the
-  sheet says how many lines are covered.
-  Measured on Ear Drama's 44 real pictures (January 1, 2027): 37 covered and kept, 7 refused for more than a tenth or a
-  quarter covered, nearly all pages of a catalog script, which the app's source does not hold (step 5B).
+- **A real device's picture is covered before it is stored** (`shots/cover.py`). Who drew a line is decided by where it
+  stands and how the build was made, never by looking for it in the app's code: a reader cuts, joins, and misreads words, and
+  an app puts lines together while it runs, so that search hid the app's own words three times over (#215, #220).
+  - **Always covered:** the status bar, and on the Duo its column at the top right, where the clock and what is playing stand.
+    So is an email address, a phone number, or a street address the app does not hold, wherever it stands: a keyboard is the
+    system's, and offers the owner's own.
+  - **Where a banner comes** (`BANNER`, the top of a phone or tablet), a line stays when the app's words hold it, or a
+    simulator's or a covered picture of the same screen does, where it stood lower. Any other is looked at again: other screens are opened, then this one twice, 8
+    seconds apart. What left and came back with its screen is the app's. A message is gone by then, one sent again is gone by
+    the third look, and one that stays until it is answered is on the other screens too. What cannot be told is covered.
+  - **Everywhere else nothing is covered,** when the build is `invented`: the lane proved that it holds none of the real
+    server's addresses (`never_built`), and a copy for a device or this Mac is signed with no right to anything of the owner's.
+    Apple builds always are. An Android build is when its APK holds none of the addresses the app names for any platform, so
+    name them. A Roku channel is when it says `no_people`, and what its viewer saved on that Roku (a playlist's name) then
+    shows. Any other build is covered by what its lines say: names, handles, and text read with little confidence.
+
+  The box is filled with the color at its edge and a bar stands for the line; nothing is blurred. The covered picture is read
+  again, and it is deleted, with the frame, when it still holds any of that, when more than a quarter of its lines or a tenth
+  of its area is covered, when the screen's own words are gone, or when its words stand on end (a screen that did not turn
+  with its picture, whose clock is then up the side). Publishing takes only the file that was proven. A television's picture
+  is still looked at by a person, and a Windows PC's names are still refused. `shots.py rescreen` covers the pictures stored
+  before, and covers what a banner could be, because it cannot look again. When a change is judged, the boxes of either
+  picture are painted on both, so a cover is never read as a change, and the sheet says how many lines are covered.
+  Measured on 350 simulator pictures of five apps, which hold nobody's data, so that every cover is wrong (January 1, 2027):
+  the search put 840 covers on 219 of them and would have refused 32. By place, no cover stands outside a banner's place.
+  Then eight CentMemo screens were taken on the bench iPhone with no other picture to go by: all kept, and nothing covered but
+  the status bar. Of 104 made-up messages drawn over real frames of the iPhone, iPad, and Duo, none could be read afterward.
+- **A picture taken again that looks the same** keeps its file and gets the new date, so a merge does not call it older than
+  the code.
 - **Labels are read apart** (`shots/reading.py`): a line is cut where two words are 0.6 of its height apart, and an empty line
   ends a block, so two labels side by side are not read as a name. A name is known only as whole words of the app's own, and
   an Android build's `assets/` and `res/raw/` count as the app's own, as an Apple build's data does. A name or a system word
