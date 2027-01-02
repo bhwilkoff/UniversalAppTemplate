@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -50,11 +51,16 @@ except Exception:  # noqa: BLE001  a syntax error in common.py
 PLUGIN_NAME, MARKET = "fleet", "universal-app-skills"
 KEY = f"{PLUGIN_NAME}@{MARKET}"
 PUBLISHER, TEMPLATE = "bhwilkoff/universal-app-skills", "bhwilkoff/UniversalAppTemplate"
+API = os.environ.get("FLEET_GITHUB_API") or "https://api.github.com"
 WORKFLOW = "sync-from-template.yml"
 STALE, OFFLINE_OK = 15 * 60, 24 * 3600
 SYNC_LIMIT, PUBLISH_LIMIT = 3 * 60, 10 * 60
 POLL = float(os.environ.get("FLEET_PUBLISH_POLL") or 20)
+# What gate() may spend on GitHub: less than the device guard's row in hooks/table.json, because a guard
+# that runs out of its time is stopped, and the command it was asked about then runs.
+LOOK_LIMIT = float(os.environ.get("FLEET_LOOK_LIMIT") or 9)
 ROOT = Path(__file__).resolve().parent.parent
+_until: float | None = None          # when the look going on now has to be over
 
 
 def command(args: list[str], timeout: float, cwd=None) -> subprocess.CompletedProcess:
@@ -62,8 +68,22 @@ def command(args: list[str], timeout: float, cwd=None) -> subprocess.CompletedPr
                           stdin=subprocess.DEVNULL)
 
 
+def gh_program() -> str | None:
+    """gh, also where a hook's short PATH does not reach it."""
+    places = [shutil.which("gh"), *(os.environ.get("FLEET_GH_PLACES") or "/opt/homebrew/bin/gh:/usr/local/bin/gh").split(":")]
+    return next((p for p in places if p and os.access(p, os.X_OK)), None)
+
+
 def gh(path: str):
-    r = command(["gh", "api", path], 20)
+    left = 20 if _until is None else _until - time.monotonic()
+    if left <= 0:
+        raise RuntimeError("GitHub took too long")
+    program = gh_program()
+    if not program:                      # both repositories are public
+        asked = urllib.request.Request(f"{API}/{path}", headers={"Accept": "application/vnd.github+json", "User-Agent": "fleet"})
+        with urllib.request.urlopen(asked, timeout=left) as said:
+            return json.load(said)
+    r = command([program, "api", path], left)
     if r.returncode:
         raise RuntimeError((r.stderr or r.stdout).strip()[:200])
     return json.loads(r.stdout or "null")
@@ -121,12 +141,14 @@ def look() -> dict:
 
 
 def gate() -> str | None:
-    """Why no device may be touched, or None. A machine with no install of the plugin, or no
-    gh, has nothing to compare and is not held."""
-    if not installs() or not shutil.which("gh"):
+    """Why no device may be touched, or None. A machine with no install of the plugin has nothing to
+    compare and is not held. The whole look has LOOK_LIMIT seconds; a slow answer is no answer."""
+    global _until
+    if not installs():
         return None
     record = common.read_json(record_path())
     if not isinstance(record, dict) or time.time() - record.get("looked", 0) > STALE:
+        _until = time.monotonic() + LOOK_LIMIT
         try:
             record = look()
         except (RuntimeError, OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as err:
@@ -134,6 +156,8 @@ def gate() -> str | None:
             if age >= OFFLINE_OK:
                 return (f"GitHub cannot be asked whether a newer guard exists ({str(err)[:100]}), and it has not "
                         f"answered for a day. Run this again when it does: python3 {ROOT / 'scripts' / 'fresh.py'} publish")
+        finally:
+            _until = None
     if record and record.get("ahead"):
         return ("a newer fleet guard has been merged and is not running here yet, so no device is touched. Run "
                 f"`python3 {ROOT / 'scripts' / 'fresh.py'} publish` (a few minutes; give the command 10), "

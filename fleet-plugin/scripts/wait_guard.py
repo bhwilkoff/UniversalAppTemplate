@@ -240,14 +240,29 @@ def variables(segments: list[list[str]], env: dict) -> dict:
     return env
 
 
+def fed(bodies: list[tuple[str, str]], text: str = "", background: bool = False) -> list[tuple[str, float | None]]:
+    """[(heredoc text that a shell runs, the time limit on that shell)]: what is handed to a shell, or
+    written to a file that `text`, the same command line, then runs and waits for (background: or does
+    not). Text only written to a file waits for nobody."""
+    out = []
+    lines = [deadline(words) for words, end in parts(shell.tokens(text)) if background or end != "&"]
+    for opener, body in bodies:
+        shells = [limit for words, limit in map(deadline, shell.segments(opener))
+                  if words and os.path.basename(words[0]) in shell.SHELLS]
+        files = {os.path.basename(f) for f in re.findall(r">>?[ \t]*[\"']?([^\s\"'<>|;&]+)|\btee[ \t]+(?:-a[ \t]+)?[\"']?([^\s\"'<>|;&]+)", opener)
+                 for f in f if f}
+        shells += [limit for words, limit in lines if words and files and (
+            os.path.basename(words[0]) in shell.SHELLS and any(os.path.basename(w) in files for w in words[1:])
+            or "/" in words[0] and os.path.basename(words[0]) in files and re.match(r"#!.*\b(ba|z|da)?sh\b", body))]
+        out += [(body, None if None in shells else shells[0])] if shells else []
+    return out
+
+
 def problem(command: str, cwd: str = "", depth: int = 0, env: dict | None = None) -> tuple[str, str] | None:
     """("loop" | "long" | "serves" | "watches", what) for the first wait with no fair deadline."""
     text, bodies = shell.heredocs(prepared(command))
     text, nested = shell.scan(text)
-    runs = [shell.segments(opener) for opener, _ in bodies]
-    nested += [body for (_, body), segs in zip(bodies, runs)
-               if any((w := deadline(s)[0]) and os.path.basename(w[0]) in shell.SHELLS and deadline(s)[1] is None
-                      for s in segs)]
+    nested += [body for body, limit in fed(bodies) if limit is None]
     toks = shell.tokens(text)
     for a, b in spans(toks):
         wait = measure(toks[a:b + 1])
@@ -304,7 +319,26 @@ DURATION = re.compile(r"(\d+(?:\.\d+)?)([smhd]?)")
 
 
 IDLE = {"sleep", "echo", "printf", "date", "test", "[", "[[", "((", "true", "false", ":", "gh", "cat", "tail", "head", "ls",
-        "grep", "wc", "continue", "fi", "done"}
+        "grep", "wc", "continue", "fi", "done", "jq", "awk", "sed", "ps", "pgrep", "kill", "stat", "du", "df", "ping", "nc", "cd",
+        "egrep", "rg", "cut", "tr", "sort", "uniq", "find", "tee", "export", "local", "set"}
+ASKS = {"curl", "wget", "git"}         # a request that changes nothing asks how things stand
+SENDS = re.compile(r"-[a-zA-Z]*[dFT]|--(data|form|json|upload-file|post-)\S*|-X(?!GET|HEAD)\w+")
+GIT_ASKS = {"fetch", "pull", "ls-remote", "log", "status", "rev-parse", "show", "diff", "branch", "remote"}
+
+
+def only_asks(run: list[str], item: str) -> bool:
+    """Whether a step of a loop looks at something and does nothing. Fetching a different thing at
+    each turn (`for f in a b; do curl $f`) is work: `item` is the loop's own variable."""
+    prog, args = shell.program(run)
+    if prog in IDLE:
+        return True
+    if prog not in ASKS or item and any(re.search(rf"\$\{{?{item}\b", a) for a in args):
+        return False
+    if prog == "git":
+        words = [a for i, a in enumerate(args) if not a.startswith("-") and (not i or args[i - 1] not in ("-C", "-c"))]
+        return bool(words) and words[0] in GIT_ASKS
+    sent = [v for v in shell.values(args, "-X", "--request") if v.upper() not in ("GET", "HEAD")]
+    return not sent and not any(SENDS.fullmatch(a) for a in args)
 
 
 def parts(toks: list[str]):
@@ -329,11 +363,58 @@ def works(loop: list[str]) -> bool:
     head = loop[1:loop.index("do")]
     if loop[0] != "for" and not (head and head[0] in ("[", "[[", "((", "test") and COMPARE & set(head)):
         return False
-    for words, _ in parts(loop[loop.index("do") + 1:-1]):
+    item = loop[1] if loop[0] == "for" and re.fullmatch(r"[A-Za-z_]\w*", loop[1]) else ""
+    body, adding = [], False                 # without what is inside (( )), which is a sum and not a command
+    for t in loop[loop.index("do") + 1:-1]:
+        if "((" in t and all(c in shell.PUNCT for c in t):
+            adding = True
+        elif adding and "))" in t:
+            adding, t = False, t.split("))", 1)[1] or ";"
+        if not adding:
+            body.append(t)
+    for words, _ in parts(body):
         run = deadline(words)[0]
-        if run and not shell.ASSIGN.match(run[0]) and os.path.basename(run[0]) not in IDLE:
+        if run and not shell.ASSIGN.match(run[0]) and not only_asks(run, item):
             return True
     return False
+
+
+PIECES = r"&&|\|\||;;|[<>]+&?|&>+|[();|&\n]"
+
+
+def foreground(toks: list[str]) -> list[str]:
+    """The tokens without each `( ... ) &` and `{ ...; } &`, which whoever runs the line does not wait for."""
+    flat, adding = [], False
+    for n, t in enumerate(toks):
+        if not t or not all(c in shell.PUNCT for c in t):
+            flat.append(t)
+            continue
+        if t.endswith("((") and "))" in next((u for u in toks[n + 1:] if u and ")" in u and all(c in shell.PUNCT for c in u)), ""):
+            adding, t = True, t[:-2]         # (( )) is a sum: its brackets stay together
+            flat += re.findall(PIECES, t) + ["(("]
+            continue
+        if adding and "))" in t:
+            adding, t = False, t.split("))", 1)[1]
+            flat.append("))")
+        flat += re.findall(PIECES, t)
+    out, opened = [], []
+    command, i = True, 0
+    while i < len(flat):
+        t = flat[i]
+        if t == "(" or t == "{" and command:
+            opened.append((t, len(out)))
+        elif opened and (t == ")" and opened[-1][0] == "(" or t == "}" and command and opened[-1][0] == "{"):
+            began = opened.pop()[1]
+            if backgrounded(flat, i):
+                del out[began:]
+                while flat[i] != "&":
+                    i += 1
+                i, command = i + 1, True
+                continue
+        out.append(t)
+        command = t in NEXT_IS_COMMAND or t == "{" or (bool(t) and all(c in shell.PUNCT for c in t) and not set(t) & set("<>"))
+        i += 1
+    return out
 
 
 def backgrounded(toks: list[str], done: int) -> bool:
@@ -351,10 +432,12 @@ def longest(command: str, cwd: str = "", cap: float = float("inf"), depth: int =
     seconds, one after another. A `timeout` around a loop or a sleep ends it; a `timeout` around
     work is no wait and counts nothing. Work, and what is put in the background, are no wait."""
     text, here = shell.heredocs(prepared(command))
+    written = text
     text, nested = shell.scan(text)
-    nested += [body for _, body in here]
     toks = shell.tokens(text)
     joins = any(words[0] == "wait" for words, _ in parts(toks))       # `... & wait` waits after all
+    toks = toks if joins else foreground(toks)
+    given = fed(here, written, background=joins)
     total = best = 0.0
     for a, b in spans(toks):
         if works(toks[a:b + 1]) or (backgrounded(toks, b) and not joins):
@@ -368,7 +451,11 @@ def longest(command: str, cwd: str = "", cap: float = float("inf"), depth: int =
     raw = shell.segments(text)
     env = variables(raw, session_env(command) if env is None else env)
     inside = 0
-    for words, end in parts(toks):
+    commands = list(parts(toks))
+    for n in range(len(commands) - 2, -1, -1):                        # `a && b &` puts both in the background
+        if commands[n][1] in ("&&", "||", "|") and commands[n + 1][1] == "&":
+            commands[n] = (commands[n][0], "&")
+    for words, end in commands:
         for w in words:
             inside += w in OPENERS
             if w not in shell.KEYWORDS:
@@ -403,17 +490,21 @@ def longest(command: str, cwd: str = "", cap: float = float("inf"), depth: int =
                 total += max([0.0, *(longest(n, cwd, under, depth + 1, env) for n in nested)])
             nested = []
     if depth < 3:
-        best = max([best, *(longest(n, cwd, cap, depth + 1, env) for n in nested)])
+        best = max([best, *(longest(n, cwd, cap, depth + 1, env) for n in nested),
+                    *(longest(body, cwd, min(cap, limit) if limit and limit > 0 else cap, depth + 1, env) for body, limit in given)])
     return max(best, min(total, cap))
 
 
 def a_look(command: str) -> tuple[str, str] | None:
     """(pull request number, repository) when this command asks GitHub how checks or runs stand;
-    ("", "") when it does not say. A log being read is not a look."""
+    ("", "") when it does not say. A log being read is not a look, and neither is a state question on
+    the line that opened, merged, or pushed: refusing that would refuse the work with it."""
+    acted = False
     for argv, _ in shell.commands(command):
         if not argv:
             continue
         prog, args = shell.program(argv)
+        acted = acted or prog == "git" and "push" in args or prog == "gh" and "pr" in args[:1] and bool(ACTS & set(args[1:2]))
         if prog in ("curl", "wget"):
             url = next((a for a in args if "api.github.com/" in a), "")
             if not url or {"-d", "--data", "-X", "--request"} & set(args) or "/logs" in url \
@@ -435,7 +526,7 @@ def a_look(command: str) -> tuple[str, str] | None:
         sent = {"-X", "--method"} & set(args)
         looks = (words[:1] == ["run"] and words[1:2] in (["list"], ["view"], ["watch"])
                  or words[:1] == ["pr"] and words[1:2] in (["checks"], ["status"])
-                 or words[:2] == ["pr", "view"] and any(FIELDS.search(a) for a in args)
+                 or words[:2] == ["pr", "view"] and asks_state(args) and not confirms(acted, args, command)
                  or words[:2] == ["event", "listen"]
                  or api and any(STANDS.search(a) and "/logs" not in a for a in words[1:])
                  or api and not sent and any(PULL.search(a) for a in words[1:]) and (not shown or "merge" in shown or "state" in shown)
@@ -449,9 +540,37 @@ def a_look(command: str) -> tuple[str, str] | None:
     return None
 
 
+ACTS = {"create", "merge", "edit", "close", "reopen", "ready", "comment", "review", "update-branch"}
+
+
+def confirms(acted: bool, args: list[str], command: str) -> bool:
+    """Whether a state question only confirms what its own line did. One that waits first, or asks how
+    the checks stand, is a look."""
+    return acted and not any(FIELDS.search(a) for a in args) and not re.search(r"\bsleep\b", command)
+
+
+def asks_state(args: list[str]) -> bool:
+    """Whether a `gh pr view` asks how the pull request stands, and not what it says: fields that are
+    read once (its text, its files) are not a look. With no --json it prints both (see `looked`)."""
+    fields = {f.strip() for v in shell.values(args, "--json") for f in v.split(",")}
+    if any(FIELDS.search(a) for a in args):
+        return True
+    if not fields:
+        return not {"--comments", "-c", "--web", "-w", "--help"} & set(args)
+    return bool(fields & STATE) and not fields - STATE - ABOUT
+
+
+STATE = {"state", "mergedAt", "mergedBy", "mergeCommit", "closed", "closedAt", "reviewDecision"}
+ABOUT = {"number", "title", "url", "id", "isDraft", "headRefName", "headRefOid", "baseRefName", "updatedAt", "createdAt", "author"}
 STANDS = re.compile(r"actions/runs|check-runs|check-suites|/commits/[^/]+/status")
 PULL = re.compile(r"repos/[^/\s]+/[^/\s]+/pulls/(\d+)(?:\?|$|\s)")
 FIELDS = re.compile(r"statusCheckRollup|mergeStateStatus|mergeable|checkSuites|checkRuns")
+
+
+def reads_it(command: str) -> bool:
+    """Whether the look in this command is a `gh pr view` that prints the pull request's text."""
+    views = [shell.program(argv)[1] for argv, _ in shell.commands(command) if argv and shell.program(argv)[0] == "gh"]
+    return bool(views) and all(args[:2] == ["pr", "view"] and "--json" not in " ".join(args) for args in views)
 
 
 def looked(data: dict, command: str) -> str | None:
@@ -466,8 +585,14 @@ def looked(data: dict, command: str) -> str | None:
     window = RULES.get("looks_minutes", 30) * 60
     who = re.sub(r"[^A-Za-z0-9_-]", "", f"{data.get('session_id')}-{data.get('agent_id') or 'main'}")
     path = common.state_dir() / "looks" / f"{who}.json"
+    target = f"{found[1]}#{found[0]}"
     with common.locked("looks"):
         now = time.time()
+        if reads_it(command):                # `gh pr view 12` the first time is for what it says
+            read = common.read_json(path.with_suffix(".read"), {}) or {}
+            if now - read.get(target, 0) >= window:
+                common.write_json(path.with_suffix(".read"), {**read, target: now})
+                return None
         times = [t for t in common.read_json(path, []) or [] if now - t < window]
         if len(times) < allowed:
             common.write_json(path, times + [now])
@@ -480,6 +605,14 @@ def looked(data: dict, command: str) -> str | None:
     script = Path(__file__).resolve().parent / "land.py"
     return (f"{said} Run `python3 {script} {number or '<n>'}" + (f" -R {repo}" if repo else " -R <owner/name>") +
             "` in the background. It merges or quotes the failure, and wakes you once.")
+
+
+def busy(command: str) -> float:
+    """How long the loops taken for work pause between their steps: a program the guard does not know
+    (`python3 check.py`) may be a poll, which cannot be told from here, so it is allowed and written down."""
+    text, _ = shell.scan(shell.heredocs(prepared(command))[0])
+    toks = shell.tokens(text)
+    return sum(measure(toks[a:b + 1]) or 0 for a, b in spans(toks) if works(toks[a:b + 1]))
 
 
 def limiter(secs: int) -> str:
@@ -545,6 +678,8 @@ def main(data: dict) -> None:
         why = ("an agent's cache ends after 5 minutes, and the next turn then pays for the whole conversation. Wait "
                "270 seconds at a time, or hand back with `pending:`. For a check on GitHub, push, hand back "
                "`pending: land <repo>#<n>`, and end.")
+    elif not why and data.get("agent_id") and not background and PAUSE < busy(command) < float("inf"):
+        common.note_doubt("wait guard", "a long loop that may be a poll")
     why = why or looked(data, command)
     if why:
         common.deny(f"Blocked by the fleet wait guard: {why} {common.SWITCH}")

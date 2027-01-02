@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -47,18 +48,25 @@ FIX = ("Name the model on the launch (model: sonnet for building, fable for one 
 
 
 RULES = common.model_rules()
-# The line as people write it: `Job:`, `- Job:`, `**Job:**`, `**Job**:`, or `## Job:`.
-JOB = re.compile(r"^[ \t]*(?:(?:[-*>]|#{1,6})[ \t]*)?(?:\*\*|__)?`?Job(?:\*\*|__)?:(?:\*\*|__)?[ \t]*(?:\*\*|`)?"
-                 r"(build|fix|mechanical|research|read logs)\b[ \t,:]*(.*?)(?:\*\*|`)*[ \t]*$", re.I | re.M)
-# A fix that was tried: a commit or a pull request, as a hash, #12, o/r#12, PR 12, PRs 12 and 14, or its address.
-TRIED = re.compile(r"""
-    https?://github\.com/[\w.-]+/[\w.-]+/(?:pull/\d+/)?commits?/(?P<address_sha>[0-9a-f]{7,40})
+# The line as people write it: `Job:`, `- Job:`, `1. Job:`, `- [ ] Job:`, `**Job:**`, `**Job**:`, or `## Job:`.
+JOB = re.compile(r"^[ \t]*(?:(?:[-*+>]|#{1,6}|\d+[.)])[ \t]*)?(?:\[[ xX]?\][ \t]*)?(?:\*\*|__)?`?Job(?:\*\*|__)?[ \t]*:(?:\*\*|__)?"
+                 r"[ \t]*(?:\*\*|`)?(build|fix|mechanical|research|read logs)\b[ \t,:]*(.*?)(?:\*\*|`)*[ \t]*$", re.I | re.M)
+# A line that starts something new, so the Job line before it does not go on there.
+NEW_ITEM = re.compile(r"[ \t]*(?:$|(?:[-*+>]|#{1,6}|\d+[.)])[ \t]|[A-Z][\w ]{0,20}:)")
+COUNTED = r"(?![ ]+(?:others?|more|rows?|files?|tests?|times|days?|hours?|minutes?|screens?|pictures?)\b)"
+# A fix that was tried: a commit or a pull request, as a hash, #12, o/r#12, PR 12, PR 12 and 14, or its address.
+TRIED = re.compile(rf"""
+    https?://github\.com/[\w.-]+/[\w.-]+/(?:pull/\d+/)?commits?/(?P<address_sha>[0-9a-f]{{7,40}})
   | https?://github\.com/(?P<address_repo>[\w.-]+/[\w.-]+)/(?:pull|issues)/(?P<address_number>\d+)
-  | (?<![\w/])(?P<repo>[\w.-]+/[\w.-]+)?\#(?P<number>\d+)\b
-  | \bPRs[ ]*(?P<several>\#?\d+(?:[ ]*(?:,[ ]*and\b|,|&|\band\b)[ ]*\#?\d+)*)
-  | \b(?:PR|pull[ ]request)[ ]*\#?(?P<one>\d+)\b
-  | \b(?=[0-9a-f]*\d)(?P<sha>[0-9a-f]{7,40})\b
+  | (?<![\w/])(?P<repo>[\w.-]+/[\w.-]+)\#(?P<number>\d+)\b
+  | (?:\b(?:PRs?|pull[ ]requests?)[ ]*\#?|(?<![\w/])\#)
+    (?P<several>\d{{1,6}}\b(?:[ ]*(?:,[ ]*and\b|,|&|\+|/|\band\b)[ ]*\#?\d{{1,6}}\b{COUNTED})*)
+  | \bcommit[ ]+(?P<named_sha>[0-9a-f]{{7,40}})\b
+  | \b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])(?P<sha>[0-9a-f]{{7,40}})\b
 """, re.I | re.X)
+NONE_TRIED = re.compile(r"\btried\b[ \t:,-]*(?:none|nothing|no\b|0\b|n/a)|\b(?:nothing|none|not)(?: was| has been| yet)? tried\b"
+                        r"|\bfirst (?:try|attempt)\b", re.I)
+OWNER = re.compile(r"\b(?:owner|Ben|user)\b", re.I)
 FORMS = ("`Job: build, from <a file, #12, Decision 081, or the owner's words in quotation marks>`, "
          "`Job: fix, tried none` or `tried <commit or pull request>`, `Job: mechanical, <what>`, or "
          "`Job: research, <question>`")
@@ -68,21 +76,66 @@ def failed_fix(text: str) -> bool:
     return any(re.search(p, text, re.I) for p in RULES.get("failed_fix", []))
 
 
-def tried_refs(text: str) -> list[str]:
-    """The different fixes a text names. One written two ways is one."""
+def job_line(prompt: str) -> tuple[str, str, str] | None:
+    """(the kind, what the line says, the whole match) of a brief's Job line. A line that stops in
+    the middle (a comma, `from`, `and`, an open quotation) goes on with the next one."""
+    found = JOB.search(prompt)
+    if not found:
+        return None
+    rest = found[2].strip()
+    for line in prompt[found.end():].split("\n")[1:4]:
+        opened = rest.count('"') % 2 or rest.count("\u201c") > rest.count("\u201d")
+        if not opened and (NEW_ITEM.match(line) or (rest and not re.search(r"(?:[,:&+]|\b(?:from|and|tried|the|in|PRs?))$", rest))):
+            break
+        rest = f"{rest} {line.strip()}".strip()
+    return found[1].lower(), rest, found[0]
+
+
+def tried_part(rest: str) -> str:
+    """What a `fix` line says was tried: what follows `tried`, up to a semicolon, a sentence's end, or
+    words about something else. A parenthesis and a clause about what a fix did name no fix."""
+    found = re.search(r"\btried\b[ \t:,-]*", rest, re.I)
+    if not found or NONE_TRIED.match(rest, found.start()):
+        return ""
+    part = rest[found.end():]
+    part = part[1:].replace(")", "", 1) if part.startswith("(") else part
+    part = re.sub(r"\([^()]*\)?", " ", part)
+    part = re.split(r";|\.(?=\s|$)|\b(?:un)?related\b|\bsee(?: also)?\b|\b(?:on|for) (?:the |an )?(?:open )?(?:PR|pull request)\b"
+                    r"|\b(?:branch|head|repo)\b", part, maxsplit=1, flags=re.I)[0]
+    return re.sub(r"\b(?:which|but(?! also)|because|that|it)\b.*?(?=,|$|\band (?:then )?(?:in )?(?:PR|[\w./-]*#)|\bthen\b)", " ", part, flags=re.I)
+
+
+def tried_refs(rest: str) -> list[str]:
+    """The different fixes a `fix` line says were tried. One written two ways is one."""
     pulls, shas = [], []
-    for found in TRIED.finditer(text):
+    for found in TRIED.finditer(tried_part(rest)):
         got = found.groupdict()
-        if sha := got["sha"] or got["address_sha"]:
+        if sha := got["sha"] or got["address_sha"] or got["named_sha"]:
             shas.append(sha.lower())
             continue
-        repo = (got["repo"] or got["address_repo"] or "").lower()
-        number = got["number"] or got["address_number"] or got["one"]
+        repo, number = (got["repo"] or got["address_repo"] or "").lower(), got["number"] or got["address_number"]
         pulls += [(n, repo) for n in ([number] if number else re.findall(r"\d+", got["several"]))]
     named = {f"{repo}#{n}" for n, repo in pulls if repo}
     named |= {f"#{n}" for n, repo in pulls if not repo and not any(m == n and r for m, r in pulls)}
     whole = {s for s in shas if not any(other != s and other.startswith(s) for other in shas)}
     return sorted(named | whole)
+
+
+def asks_design(phrase: str, sure: bool) -> bool:
+    """Whether what follows a verb of design is something to design, by its last word: `the regression
+    test` and `a fix` are work, `the settings page` is a design. Without an article or the like (sure),
+    `design` may be a noun (`design history is ...`), so the last word must be something drawn or built."""
+    words = re.findall(r"[\w'\u2019.-]+", phrase)
+    while words and words[-1].lower() in ("first", "next", "now", "then", "again", "only", "too", "please"):
+        words.pop()
+    if not [w for w in words if w.lower() not in RULES.get("design_followers", [])]:
+        return False
+    if words[0].lower() in RULES.get("design_not_objects", []):          # "redesign proposal R1": a noun
+        return False
+    last = words[-1].rstrip(".").lower()
+    named = lambda key: any(last in (w, f"{w}s") for w in RULES.get(key, []))
+    return not named("design_not_objects") and (sure or named("design_objects") or bool(
+        re.search(r"['\u2019]s\b", " ".join(words[:-1]))))
 
 
 def design_ask(text: str, title: str = "") -> str:
@@ -91,22 +144,33 @@ def design_ask(text: str, title: str = "") -> str:
     followed by what is designed. Talk about a design, and a review's "decide whether", are not."""
     text = re.sub(r"(?<![\w*_])(?:\*{1,3}|_{2})(?=\w)|(?<=[\w:.])(?:\*{1,3}|_{2})(?![\w*_])", "", text)
     verbs = "|".join(v.replace(" ", r"\s+") for v in RULES.get("design_verbs", []))
+    softer = "|".join(v.replace(" ", r"\s+") for v in RULES.get("design_verbs_of_objects", []) or ["(?!)"])
     followers = "|".join(RULES.get("design_followers", []))
-    plain = "|".join(RULES.get("design_not_objects", []) or ["(?!)"])
-    if verbs:
-        start = (r"(?:^[ \t]*(?:(?:[-*>#]+|\d+[.)])[ \t]+)?|[.!?:;][ \t]+|\b(?:then|and|please|also|first),?[ \t]+"
-                 r"|\b(?:(?:want|need|ask(?:ing)?|like) you to|(?:can|could|would) you|your (?:job|task) is to)[ \t]+)")
-        skip = rf"(?![ \t]+(?:(?:a|an|the|one|this|its|our)[ \t]+)?(?:{plain})\b)"
-        found = re.search(start + rf"((?:{verbs}){skip}(?:[ \t]+and(?:[ \t]+then)?[ \t]+\w+)?[ \t]+(?:{followers}))\b",
-                          text, re.I | re.M)
-        if found:
-            return " ".join(found[1].split())
-        found = re.search(start + r"(decide[ \t]+(?:how|what|where|which)\b[^.?!\n]{0,60}?\bshould)\b", text, re.I | re.M)
-        if found:
-            return " ".join(found[1].split())
-    titles = "|".join(RULES.get("design_titles", []) or ["(?!)"])
-    first = re.match(rf"\s*({titles})\b(?![ \t]+(?:{plain})\b)", title or "", re.I)
-    return title.strip() if first else ""
+    if not verbs:
+        return ""
+    start = (r"(?:^[ \t]*(?:(?:[-*>#]+|\d+[.)])[ \t]+)?|[.!?:;][ \t]+|\b(?:then|and|please|also|first),?[ \t]+"
+             r"|\b(?:(?:want|need|ask(?:ing)?|like) you to|(?:can|could|would) you|your (?:job|task) is to)[ \t]+)")
+    # What is designed: the words up to the end of the clause.
+    phrase = (r"((?:[ \t]+(?!(?:so|that|which|for|to|with|from|in|on|of|at|by|and|or|when|where|who|is|are|was|were|has|have|as|before"
+              r"|after|until|using|against|without)\b)[\w'\u2019.-]*[\w'\u2019]){1,8})")
+    for line in ([title] if title else []), text.split("\n"):
+        for one in line:
+            for m in re.finditer(rf"{start}({verbs})(?:[ \t]+and(?:[ \t]+then)?[ \t]+\w+)?{phrase}", one, re.I):
+                sure = bool(re.match(rf"[ \t]+(?:{followers})\b", m[2], re.I)) or m[1].lower() == "redesign"
+                if re.match(r"[ \t]+(?:how|what|which|whether|where|when)\b", m[2], re.I) or asks_design(m[2], sure):
+                    return " ".join(f"{m[1]}{m[2]}".split())
+            for m in re.finditer(rf"{start}({softer}){phrase}", one, re.I):
+                if asks_design(m[2], False):
+                    return " ".join(f"{m[1]}{m[2]}".split())
+            m = re.search(rf"{start}((?:draft|write|make|create|prepare|sketch|produce)[ \t]+(?:an?|the|your)[ \t]+(?:[\w-]+[ \t]+)?"
+                          r"(?:plan|design|mockup|wireframe|proposal|architecture)[ \t]+(?:for|of)[ \t]+(?:how|an?|the|our|this|its)\b"
+                          rf"(?:[ \t]+[\w'\u2019-]+){{1,4}})", one, re.I)
+            if m and asks_design(re.split(r"\b(?:for|of)\b", m[1], maxsplit=1)[1], False):
+                return " ".join(m[1].split())
+            m = re.search(start + r"(decide[ \t]+(?:how|what|where|which)\b[^.?!\n]{0,60}?\bshould)\b", one, re.I)
+            if m:
+                return " ".join(m[1].split())
+    return ""
 
 
 def design_refusal(words: str) -> str:
@@ -148,31 +212,145 @@ def exists_near(name: str, cwd: str) -> bool:
         return False
 
 
+def git(repo: Path, *args: str, given: str | None = None) -> str | None:
+    try:
+        r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=2, input=given or "")
+        return r.stdout if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def names_of(repo: Path) -> set[str]:
+    """A repository's names: its folder's, and GitHub's, which can differ."""
+    out = {repo.name}
+    try:
+        out |= set(re.findall(r"github\.com[:/][^/\s]+/([^/\s]+?)(?:\.git)?\s", (repo / ".git" / "config").read_text(errors="replace")))
+    except OSError:
+        pass
+    return out
+
+
+def repositories(text: str, cwd: str) -> list[Path]:
+    """This repository, then the ones beside it that a text names."""
+    here = Path(cwd or ".").resolve()
+    out = [here]
+    for home in dict.fromkeys(repository_folders(cwd)) or (here, here.parent):       # outside a repository
+        try:
+            out += [p for p in home.iterdir() if (p / ".git").exists() and any(
+                re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text) for name in names_of(p))]
+        except OSError:
+            continue
+    return list(dict.fromkeys(out))[:4]
+
+
+def in_git(name: str, repos: list[Path]) -> bool:
+    """Whether a cited thing is in a repository although it is not checked out: `<branch or commit>:<path>`,
+    a commit, a branch with a slash in its name, or a file some branch has. The designer hands over a branch and a commit."""
+    if not re.fullmatch(r"[\w./@:+~^-]+", name) or name.startswith("-"):
+        return False
+    for repo in repos:
+        inside = name
+        for lead in (f"{called}{mark}" for called in names_of(repo) for mark in "/:@"):
+            inside = inside.split(lead, 1)[1] if lead in inside else inside
+        if os.path.isabs(name):
+            top = str(repo.resolve()) + os.sep
+            inside = name[len(top):] if name.startswith(top) else ""
+        if not inside:
+            continue
+        if ":" in inside:
+            if git(repo, "cat-file", "-e", inside) is not None:
+                return True
+        elif re.fullmatch(r"(?=.*\d)[0-9a-f]{7,40}", inside):
+            if git(repo, "cat-file", "-e", inside + "^{commit}") is not None:
+                return True
+        elif re.search(r"\.\w+$", inside):
+            refs = git(repo, "for-each-ref", "--sort=-committerdate", "--count=400", "--format=%(refname)",
+                       "refs/heads", "refs/remotes")
+            asked = "".join(f"{ref}:{inside}\n" for ref in (refs or "").split())
+            if asked and re.search(r" blob \d+$", git(repo, "cat-file", "--batch-check", given=asked) or "", re.M):
+                return True
+        elif "/" in inside and any(git(repo, "show-ref", "--verify", "-q", lead + inside) is not None
+                                   for lead in ("refs/heads/", "refs/remotes/", "refs/remotes/origin/")):
+            return True
+    return False
+
+
 def cited(text: str) -> list[str]:
-    """The words of a text that could name a file: what is in backticks, and each word."""
-    words = re.findall(r"`([^`]+)`", text) + text.split()
-    return [re.sub(r"(?::\d+)+$|#[\w-]*$", "", w.strip("`'\"().,:;[]*<>")) for w in words]
+    """The words of a text that could name a file: a link's address, what is in backticks, and each word.
+    A line number (`:12`, `:12-40`, `#L12`) is not part of the name."""
+    words = re.findall(r"\]\(([^()\s]+)\)", text) + re.findall(r"`([^`]+)`", text) + re.sub(r"\]\([^()\s]+\)", "] ", text).split()
+    return [re.sub(r"(?::\d+(?:-\d+)?)+$|#[\w-]*$", "", w.strip("`'\"().,:;[]*<>\u201c\u201d")) for w in words]
+
+
+GIT_SECONDS = 3             # for all a line cites; the guard's row in hooks/table.json ends it at 10
+QUOTED = re.compile(r'["\u201c]([^"\u201c\u201d]+)["\u201d]')
+
+
+def words_in(quoted: str) -> int:
+    """The words somebody said: the `(Recommended)` on a choice is not one."""
+    return len(re.sub(r"\(recommended\)", "", quoted, flags=re.I).split())
+
+
+def quoted_words(text: str) -> list[str]:
+    """The quotations that say what was decided: four words, or three when the line says whose they are,
+    because an answer to a multiple-choice question is that short."""
+    least = 3 if OWNER.search(QUOTED.sub(" ", text)) else 4
+    return [q for q in QUOTED.findall(text) if words_in(q) >= least]
+
+
+def why_not(text: str) -> str:
+    """What is wrong with what a `build` line gives as its source."""
+    said = QUOTED.findall(text)
+    if said:
+        count = words_in(said[0])
+        if count == 3:
+            return (f'The quotation "{said[0][:40]}" has three words, which is enough when the line says whose they are: '
+                    f'`Job: build, from the owner: "{said[0][:40]}"`.')
+        return (f'The quotation "{said[0][:40]}" has {count} word(s), too few to say what was decided. Quote the question '
+                "with the owner's answer, or name the file, pull request, or decision.")
+    name = next((w for w in cited(text) if re.search(r"/|\.\w{1,5}$|^[0-9a-f]{7,40}$", w)), "")
+    if name:
+        return (f"`{name}` was not found on disk or on a branch here. Name it with its repository (`repo/path`), or as "
+                "`<branch or commit>:<path>`.")
+    return "Nothing says what was decided."
 
 
 def sources(text: str, cwd: str) -> list[str]:
     """Where `build, from ...` says it was decided, each kind that holds up."""
-    found = re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+\b|\bPR \d+\b|https?://\S+|\bDecision \d{2,}\b", text, re.I)
-    words = cited(text)
-    found += [w for i, w in enumerate(words) if w and ("." in w or "/" in w or i == 0) and exists_near(w, cwd)]
-    found += [q for q in re.findall(r'["\u201c]([^"\u201c\u201d]+)["\u201d]', text) if len(q.split()) >= 4]
+    found = re.findall(r"(?:[\w.-]+/[\w.-]+)?#\d+\b|\bPRs? \d+\b|https?://\S+|\bDecision \d{2,}\b", text, re.I) + quoted_words(text)
+    if found:
+        return found
+    words = [w for w in cited(text) if w]
+    # A plain word (`Makefile`) counts where the source is named; anywhere else it needs a dot or a slash.
+    named = {w for m in re.finditer(r"(?:^(?!from\b)|\bfrom\b)[ \t,:]*(?:the[ \t]+)?(\S+)", text, re.I) for w in cited(m[1])}
+    named |= {w for q in re.findall(r"`([^`]+)`", text) for w in cited(q)}
+    words = [w for w in words if "." in w or "/" in w or w in named or re.fullmatch(r"[0-9a-f]{7,40}", w)]
+    found = [w for w in words if exists_near(w, cwd)]
+    if not found:
+        repos, until = repositories(text, cwd), time.monotonic() + GIT_SECONDS
+        found = [w for w in words[:12] if time.monotonic() < until and in_git(w, repos)][:1]
     return found
 
 
+# A sentence that says what a brief rests on, and one that says what it does not.
+RESTS_ON = re.compile(r"\b(?:carry out|from|per|follow|implement|build|according to|plan|spec|decided|approved)\b", re.I)
+NEGATED = re.compile(r"\b(?:not|never|no|without|except|unrelated|ignore|avoid|skip|instead of|rather than|leave|stay out|other agents?)\b|n['\u2019]t\b",
+                     re.I)
+
+
 def suggestion(prompt: str, cwd: str) -> str:
-    """The line to add, filled in as far as the brief allows."""
+    """The line to add, filled in only from a sentence that says what the work rests on: an agent
+    pastes what it is given, so a file the brief only mentions, or rules out, is never offered."""
     if failed_fix(prompt):
         return "Job: fix, tried <the first commit or pull request>, <the second>"
-    for word in cited(prompt):
+    told = [s for s in re.split(r"(?<=[.!?;])\s+|\n+", prompt) if RESTS_ON.search(s) and not NEGATED.search(s)]
+    for word in (w for s in told for w in cited(s)):
         if word.endswith(".md") and exists_near(word, cwd):
             return f"Job: build, from {word}"
-    found = re.search(r"(?:[\w.-]+/[\w.-]+)?#\d+\b|\bDecision \d{2,}\b", prompt)
-    if found:
-        return f"Job: build, from {found[0]}"
+    for sentence in told:
+        found = re.search(r"\b(?:from|per|follow|implement|build|carry out|in)[ \t]+((?:[\w.-]+/[\w.-]+)?#\d+\b|Decision \d{2,}\b)", sentence, re.I)
+        if found:
+            return f"Job: build, from {found[1]}"
     return "Job: build, from <a file, #12, Decision 081, or the owner's words in quotation marks>"
 
 
@@ -190,12 +368,12 @@ def job(agent_type: str, model: str | None, prompt: str, title: str, cwd: str) -
             return design_refusal(words), "", []
     debugger = agent_type == "fleet:debugger"
     if agent_type != "fork" and (debugger or agent_type in RULES.get("job_agents", [])):
-        found = JOB.search(prompt)
+        found = job_line(prompt)
         if not found:
             line = "Job: fix, tried <the first commit or pull request>, <the second>" if debugger \
                 else suggestion(prompt, cwd)
             return (f"the brief for {agent_type} has no `Job:` line. The forms are {FORMS}." + add_line(line)), "", []
-        kind, rest = found[1].lower(), found[2].strip()
+        kind, rest, whole = found
         tried = tried_refs(rest) if kind == "fix" else []
         if debugger:
             if kind != "fix" or len(tried) < 2:
@@ -204,13 +382,13 @@ def job(agent_type: str, model: str | None, prompt: str, title: str, cwd: str) -
         elif kind == "read logs":
             return "Launch fleet:logs for reading logs.", kind, tried
         elif kind == "build" and not sources(rest, cwd):
-            return ("Nothing says what was decided. If it is not decided yet, launch fleet:designer, and give its "
-                    "plan to the builder." + add_line(suggestion(prompt.replace(found[0], ""), cwd))), kind, tried
+            return (f"{why_not(rest)} If it is not decided yet, launch fleet:designer, and give its plan to the builder."
+                    + add_line(suggestion(prompt.replace(whole, ""), cwd))), kind, tried
         elif kind == "fix":
             if len(tried) >= 2 or failed_fix(prompt):
                 return ("Two fixes failed, so this is fleet:debugger's. Launch it with this same line."), kind, tried
-            if not tried and not re.match(r"tried[ \t]+none\b", rest, re.I):
-                if re.match(r"tried[ \t]+\S", rest, re.I):       # something was tried: never offer "none"
+            if not tried and not NONE_TRIED.search(rest) and not re.search(r"\breview\b|\bfindings?\b", rest, re.I):
+                if re.search(r"\btried\b", rest, re.I):       # something was tried: never offer "none"
                     return ("`Job: fix` names what was tried as a commit or a pull request (a hash, #12, PR 12, or "
                             "its address), and this line names none. Write `tried none` only if nothing was."), kind, tried
                 return ("`Job: fix` says what was tried." + add_line("Job: fix, tried none")), kind, tried
@@ -552,8 +730,8 @@ def message_refusal(who: dict, text: str, summary: str) -> str:
     words = design_ask(text, summary)
     if words:
         return design_refusal(words)
-    found = JOB.search(text)
-    if found and found[1].lower() == "fix" and len(tried_refs(found[2])) >= 2:
+    found = job_line(text)
+    if found and found[0] == "fix" and len(tried_refs(found[1])) >= 2:
         return "Two fixes failed, so this is fleet:debugger's. Launch it with this same line."
     return ""
 
@@ -566,7 +744,7 @@ def workflow(data: dict) -> None:
     if not script and ti.get("scriptPath"):
         path = Path(data.get("cwd") or ".") / os.path.expanduser(str(ti["scriptPath"]))
         script = path.read_text(errors="replace") if path.is_file() else ""
-    script = re.sub(r"/\*.*?\*/|(?<![:\\'\"`])//[^\n]*", "", script, flags=re.S)       # a comment names no model
+    script, strings = js_code(script)
     if not re.search(r"\bagent\(", script):
         return
     deny = lambda why: common.deny(f"Blocked by the fleet model guard: {why} {common.SWITCH}")
@@ -574,9 +752,75 @@ def workflow(data: dict) -> None:
     if not re.search(r"\b(model|agentType)\s*:|[{,]\s*(model|agentType)\s*(?=[,}])|\bagent\([^;]*?\{[^{}]*\.\.\.[A-Za-z_]",
                      script):
         return deny("this workflow's agents name no model. Give each agent() `model:` or `agentType:`.")
-    if re.search(r"\bmodel\s*:\s*['\"`][^'\"`]*opus", script, re.I) and \
-            not any(a in script for a in RULES.get("opus_agents", [])):
+    # Each agent() by its own options; a model kept in a variable or shared options by any agent the script names.
+    opus = lambda code: any("opus" in strings[int(n)].lower() for n in re.findall(r"\bmodel\s*:\s*__TEXT_(\d+)__", code))
+    fits = lambda code: any(strings[int(n)] in RULES.get("opus_agents", []) for n in re.findall(r"__TEXT_(\d+)__", code))
+    calls = agent_calls(script)
+    outside = script
+    for call in calls:
+        outside = outside.replace(call, "", 1)
+    if any(opus(c) and not fits(c) and not re.search(r"\bagentType\b(?!\s*:\s*__TEXT_)|\.\.\.", c) for c in calls) \
+            or opus(outside) and not fits(script):
         return deny("this workflow runs Opus on agents that are not fleet:designer or fleet:debugger.")
+
+
+def js_code(script: str) -> tuple[str, list[str]]:
+    """(the script without comments and with __TEXT_n__ for each string, the strings): what a comment or
+    a prompt says names no model. The code inside a template's ${ } stays."""
+    import testproof
+    strings: list[str] = []
+
+    def read(i: int, end: str) -> tuple[str, int]:
+        out, depth = [], 0
+        while i < len(script):
+            c = script[i]
+            if end and c == end and not depth:
+                return "".join(out), i + 1
+            depth += (c == "{") - (c == "}")
+            if c == "`":
+                text, inner, i = [], [], i + 1
+                while i < len(script) and script[i] != "`":
+                    if script[i] == "\\":
+                        text.append(script[i:i + 2])
+                        i += 2
+                    elif script.startswith("${", i):
+                        code, i = read(i + 2, "}")
+                        inner.append(code)
+                    else:
+                        text.append(script[i])
+                        i += 1
+                i += 1
+                strings.append("".join(text))
+                out.append(f"__TEXT_{len(strings) - 1}__" + "".join(f" + ({code})" for code in inner))
+                continue
+            after = testproof.skip_token(script, i, "js")
+            if after == i:
+                out.append(c)
+                i += 1
+            elif c in "'\"":
+                said, i = script[i + 1:after - 1], after
+                if said in ("model", "agentType") and re.match(r"\s*:", script[after:after + 20]):      # a quoted key
+                    out.append(said)
+                    continue
+                strings.append(said)
+                out.append(f"__TEXT_{len(strings) - 1}__")
+            else:                                # a comment, or a regular expression
+                out.append(" ")
+                i = after
+        return "".join(out), i
+    return read(0, "")[0], strings
+
+
+def agent_calls(code: str) -> list[str]:
+    """What each agent( ) in a script is given."""
+    out = []
+    for m in re.finditer(r"\bagent\(", code):
+        depth, i = 1, m.end()
+        while i < len(code) and depth:
+            depth += (code[i] in "([{") - (code[i] in ")]}")
+            i += 1
+        out.append(code[m.start():i])
+    return out
 
 
 COST = {"haiku": 0, "sonnet": 1, "opus": 2, "fable": 3}

@@ -1,10 +1,14 @@
 """fresh.py against stand-ins for `claude` and `gh`, and the device guard that asks it."""
 import base64
+import functools
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -15,6 +19,9 @@ import base64, json, os, sys
 world = json.load(open(os.environ["WORLD"]))
 if world.get("offline"):
     sys.exit(1)
+if world.get("slow"):
+    import time
+    time.sleep(world["slow"])
 if sys.argv[1:3] == ["workflow", "run"]:
     world["ran"] = True
     if world.get("main_moves"):
@@ -55,6 +62,13 @@ elif sys.argv[1:3] == ["plugin", "update"]:
             os.makedirs(i["installPath"] + "/scripts", exist_ok=True)
     json.dump(data, open(book, "w"))
 """
+
+SYSTEM = ("/usr/bin", "/bin")
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
 
 
 class Machine(Case):
@@ -150,6 +164,44 @@ class Fresh(Machine):
         (self.state / "fresh.json").write_text(json.dumps({"looked": time.time() - 30 * 3600, "ahead": False}))
         self.assertIn("has not answered for a day", self.device_command())
 
+    # MEASURES (function): a GitHub that answers slowly is no answer, and the refusal comes before the guard is stopped for its time
+    # IF RED (3): hold the release; on a slow connection a phone that does a job could be driven by a rule already replaced
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `left = 20 if _until is None else _until - time.monotonic()` -> `left = 20`
+    def test_a_slow_github_does_not_open_the_gate(self):
+        row = next(h for g in json.loads((PLUGIN / "hooks" / "table.json").read_text())["hooks"]["PreToolUse"]
+                   for h in g["hooks"] if h["args"][0].endswith("device_guard.py"))
+        self.world(slow=30)
+        (self.state / "fresh.json").write_text(json.dumps({"looked": time.time() - 72 * 3600, "ahead": False}))
+        began = time.monotonic()
+        said = self.device_command()
+        self.assertIn("has not answered for a day", said)
+        self.assertLess(time.monotonic() - began, row["timeout"] - 5)
+
+    # MEASURES (function): a machine without gh asks GitHub over the web, and is held like any other
+    # IF RED (3): hold the release; a hook with a short PATH would never see a newer guard
+    # SEEN RED: fleet-plugin/scripts/fresh.py: `    if not installs():` -> `    if not installs() or not shutil.which("gh"):`
+    def test_without_gh_the_web_is_asked(self):
+        answers = self.tmp / "web"
+        for path, body in (("repos/bhwilkoff/universal-app-skills/commits", [{"commit": {"message": "Sync from UniversalAppTemplate abc1234"}}]),
+                           ("repos/bhwilkoff/UniversalAppTemplate/compare/abc1234...main", {"files": [{"filename": "fleet-plugin/scripts/run.py"}]}),
+                           ("repos/bhwilkoff/universal-app-skills/contents/plugins/fleet/.claude-plugin/plugin.json",
+                            {"content": base64.b64encode(b'{"version": "1.0.1"}').decode()})):
+            (answers / path).parent.mkdir(parents=True, exist_ok=True)
+            (answers / path).write_text(json.dumps(body))
+        web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(answers)))
+        self.addCleanup(web.server_close)
+        self.addCleanup(web.shutdown)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        (self.tmp / "bin" / "gh").unlink()
+        without = self.tmp / "without-gh"          # a GitHub runner keeps gh in /usr/bin
+        without.mkdir()
+        for program in (p for folder in SYSTEM for p in Path(folder).iterdir() if p.name != "gh"):
+            if not (without / program.name).is_symlink():
+                (without / program.name).symlink_to(program)
+        self.env.update(PATH=str(without), FLEET_GH_PLACES="/nowhere/gh",
+                        FLEET_GITHUB_API=f"http://127.0.0.1:{web.server_address[1]}")
+        self.assertIn("newer fleet guard", self.device_command())
+
     # MEASURES (feature): taking a device publishes a waiting guard and then takes it
     # IF RED (2): fix before merging; a session would be stuck holding no device
     # SEEN RED: fleet-plugin/scripts/lease.py: `ok, line = fresh.publish()` -> `ok, line = True, ""`
@@ -202,6 +254,32 @@ class EveryEntryPoint(Machine):
         for command in commands:
             self.assertIn("newer fleet guard", self.guard(command), command)
         self.assertEqual(self.guard("python3 /x/scripts/shots.py status"), "")
+
+    # MEASURES (function): a `make` target that runs a device waits for a merged guard, and an ordinary one does not
+    # IF RED (3): hold the release; one word in a Makefile would drive a device on a rule already replaced
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `if make_drives(argv, cwd):` -> `if False:`
+    def test_a_make_target_waits_for_a_merged_guard(self):
+        (self.tmp / "Makefile").write_text("all:\n\techo hi\nsweep: build\n\t@python3 tools/qa_suite.py --devices pixel\nbuild:\n\techo b\n")
+        self.world(files=self.AHEAD)
+        for command in ("make device-test", "make sweep"):
+            self.assertIn("newer fleet guard", self.guard(command), command)
+        for command in ("make build", "make", "make test-evidence"):
+            self.assertEqual(self.guard(command), "", command)
+
+    # MEASURES (function): the TV focus check takes its device like every other runner, so it stops on an old guard or another's lease
+    # IF RED (3): hold the release; started from a script, it would press keys on a TV another session is using
+    # SEEN RED: tools/verify_tv_focus.sh: `if [ -z "${TV_FOCUS_HELD:-}" ]; then` -> `if false; then`
+    def test_the_focus_check_holds_its_device(self):
+        adb = self.tmp / "bin" / "adb"
+        adb.write_text('#!/bin/sh\necho "$@" >> "$ADB_LOG"\necho null\n')
+        adb.chmod(0o755)
+        self.bench(tv={"platform": "androidtv", "serial": "ABC1234567"})
+        self.lease("tv", session="another", owner="another")
+        r = subprocess.run(["bash", str(PLUGIN.parent / "tools" / "verify_tv_focus.sh"), "none"], capture_output=True, text=True, timeout=60,
+                           cwd=self.tmp, env={**self.env, "SERIAL": "ABC1234567", "ADB_LOG": str(self.tmp / "adb.log")})
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("covers nothing", r.stderr)
+        self.assertFalse((self.tmp / "adb.log").exists(), "a key was sent")
 
     def hold(self, device):
         """What tools/devlease.py says to a runner, with a plugin installed on this machine."""

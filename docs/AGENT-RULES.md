@@ -19,8 +19,8 @@ Sonnet runs sessions and builds. Opus designs (`fleet:designer`) and takes a bug
 
 A builder's or general agent's brief has one line:
 
-- `Job: build, from <a file, #12, Decision 081, or the owner's words in quotation marks>`
-- `Job: fix, tried none` or `tried <commit or pull request>`; two tries make it the debugger's
+- `Job: build, from <a file, a branch's file as branch:path, a commit, #12, Decision 081, or the owner: "their words">`
+- `Job: fix, tried none` or `tried <commit or pull request>`; two tries make it the debugger's. A fix of review findings needs no `tried`
 - `Job: mechanical, <what>`
 - `Job: research, <question>` (a general agent on Sonnet or Haiku)
 

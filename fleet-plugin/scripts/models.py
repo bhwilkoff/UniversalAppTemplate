@@ -273,6 +273,9 @@ def report(days: float) -> tuple[str, list]:
             seen[(guard, rule)] += 1
             passed[(guard, rule)] += through
     counts |= seen          # the larger of the two records of each refusal
+    let = collections.Counter((d.get("guard"), d.get("rule")) for d in lines_of(common.state_dir() / "doubts.jsonl")
+                              if d.get("at", 0) >= since)
+    out += ["", f"Let through in doubt: {sum(let.values())}"] + [f"  {n:4}  {guard}: {rule}" for (guard, rule), n in let.most_common(10)]
     out += ["", f"Refusals: {sum(counts.values())}"]
     out += [f"  {n:4}  {guard}: {rule}" for (guard, rule), n in counts.most_common(15)]
     out += [f"Passed on the next try, unchanged in kind: {sum(passed.values())}"]
@@ -304,7 +307,7 @@ def replay() -> str:
                     prompt, title = str(args.get("prompt") or ""), str(args.get("description") or "")
                     if kind not in RULES.get("design_agents", []) and agent_guard.design_ask(prompt, title):
                         designs += 1
-                    elif kind in RULES.get("job_agents", []) and not agent_guard.JOB.search(prompt):
+                    elif kind in RULES.get("job_agents", []) and not agent_guard.job_line(prompt):
                         lines += 1
                 elif b.get("name") == "Bash" and wait_guard.a_look(str(args.get("command") or "")):
                     at = when(str(d.get("timestamp") or ""))

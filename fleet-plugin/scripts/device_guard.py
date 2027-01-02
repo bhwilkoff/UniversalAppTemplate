@@ -56,6 +56,7 @@ BROWSER_AUTOMATION = ("--remote-debugging", "--headless", "--screenshot", "--use
 DRIVERS = {"adb", "fastboot", "devicectl", "xcodebuild", "xctrace", "atvremote", "atvscript", "ios-deploy",
            "cfgutil", "scrcpy", "ssh", "scp", "rsync", "sftp", "curl", "wget", "nc", "telnet", "open",
            "pymobiledevice3", "tidevice", "ios"}
+ON_DEVICE = {"adb", "devicectl", "atvremote", "atvscript", "ios-deploy"}      # in a Makefile, where no id can be read
 # adb's own verbs, which drive no device. Every other one does.
 ADB_HOST_COMMANDS = {"", "devices", "version", "help", "start-server", "kill-server", "connect", "disconnect",
                      "pair", "mdns", "keygen", "host-features", "server-status", "reconnect"}
@@ -238,8 +239,9 @@ def commands(command: str, env: dict | None = None, depth: int = 0) -> list[tupl
     nested += [body for opener, body in bodies
                if any(s and os.path.basename(s[0]) in SHELLS for s in segments(opener))]
     # Code fed to Python or node that reaches for a device is read as an inline script.
-    out = [(["python3", "-c", body], env) for opener, body in bodies
-           if re.search(r"(^|[\s/;&|])(python[\d.]*|node)\b[^;&|]*$", opener.split("<<")[0]) and DEVICE_CODE.search(body)]
+    inline = [(["python3", "-c", body], env) for opener, body in bodies
+              if re.search(r"(^|[\s/;&|])(python[\d.]*|node)\b[^;&|]*$", opener.split("<<")[0]) and DEVICE_CODE.search(body)]
+    out = []
     for words in segments(text):
         local = {}
         while words:
@@ -290,6 +292,7 @@ def commands(command: str, env: dict | None = None, depth: int = 0) -> list[tupl
                 if w in ("-exec", "-execdir") and words[k + 1:]:
                     out.append((words[k + 1:], seen))
         out.append((words, seen))
+    out += inline                             # after the line's own commands, so that a `cd` before it counts
     if depth < 3:
         for body in nested:
             out += commands(body, env, depth + 1)
@@ -463,6 +466,50 @@ def drives(script: str, args: list[str]) -> bool:
         return False
     name = os.path.basename(script)
     return name in DEVICE_SCRIPTS or (name == "shots.py" and "run" in args)
+
+
+def make_drives(argv: list[str], cwd: str) -> bool:
+    """Whether `make <target>` runs a harness script or a device's own tool, read from the Makefile's
+    recipes for those targets and the ones they need. A target named for a device counts by its name."""
+    if os.path.basename(argv[0]) not in ("make", "gmake") or {"-n", "--dry-run", "--help"} & set(argv[1:]):
+        return False
+    args, wanted, folder, named = argv[1:], [], Path(cwd or "."), ""
+    for i, a in enumerate(args):
+        before = args[i - 1] if i else ""
+        if before in ("-C", "--directory"):
+            folder = folder / os.path.expanduser(a)
+        elif before in ("-f", "--file"):
+            named = a
+        elif not a.startswith("-") and "=" not in a and before not in ("-j", "-l"):
+            wanted.append(a)
+    if any(re.search(r"(?:^|[-_])devices?(?:$|[-_])", w) for w in wanted):
+        return True
+    book = next((p for n in ([named] if named else ["GNUmakefile", "makefile", "Makefile"]) if (p := folder / n).is_file()), None)
+    if not book:
+        return False
+    rules, at = {}, []
+    for line in book.read_text(errors="replace").replace("\\\n", " ").splitlines():
+        if line.startswith("\t"):
+            for name in at:
+                rules[name][1].append(line.strip().lstrip("@-+"))
+        elif m := re.match(r"([^\s:#=][^:#=]*):(?!=)([^=#]*)", line):
+            at = m[1].split()
+            for name in at:
+                rules.setdefault(name, ([], []))[0].extend(m[2].split())
+        elif line.strip() and not line.startswith("#"):
+            at = []
+    todo, seen = wanted or [n for n in rules if not n.startswith(".")][:1], set()
+    while todo:
+        name = todo.pop()
+        if name in seen or name not in rules:
+            continue
+        seen.add(name)
+        todo += rules[name][0]
+        for ran, _ in commands("\n".join(rules[name][1])):
+            script = harness(ran) if ran else None
+            if script and drives(*script) or ran and program(ran)[0] in ON_DEVICE:
+                return True
+    return False
 
 
 def device_words(args: list[str]) -> tuple[list[str], list[str]]:
@@ -645,6 +692,9 @@ def device_rules(data: dict, cmds) -> str | None:
             to = expand(next((a for a in args if a != "--"), "~"), session_env(command))
             cwd = str(Path(cwd or ".") / os.path.expanduser(to))
             groups = common.device_groups(cwd)
+            continue
+        if make_drives(argv, cwd):               # what it runs takes its own lease; only the newest guard is asked for here
+            touched = True
             continue
         ran = harness(argv)
         if ran:

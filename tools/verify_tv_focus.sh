@@ -32,6 +32,26 @@ TAG="${TV_FOCUS_TAG:-APPFOCUS}"
 PASS=0
 FAIL=0
 
+# The whole run holds the device's lease, and no device is taken on an old guard (devlease.hold).
+if [ -z "${TV_FOCUS_HELD:-}" ]; then
+  export TV_FOCUS_HELD=1
+  exec python3 - "$SERIAL" "${BASH_SOURCE[0]}" "$@" <<'PY'
+import os, subprocess, sys
+serial, script, rest = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3:]
+sys.path.insert(0, os.path.dirname(script))
+import bench, devlease
+entry = bench.get(serial)
+if entry and bench.is_never(entry):
+    sys.exit(f"{serial} is never touched.")
+try:
+    with devlease.hold([bench.lease_name(entry) if entry else serial], task="verify_tv_focus"):
+        sys.exit(subprocess.run(["bash", script, *rest], stdin=subprocess.DEVNULL).returncode)
+except RuntimeError as err:
+    print(f"Skipped: {err}. This run covers nothing on {serial}.", file=sys.stderr)
+    sys.exit(2)
+PY
+fi
+
 # A device with an accessibility service on is doing a job with it, and uiautomator suspends every such service.
 ON="$($ADB -s "$SERIAL" shell settings get secure enabled_accessibility_services 2>/dev/null | tr -d '\r')"
 if [ "$ON" != "null" ]; then

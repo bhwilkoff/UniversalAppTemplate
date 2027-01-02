@@ -213,6 +213,19 @@ class TestProof(unittest.TestCase):
             code, out = self.tool(root, "prove", "test_shop.py")
             self.assertEqual(code, want, out)
 
+    # MEASURES (function): proving one Python test runs that test, and not the rest of its file each time
+    # IF RED (2): fix before merging; a change to a much-tested script would outlast CI's time limit
+    # SEEN RED: tools/testproof.py: `and "unittest.main(" in src:` -> `and False:`
+    def test_a_python_proof_runs_only_its_test(self):
+        card = CARD.replace("//", "    #").replace("shop.js", "shop.py")
+        root = self.repo("import unittest, shop\nclass T(unittest.TestCase):\n" + card + "    def test_adds(self):\n"
+                         "        self.assertEqual(shop.total(2, 3), 5)\n    def test_adds_slowly(self):\n"
+                         "        self.fail('another test ran')\nunittest.main()\n", name="test_shop.py")
+        (root / "shop.py").write_text("def total(a, b):\n    return a + b\n")
+        code, out = self.tool(root, "prove", "test_shop.py", "test_adds")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 seen red", out)
+
     # MEASURES (function): each runner's own words for a failed assertion are known from those for a crash
     # IF RED (3): stop trusting Swift, Kotlin, and C# proofs made since
     # SEEN RED: tools/testproof.py: `return not re.search(r"^\s*(?!Xunit` -> `return True or not re.search(r"^\s*(?!Xunit`
