@@ -300,7 +300,7 @@ class Jobs(Launch):
 
     # MEASURES (function): a builder is not started on nothing decided, and the line the refusal prints lets it through
     # IF RED (2): fix before merging; design would be done by whoever is launched
-    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `        if not found:` -> `        if False:`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `found = job_line(prompt)` -> `found = job_line(prompt) or ("build", "#1", "")`
     def test_a_builder_needs_a_job_line_and_the_printed_one_works(self):
         (self.tmp / "docs").mkdir()
         (self.tmp / "docs" / "PLAN.md").write_text("plan")
@@ -334,7 +334,7 @@ class Jobs(Launch):
 
     # MEASURES (function): pull requests named as people write them count, and the refusal never asks for "tried none"
     # IF RED (2): fix before merging; a debugger launch would be refused and told to say nothing was tried
-    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `number = got["number"] or got["address_number"] or got["one"]` -> `number = got["number"]`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `re.findall(r"\d+", got["several"])` -> `re.findall(r"#(\d+)", got["several"])`
     def test_fixes_are_read_as_people_write_them(self):
         self.config(limits={"opus": 50})
         urls = "https://github.com/o/r/pull/12, https://github.com/o/r/pull/14"
@@ -490,7 +490,7 @@ class Jobs(Launch):
 
     # MEASURES (function): asking a building model for a design is refused, and talk about design is not
     # IF RED (2): fix before merging; design would be done on the building model, or ordinary briefs refused
-    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `[ \t]+(?:{followers}))\b",` -> `)\b",`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `or asks_design(m[2], sure):` -> `or asks_design(m[2], False):`
     def test_a_design_ask_goes_to_the_designer(self):
         for ask in ("Design a narrow per-app way to allow names", "Fix it. Then design how the cache works.",
                     "- Please redesign the grid"):
@@ -583,7 +583,7 @@ class Workflows(Launch):
 
     # MEASURES (function): a workflow names the model of its agents, and does not put Opus on builders
     # IF RED (2): fix before merging; workflow agents would run on the session's model
-    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if not re.search(r"\b(model|agentType)\s*:", script):` -> `if False:`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if not re.search(r"\b(model|agentType)\s*:|` -> `if False and not re.search(r"\b(model|agentType)\s*:|`
     def test_a_workflow_names_its_models(self):
         self.assertIn("name no model", self.run_workflow("await agent('do it')") or "")
         self.assertIsNone(self.run_workflow("await agent('do it', {model: 'sonnet'})"))

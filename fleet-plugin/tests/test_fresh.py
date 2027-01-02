@@ -63,6 +63,8 @@ elif sys.argv[1:3] == ["plugin", "update"]:
     json.dump(data, open(book, "w"))
 """
 
+SYSTEM = ("/usr/bin", "/bin")
+
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -191,9 +193,12 @@ class Fresh(Machine):
         self.addCleanup(web.shutdown)
         threading.Thread(target=web.serve_forever, daemon=True).start()
         (self.tmp / "bin" / "gh").unlink()
-        python = self.tmp / "only"
-        python.mkdir()
-        self.env.update(PATH=f"{python}:/usr/bin:/bin", FLEET_GH_PLACES="/nowhere/gh",
+        without = self.tmp / "without-gh"          # a GitHub runner keeps gh in /usr/bin
+        without.mkdir()
+        for program in (p for folder in SYSTEM for p in Path(folder).iterdir() if p.name != "gh"):
+            if not (without / program.name).is_symlink():
+                (without / program.name).symlink_to(program)
+        self.env.update(PATH=str(without), FLEET_GH_PLACES="/nowhere/gh",
                         FLEET_GITHUB_API=f"http://127.0.0.1:{web.server_address[1]}")
         self.assertIn("newer fleet guard", self.device_command())
 

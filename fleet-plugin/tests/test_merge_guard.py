@@ -147,7 +147,7 @@ class Merge(Case):
 
     # MEASURES (function): a decision nobody who designs has read is not merged; the owner's words or a designer's commit let it
     # IF RED (2): fix before merging; design decisions would be written by a building model unread
-    # SEEN RED: fleet-plugin/scripts/merge.py: `left = [what for what, path, lines, _, _ in unquoted` -> `left = [] and [what for what, path, lines, _, _ in unquoted`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `left = [(what, why_unquoted(text, before)) for what` -> `left = [] and [(what, why_unquoted(text, before)) for what`
     def test_a_decision_needs_an_author_who_designs(self):
         merged, out = self.decide(self.BARE)
         self.assertFalse(merged, out)
@@ -159,7 +159,7 @@ class Merge(Case):
 
     # MEASURES (function): any quotation beside the word owner, or a designer's work elsewhere, is not a reading
     # IF RED (2): fix before merging; the check would pass almost any entry
-    # SEEN RED: fleet-plugin/scripts/merge.py: `re.search(r"\bowner\b", side, re.I) and DATE.search(side) for side in around` -> `DATE.search(flat) for side in around`
+    # SEEN RED: fleet-plugin/scripts/merge.py: `[bool(rx.search(side)) for side in around]` -> `[bool(rx.search(flat)) for side in around]`
     def test_a_quotation_counts_only_when_it_is_the_owners(self):
         filler = "The build takes a long time on this Mac, and more words follow here to keep them apart. " * 3
         loose = self.BARE + f'Decided January 1, 2027. The error was "could not find the file". {filler}The owner is busy.\n'
