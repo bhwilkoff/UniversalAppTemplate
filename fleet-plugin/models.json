@@ -62,7 +62,8 @@
   ],
   "failed_fix": [
     "survived (two|both|several|\\d) (fixes|attempts)",
-    "(two|both|three) (fixes|attempts) (have )?(failed|did not)",
+    "(two|both|three)( [a-z]+)? (fixes|attempts)( have| has)?( both| all)? (failed|did not)",
+    "(fixed|failed) twice",
     "(third|fourth|3rd|4th) (fix|attempt)\\b"
   ],
   "looks": {

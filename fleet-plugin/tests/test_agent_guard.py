@@ -313,7 +313,7 @@ class Jobs(Launch):
 
     # MEASURES (function): "build from" something that is not there is refused, and each real source is taken
     # IF RED (2): fix before merging; a builder could name a plan nobody wrote
-    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if "." in w and exists_near(w, cwd)]` -> `if "." in w]`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `and exists_near(w, cwd)]` -> `and w]`
     def test_a_source_that_is_not_there_is_refused(self):
         self.assertIn("Nothing says what was decided", self.brief("fleet:builder", "Job: build, from docs/NONE.md") or "")
         for source in ("#12", "o/r#12", "Decision 081", "https://x.test/p",
@@ -330,6 +330,52 @@ class Jobs(Launch):
         self.assertIn("fleet:debugger", self.brief("fleet:builder", "It survived two fixes.\nJob: fix, tried #4") or "")
         self.assertIsNone(self.brief("fleet:debugger", "Job: fix, tried #4, abc1234"))
         self.assertIn("fleet:builder", self.brief("fleet:debugger", "Job: fix, tried #4") or "")
+
+    # MEASURES (function): pull requests named as people write them count, and the refusal never asks for "tried none"
+    # IF RED (2): fix before merging; a debugger launch would be refused and told to say nothing was tried
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `number = got["number"] or got["address_number"] or got["one"]` -> `number = got["number"]`
+    def test_fixes_are_read_as_people_write_them(self):
+        self.config(limits={"opus": 50})
+        urls = "https://github.com/o/r/pull/12, https://github.com/o/r/pull/14"
+        for named in (urls, "PR 12, PR 14", "PRs 12 and 14", "pull request #12 and abc1234"):
+            self.assertIsNone(self.brief("fleet:debugger", f"Job: fix, tried {named}"), named)
+            self.assertIn("fleet:debugger", self.brief("fleet:builder", f"Job: fix, tried {named}") or "", named)
+        why = self.brief("fleet:builder", "Job: fix, tried restarting it") or ""
+        self.assertIn("names none", why)
+        self.assertNotIn("Job: fix, tried none", why)
+
+    # MEASURES (function): a twice-failed bug does not get through by how its line is written
+    # IF RED (2): fix before merging; Sonnet would retry a bug that is the debugger's
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `elif kind == "mechanical" and failed_fix(prompt) and` -> `elif False and`
+    def test_a_twice_failed_bug_does_not_get_through(self):
+        for prompt in ("Two fixes have both failed.\nJob: fix, tried none", "The two earlier fixes failed.\nJob: fix, tried none",
+                       "It was fixed twice.\nJob: fix, tried none", "Two fixes failed.\nJob: mechanical, fix the crash"):
+            self.assertIn("fleet:debugger", self.brief("fleet:builder", prompt) or "", prompt)
+        for once in ("Job: fix, tried #4, #4", "Job: fix, tried #4, https://github.com/o/r/pull/4",
+                     "Job: fix, tried abc1234, abc1234def"):
+            self.assertIsNone(self.brief("fleet:builder", once), once)
+
+    # MEASURES (function): a plan cited in another repository, or a heading or bold Job line, is taken
+    # IF RED (2): fix before merging; the coordinator's ordinary launch would be refused
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `wanted = [Path(*path.parts[1:])] if len(path.parts) > 2 else []` -> `wanted = []`
+    def test_a_plan_in_another_repository_is_taken(self):
+        app, other = self.tmp / "repos" / "app", self.tmp / "repos" / "Template"
+        (app / ".git").mkdir(parents=True)
+        (other / "docs").mkdir(parents=True)
+        (other / "docs" / "PLAN.md").write_text("plan")
+        (other / "SPEC").write_text("spec")
+        tree = self.tmp / "elsewhere" / "tree"
+        tree.mkdir(parents=True)
+        (tree / ".git").write_text(f"gitdir: {app}/.git/worktrees/tree\n")
+        here = {"cwd": str(app)}
+        for source in ("owner/Template/docs/PLAN.md", "Template/docs/PLAN.md", "owner/Template:docs/PLAN.md",
+                       "`Template:docs/PLAN.md`, part A", str(other / "SPEC"), "Template/SPEC"):
+            self.assertIsNone(self.brief("fleet:builder", f"Job: build, from {source}", **here), source)
+        self.assertIsNone(self.brief("fleet:builder", "Job: build, from owner/Template/docs/PLAN.md", cwd=str(tree)))
+        for line in ("**Job:** build, from #12", "**Job**: build, from #12", "## Job: build, from #12",
+                     "- **Job: build, from #12**"):
+            self.assertIsNone(self.brief("fleet:builder", line, **here), line)
+        self.assertIn("Nothing says", self.brief("fleet:builder", "Job: build, from Template:docs/NONE.md", **here) or "")
 
     # MEASURES (function): research and log reading are sent to the model that fits them
     # IF RED (2): fix before merging; logs would be read by costly agents
