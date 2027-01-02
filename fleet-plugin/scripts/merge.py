@@ -25,6 +25,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agent_guard  # noqa: E402
 import common  # noqa: E402
 import compare  # noqa: E402
 import fresh  # noqa: E402
@@ -315,10 +316,18 @@ def publish_after(repo, number):
 
 
 DECIDED = re.compile(r"(?:^|/)DECISIONS[^/]*\.md$")
-# "## 083 - X", "### 83:", "## Decision 083", "## ADR-12". A range ("001-032") is an index, not an entry.
-HEADING = re.compile(r"^(#{1,4})[ \t]+(?:(?:Decision|ADR)[ \t-]*)?(\d{1,4})\b(?![ \t]*[\u2013\u2014-][ \t]*\d)", re.I)
+# "## 083 - X", "### 83:", "## Decision 083", "## ADR-12", "## D-082", "## #082", "## [082]".
+HEADING = re.compile(r"^(#{1,4})[ \t]+[*_]{0,2}(?:(?:Decision|ADR|DEC|D|No\.?)[ \t-]*)?[\[(#]{0,2}(\d{1,4})\b(.*)", re.I)
+# What follows the number when it opens a range ("001-032", "001 - 032 - docs/...") or a date. Neither is an entry.
+RANGE = re.compile(r"[ \t]*[\u2013\u2014-][ \t]*(\d{1,4})[ \t]*(?:$|[:(]|[\u2013\u2014-][ \t])")
+DAY = re.compile(r"-\d\d-\d\d\b")
 REWRITTEN = 8                          # more changed words than this is a rewrite, not a mended typo
-PLAN = re.compile(r"^docs/(?:.*/)?[^/]*PLAN[^/]*\.md$")
+PLAN = re.compile(r"^(?:docs/(?:.*/)?)?(?:[^/]*[^a-z/])?plans?(?:[^a-z/][^/]*)?\.md$|^docs/(?:.*/)?plans/[^/]+\.md$", re.I)
+REPLANNED = 40, 0.2                    # a plan is ticked off as it is built: a rewrite changes more words, and more of it
+# A word that turns a rule around, however few words change with it.
+TURNS = set("""not no never always only none nothing nobody without except unless every must may cannot can't don't doesn't
+    won't isn't aren't allow allows allowed deny denies denied refuse refuses refused forbid forbidden require requires required
+    optional on off before after enabled disabled public private free paid""".split())
 DESIGNED = re.compile(r"^Co-Authored-By:.*\bClaude (?:Opus|Fable)\b", re.I | re.M)
 QUOTE = re.compile(r'"([^"]+)"|\u201c([^\u201d]+)\u201d')
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b|\b(?:January|February|March|April|May|June|July|August|September|October|"
@@ -327,17 +336,28 @@ NEAR, AFTER = 160, 80                  # how close to a quotation its speaker an
 
 
 def owners_words(text, unless=""):
-    """A quotation of four words or more that names the owner and a date right beside it, and is
-    not already in `unless` (the entry as it was)."""
-    flat, old, end = " ".join(text.split()), " ".join(unless.split()), 0
+    """A quotation of three words or more (an answer to a multiple-choice question is that short) that
+    names the owner and a date right beside it, and is not already in `unless` (the entry as it was)."""
+    return not why_unquoted(text, unless)
+
+
+def why_unquoted(text, unless=""):
+    """What keeps an entry's quotations from being the owner's words, or "" when one is."""
+    flat, old, end, why = " ".join(text.split()), " ".join(unless.split()), 0, []
     for found in QUOTE.finditer(flat):
         said = found[1] or found[2]
         around = (flat[max(end, found.start() - NEAR):found.start()], flat[found.end():found.end() + AFTER])
         end = found.end()
-        if len(said.split()) >= 4 and said not in old and any(
-                re.search(r"\bowner\b", side, re.I) and DATE.search(side) for side in around):
-            return True
-    return False
+        owner, dated = ([bool(rx.search(side)) for side in around] for rx in (re.compile(r"\bowner\b", re.I), DATE))
+        if not any(owner) or said in old:
+            continue
+        if agent_guard.words_in(said) < 3:
+            why.append(f'"{said[:40]}" has fewer than three words')
+        elif not any(o and d for o, d in zip(owner, dated)):
+            why.append(f'"{said[:40]}" has no date beside it and the owner')
+        else:
+            return ""
+    return why[0] if why else "it quotes no words of the owner's"
 
 
 def entries_in(text):
@@ -345,6 +365,8 @@ def entries_in(text):
     out, number, level = {}, None, 0
     for line in text.splitlines():
         found = HEADING.match(line)
+        if found and (span := RANGE.match(found[3])) and int(span[1]) > int(found[2]) or found and DAY.match(found[3]):
+            found = None
         if found:
             number, level = found[2].zfill(3), len(found[1])
             out[number] = line + "\n"
@@ -355,10 +377,32 @@ def entries_in(text):
     return out
 
 
-def rewritten(before, after):
+def changed_words(before, after):
+    """[(the words that went, the words that came)] between two texts."""
     old, new = before.split(), after.split()
     steps = difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
-    return sum(max(b - a, d - c) for tag, a, b, c, d in steps if tag != "equal") > REWRITTEN
+    return [(old[a:b], new[c:d]) for tag, a, b, c, d in steps if tag != "equal"]
+
+
+def rewritten(before, after):
+    """Whether an entry says something else now: many changed words, or a few that turn it around or
+    put one number for another. A reversal in other words (`SQLite` for `Postgres`) is not seen."""
+    steps = changed_words(before, after)
+    if sum(max(len(went), len(came)) for went, came in steps) > REWRITTEN:
+        return True
+    plain = lambda words: [w.strip("*_`.,:;()\"'\u201c\u201d").lower() for w in words]
+    number = re.compile(r"\$?\d+(?:\.\d+)?%?")
+    for went, came in ((plain(went), plain(came)) for went, came in steps):
+        then, now = ([w for w in words if number.fullmatch(w)] for words in (went, came))
+        if (set(went) ^ set(came)) & TURNS or then and now and then != now:
+            return True
+    return False
+
+
+def replanned(before, after):
+    """Whether a plan says something else now. Ticks and notes of what is done are a builder's to make."""
+    changed = sum(max(len(went), len(came)) for went, came in changed_words(before, after))
+    return changed > max(REPLANNED[0], REPLANNED[1] * len(before.split()))
 
 
 def stamp(text):
@@ -448,8 +492,11 @@ def unread_entries(repo, pr, changed):
         if DECIDED.search(name):
             were.update(entries_in(record(repo, base, f.get("previous_filename") or name)))
             now.append((name, entries_in(record(repo, head, name))))
-        elif PLAN.match(name) and f.get("status") == "added":
-            new.append((name, name, None, record(repo, head, name), ""))
+        elif PLAN.match(name):
+            text = record(repo, head, name)
+            before = "" if f.get("status") == "added" else record(repo, base, f.get("previous_filename") or name)
+            if not before or replanned(before, text):
+                new.append((name, name, None, text, before))
     for name, found in now:
         for number, text in found.items():
             before = were.get(number)
@@ -467,7 +514,7 @@ def undesigned(repo, pr):
     unquoted = [n for n in new if not owners_words(n[3], n[4])]
     if not unquoted:
         return None
-    touched = []                                       # (path, the lines a designer's commit added, or None)
+    touched, last = [], {}                             # (path, the lines a designer's commit added, or None)
     commits = pages(f"repos/{repo}/pulls/{pr['number']}/commits")
     calls = commands_at([when for c in commits for when in times(c)])
     for c in commits:
@@ -476,11 +523,21 @@ def undesigned(repo, pr):
                 patch = f.get("patch")                 # GitHub sends none for a very large change
                 touched.append((f["filename"], None if patch is None else
                                 {l[1:] for l in patch.splitlines() if l.startswith("+")}))
-    left = [what for what, path, lines, _, _ in unquoted
-            if not any(name == path and (lines is None or added is None or lines & added) for name, added in touched)]
+                last[f["filename"]] = c["sha"]
+
+    def read(what, path, lines, text):
+        """Whether a designer's commit touched it, and nobody rewrote it after the last one that did."""
+        if not any(name == path and (lines is None or added is None or lines & added) for name, added in touched):
+            return False
+        then = record(repo, last[path], path)
+        if lines is not None:
+            then = entries_in(then).get(what.split()[-1])
+        return not then or not (replanned if lines is None else rewritten)(then, text)
+    left = [(what, why_unquoted(text, before)) for what, path, lines, text, before in unquoted if not read(what, path, lines, text)]
     if left:
-        return (f"nobody who designs has read {', '.join(left)}. Launch fleet:designer to read it and commit what "
-                "it changes, or quote the owner's words with their date in it")
+        return (f"nobody who designs has read {', '.join(f'{what} as it is now ({why})' for what, why in left)}. Launch "
+                "fleet:designer to read it and commit what it changes, or quote the owner's words in it: three words or "
+                "more, with `the owner` and the date right beside them")
     return None
 
 

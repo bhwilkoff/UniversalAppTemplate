@@ -52,16 +52,23 @@
     "where",
     "when"
   ],
-  "design_titles": [
-    "design",
-    "redesign",
-    "propose",
-    "architect"
+  "design_verbs_of_objects": [
+    "figure out",
+    "work out",
+    "think through"
+  ],
+  "design_objects": [
+    "screen", "page", "view", "layout", "navigation", "flow", "behavior", "state", "row", "hero", "header", "footer", "menu",
+    "sheet", "dialog", "panel", "sidebar", "toolbar", "tab", "card", "grid", "shelf", "picker", "form", "button", "control",
+    "icon", "logo", "palette", "typography", "theme", "look", "onboarding", "animation", "transition", "interaction",
+    "interface", "ui", "ux", "player", "widget", "home", "settings", "experience", "feature", "architecture", "schema", "api",
+    "protocol", "structure"
   ],
   "design_not_objects": [
     "review", "reviews", "check", "audit", "critique", "pass", "findings", "notes", "doc", "docs", "document",
     "rules", "system", "tokens", "token", "skill", "skills", "guard", "agent", "test", "tests", "fix", "patch",
-    "list", "summary", "count"
+    "list", "summary", "count", "bug", "error", "crash", "failure", "regression", "cause", "change", "commit", "port",
+    "history", "work", "plan", "command", "script", "query", "step", "edit", "proposal", "decision", "choice"
   ],
   "no_build_agents": [
     "fleet:designer"

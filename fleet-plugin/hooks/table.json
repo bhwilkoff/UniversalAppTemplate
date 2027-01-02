@@ -188,7 +188,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/device_guard.py"
             ],
-            "timeout": 10
+            "timeout": 20
           }
         ]
       },

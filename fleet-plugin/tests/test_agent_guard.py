@@ -313,9 +313,10 @@ class Jobs(Launch):
 
     # MEASURES (function): "build from" something that is not there is refused, and each real source is taken
     # IF RED (2): fix before merging; a builder could name a plan nobody wrote
-    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `and exists_near(w, cwd)]` -> `and w]`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `found = [w for w in words if exists_near(w, cwd)]` -> `found = words`
     def test_a_source_that_is_not_there_is_refused(self):
-        self.assertIn("Nothing says what was decided", self.brief("fleet:builder", "Job: build, from docs/NONE.md") or "")
+        self.assertIn("was not found", self.brief("fleet:builder", "Job: build, from docs/NONE.md") or "")
+        self.assertIn("Nothing says what was decided", self.brief("fleet:builder", "Job: build, the toggle") or "")
         for source in ("#12", "o/r#12", "Decision 081", "https://x.test/p",
                        'the owner: "always choose the right model"'):
             self.assertIsNone(self.brief("fleet:builder", f"Job: build, from {source}"), source)
@@ -343,6 +344,80 @@ class Jobs(Launch):
         why = self.brief("fleet:builder", "Job: fix, tried restarting it") or ""
         self.assertIn("names none", why)
         self.assertNotIn("Job: fix, tried none", why)
+
+    # MEASURES (function): only what a line says was tried is a failed fix, so a review's findings go to a builder
+    # IF RED (2): fix before merging; on January 1 a fix of review findings was sent to Opus for the numbers it named
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `for found in TRIED.finditer(tried_part(rest)):` -> `for found in TRIED.finditer(rest):`
+    def test_only_what_was_tried_counts(self):
+        for once in ("Job: fix review findings on an open PR; PR #62, branch mac-memo-draw, head b41c64b",
+                     "Job: fix, tried #12 (commit abc1234)", "Job: fix, tried #12, which left 1234567 rows wrong",
+                     "Job: fix, tried none; related: #12 #14", "Job: fix, tried #4, on PR 62", "Job: fix, tried #4\nRead PR 12 and #14 first."):
+            self.assertIsNone(self.brief("fleet:builder", once), once)
+        for twice in ("PR 12 and 14", "#12 but it failed, then #14", "the retry in #12, then the lock in #14", "#12,\n#14",
+                      "#12 (abc1234), #14 (def5678)", "in PR 12 and in PR 14", "#12 that failed and #14 that failed too", "#12 but also #14"):
+            self.assertIn("fleet:debugger", self.brief("fleet:builder", f"Job: fix, tried {twice}") or "", twice)
+
+    # MEASURES (function): the ways people write a Job line are read: numbered, a checkbox, a link, a line number, a wrapped line
+    # IF RED (2): fix before merging; ordinary launches would be refused for their punctuation
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `NONE_TRIED = re.compile(r"\btried\b[ \t:,-]*(?:none` -> `NONE_TRIED = re.compile(r"\btried none\b(?:none`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `rest = f"{rest} {line.strip()}".strip()` -> `break`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `words = re.findall(r"\]\(([^()\s]+)\)", text) +` -> `words =`
+    def test_a_job_line_as_people_write_it(self):
+        (self.tmp / "docs").mkdir()
+        (self.tmp / "docs" / "PLAN.md").write_text("plan")
+        (self.tmp / "LICENSE").write_text("x")
+        for line in ("Job: fix, tried: none", "Job: fix (tried none)", "Job: fix, nothing tried", "1. Job: fix, tried none",
+                     "- [ ] Job: fix, tried none", "Job : build, from #12", "Job: build, from docs/PLAN.md:12-40",
+                     "Job: build, from [the plan](docs/PLAN.md)", "Job: build, from LICENSE", "Job: build, from `LICENSE`",
+                     "Job: build, from\ndocs/PLAN.md", 'Job: build, from "always choose\nthe right model"'):
+            self.assertIsNone(self.brief("fleet:builder", line), line)
+        self.assertIsNotNone(self.brief("fleet:builder", "Job: build, from NOFILE"))
+
+    # MEASURES (function): a plan on a branch nobody has checked out, or named by its commit, is taken, and a made-up one is not
+    # IF RED (2): fix before merging; the designer hands over a branch and a commit, so its builder would be refused
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if time.monotonic() < until and in_git(w, repos)][:1]` -> `if False][:1]`
+    def test_a_plan_on_another_branch_is_taken(self):
+        app, run = self.tmp / "repos" / "app", lambda *a: subprocess.run(
+            ["git", "-C", str(self.tmp / "repos" / "app"), *a], env=self.env, check=True, capture_output=True, text=True).stdout.strip()
+        (app / "docs").mkdir(parents=True)
+        run("init", "-q", "-b", "main")
+        run("commit", "-q", "--allow-empty", "-m", "start")
+        run("switch", "-q", "-c", "design/pass")
+        (app / "docs" / "X.md").write_text("plan")
+        run("add", "."), run("commit", "-q", "-m", "plan")
+        sha = run("rev-parse", "--short=9", "HEAD")
+        run("switch", "-q", "main")
+        beside = self.tmp / "repos" / "other"
+        beside.mkdir()
+        for source in ("design/pass:docs/X.md", f"commit {sha}", "docs/X.md on the design branch", "branch design/pass",
+                       f"{app}/docs/X.md (on branch design/pass)"):
+            self.assertIsNone(self.brief("fleet:builder", f"Job: build, from {source}", cwd=str(app)), source)
+        run("remote", "add", "origin", "https://github.com/o/Memo.git")
+        for source in ("app@design/pass:docs/X.md", "o/Memo docs/X.md", "o/Memo/docs/X.md"):
+            self.assertIsNone(self.brief("fleet:builder", f"Job: build, from {source}", cwd=str(beside)), source)
+        for source in ("design/pass:docs/NONE.md", "1234567abc", "design/none"):
+            self.assertIn("was not found", self.brief("fleet:builder", f"Job: build, from {source}", cwd=str(app)) or "", source)
+
+    # MEASURES (function): the owner's three-word answer backs a build when the line names the owner, and a refused one says why
+    # IF RED (2): fix before merging; most answers to a question are that short ("Remove it everywhere")
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `least = 3 if OWNER.search(` -> `least = 4 if OWNER.search(`
+    def test_the_owners_short_answer_is_enough(self):
+        for said in ('the owner: "Remove it everywhere"', 'the owner\'s answer, "Yes, allow it"', '"Now, closed first (Recommended)", the owner'):
+            self.assertIsNone(self.brief("fleet:builder", f"Job: build, from {said}"), said)
+        self.assertIn("three words", self.brief("fleet:builder", 'Job: build, from "Remove it everywhere"') or "")
+        self.assertIn("2 word(s)", self.brief("fleet:builder", 'Job: build, from the owner: "do it"') or "")
+
+    # MEASURES (function): a refusal never offers a source the brief rules out or only mentions
+    # IF RED (2): fix before merging; an agent pastes the line it is given, so the refusal would write its own way around
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `if RESTS_ON.search(s) and not NEGATED.search(s)]` -> `]`
+    def test_the_line_offered_comes_from_what_the_work_rests_on(self):
+        (self.tmp / "README.md").write_text("x")
+        for brief in ("Do not touch README.md. Add a toggle.", "Unrelated to #999. Add a toggle.", "README.md has the list. Add a toggle.",
+                      "Build the toggle without #12."):
+            why = self.brief("fleet:builder", brief) or ""
+            self.assertIn("launch again: `Job: build, from <a file", why, brief)
+        self.assertIn("launch again: `Job: build, from README.md`", self.brief("fleet:builder", "Carry out README.md.") or "")
+        self.assertIn("launch again: `Job: build, from #12`", self.brief("fleet:builder", "Build it from #12.") or "")
 
     # MEASURES (function): a twice-failed bug does not get through by how its line is written
     # IF RED (2): fix before merging; Sonnet would retry a bug that is the debugger's
@@ -375,7 +450,7 @@ class Jobs(Launch):
         for line in ("**Job:** build, from #12", "**Job**: build, from #12", "## Job: build, from #12",
                      "- **Job: build, from #12**"):
             self.assertIsNone(self.brief("fleet:builder", line, **here), line)
-        self.assertIn("Nothing says", self.brief("fleet:builder", "Job: build, from Template:docs/NONE.md", **here) or "")
+        self.assertIn("was not found", self.brief("fleet:builder", "Job: build, from Template:docs/NONE.md", **here) or "")
 
     # MEASURES (function): research and log reading are sent to the model that fits them
     # IF RED (2): fix before merging; logs would be read by costly agents
@@ -399,6 +474,19 @@ class Jobs(Launch):
                      "Build the picker. Decide which helper to reuse.", "Design a test that fails without the fix"):
             self.assertIsNone(self.brief("fleet:reviewer", fine), fine)
         self.assertIsNone(self.brief("fleet:reviewer", "Look.", title="Design review of the header"))
+
+    # MEASURES (function): a design is known by what is asked for: a screen or a plan for one is, a test, a fix, or a port is not
+    # IF RED (2): fix before merging; design would be done by Sonnet, or ordinary work refused
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `return not named("design_not_objects") and (sure or named("design_objects") or bool(` -> `return sure and (True or bool(`
+    def test_a_design_is_known_by_what_is_asked_for(self):
+        for ask in ("Design Home's new hero row", "Design tvOS focus behavior", "Design empty states", "Figure out the best layout",
+                    "Draft a plan for the new navigation"):
+            self.assertIn("fleet:designer", self.brief("fleet:reviewer", ask) or "", ask)
+            self.assertIn("fleet:designer", self.brief("fleet:reviewer", "Look.", title=ask) or "", ask)
+        for fine in ("Design the regression test first", "Design: implement approved plan", "Propose the smallest fix and apply it",
+                     "Design port to Roku", "Figure out the layout bug", "Draft a plan for the release", "Build it per redesign proposal R1"):
+            self.assertIsNone(self.brief("fleet:reviewer", fine), fine)
+            self.assertIsNone(self.brief("fleet:reviewer", "Look.", title=fine), fine)
 
     # MEASURES (function): asking a building model for a design is refused, and talk about design is not
     # IF RED (2): fix before merging; design would be done on the building model, or ordinary briefs refused
@@ -511,6 +599,21 @@ class Workflows(Launch):
         for fine in ("const model = 'sonnet'; await agent('x', {model})", "await agent('x', {effort, model })",
                      "await agent('x', {...options})", "await agent('see http://x', {model: 'sonnet'})"):
             self.assertIsNone(self.run_workflow(fine), fine)
+
+    # MEASURES (function): two slashes inside a prompt are not a comment, and a designer named in a prompt does not let Opus pass
+    # IF RED (2): fix before merging; an ordinary workflow would be refused, and Opus could build in one that says the right word
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `script, strings = js_code(script)` -> `script, strings = re.sub(r"//[^\n]*", "", script), [script]`
+    # SEEN RED: fleet-plugin/scripts/agent_guard.py: `fits = lambda code: any(strings[int(n)] in RULES.get("opus_agents", [])` -> `fits = lambda code: any("fleet:designer" in strings[int(n)]`
+    def test_what_a_prompt_says_is_not_code(self):
+        for fine in ("await agent('drop the // comments', {model: 'sonnet'})", "await agent('x', {\"model\": 'sonnet'})",
+                     "await agent(`a ${f(`b`)} // c`, {model})",
+                     "await agent('x', {model: 'opus', agentType: 'fleet:designer'})",
+                     "const o = {model: 'opus'}; await agent('x', {...o, agentType: 'fleet:designer'})"):
+            self.assertIsNone(self.run_workflow(fine), fine)
+        for wrong in ("await agent('ask fleet:designer', {model: 'opus'})", "const o = {model: 'opus'}; await agent('as fleet:designer said', o)",
+                      "await agent('a', {model: 'opus'}); await agent('b', {model: 'opus', agentType: 'fleet:designer'})"):
+            self.assertIn("Opus", self.run_workflow(wrong) or "", wrong)
+        self.assertIn("name no model", self.run_workflow("await agent('say model: sonnet')") or "")
 
 
 class Running(Launch):

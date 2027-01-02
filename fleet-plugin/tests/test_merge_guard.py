@@ -125,13 +125,16 @@ class Merge(Case):
     SONNET = "x\n\nCo-Authored-By: Claude Sonnet 5 <a@b>"
     OPUS = "x\n\nCo-Authored-By: Claude Opus 5.6 <a@b>"
 
-    def decide(self, head, message=SONNET, before="", patch=None, when="2027-01-01T18:00:00Z", name="DECISIONS.md"):
-        """(merged, what was said) for a pull request that takes a decision record from `before` to `head`."""
+    def decide(self, head, message=SONNET, before="", patch=None, when="2027-01-01T18:00:00Z", name="DECISIONS.md",
+               then=None):
+        """(merged, what was said) for a pull request that takes a decision record from `before` to `head`.
+        then: the record as its one commit left it, when something changed it since."""
         pack = lambda text: {"content": base64.b64encode(text.encode()).decode()}
         added = patch if patch is not None else "@@\n" + "".join(f"+{l}\n" for l in head.splitlines())
         by = {"date": when}
         more = {"pulls/7/files": [{"filename": name, "status": "modified", "patch": added}],
                 f"contents/{name}?ref=main": pack(before), f"contents/{name}?ref=abc12345": pack(head),
+                f"contents/{name}?ref=c1": pack(head if then is None else then),
                 "pulls/7/commits": [{"sha": "c1", "commit": {"message": message, "author": by, "committer": by}}],
                 "commits/c1": {"files": [{"filename": name, "patch": added}]}}
         _, merged, out = self.merge(more=more)
@@ -173,6 +176,59 @@ class Merge(Case):
         self.assertTrue(self.decide(old.replace("by name", "by its name"), before=old)[0])
         self.assertTrue(self.decide(old, before=old)[0])
         self.assertTrue(self.decide("## Index\n\n### 001\u2013032 \u2014 the archive\n")[0])
+
+    # MEASURES (function): a decision is read however its heading is written, and a range of numbers is still an index
+    # IF RED (2): fix before merging; an entry headed `## D-082` would be merged unread
+    # SEEN RED: fleet-plugin/scripts/merge.py: `(?:(?:Decision|ADR|DEC|D|No\.?)[ \t-]*)?[\[(#]{0,2}(\d{1,4})` -> `(?:(?:Decision|ADR)[ \t-]*)?(\d{1,4})`
+    def test_every_form_of_heading_is_an_entry(self):
+        for head in ("## D-083", "## #083", "## [083]", "## 083 - 10-foot rows", "## 083 - 10 rows on a screen"):
+            merged, out = self.decide(f"{head}\n\nDo it.\n")
+            self.assertFalse(merged, head)
+            self.assertIn("entry 083", out, head)
+        for index in ("### 001 - 032 - the archive\n\nx\n", "### 001-032\n\nx\n"):
+            self.assertTrue(self.decide(index)[0], index)
+
+    # MEASURES (function): a few words that turn a decision around, or change its number, hold it; other small edits do not
+    # IF RED (2): fix before merging; "asks" could become "never asks" with nobody who designs seeing it
+    # SEEN RED: fleet-plugin/scripts/merge.py: `if (set(went) ^ set(came)) & TURNS or then and now and then != now:` -> `if False:`
+    def test_a_small_reversal_is_held(self):
+        old = "## 050 - X\n\nA guard asks before a device is touched, and it allows 3 looks in half an hour.\n"
+        for a, b in (("asks", "never asks"), ("3 looks", "9 looks"), ("before", "after")):
+            self.assertFalse(self.decide(old.replace(a, b), before=old)[0], b)
+        for a, b in (("half an hour", "thirty minutes"), ("a device", "the device")):
+            self.assertTrue(self.decide(old.replace(a, b), before=old)[0], b)
+
+    # MEASURES (function): a plan is read wherever it is and however it is capitalized, and again when it is rewritten, not when it is ticked
+    # IF RED (2): fix before merging; a builder could write or replace the plan it builds from
+    # SEEN RED: fleet-plugin/scripts/merge.py: `if not before or replanned(before, text):` -> `if f.get("status") == "added":`
+    def test_a_plan_is_read_when_it_is_new_or_rewritten(self):
+        for name in ("docs/x-plan.md", "PLAN.md", "docs/plans/home.md"):
+            merged, out = self.decide("Build the rows.\n", name=name)
+            self.assertFalse(merged, name)
+            self.assertIn(name, out)
+        plan = "".join(f"- [ ] Step {n}: build part {n} of the screen and test it on a phone.\n" for n in range(20))
+        self.assertTrue(self.decide(plan.replace("[ ] Step 1:", "[x] Step 1:") + "Done in #12.\n", before=plan, name="PLAN.md")[0])
+        self.assertFalse(self.decide("".join(f"Something else altogether, number {n}, is what we do now.\n" for n in range(20)),
+                                     before=plan, name="PLAN.md")[0])
+        self.assertTrue(self.decide("Planets.\n", name="docs/planets.md")[0])
+
+    # MEASURES (function): an entry rewritten after the designer committed it is not read any more
+    # IF RED (2): fix before merging; a designer's heading would carry any text a builder put under it
+    # SEEN RED: fleet-plugin/scripts/merge.py: `return not then or not (replanned if lines is None else rewritten)(then, text)` -> `return True`
+    def test_a_rewrite_after_the_designer_is_unread(self):
+        final = self.BARE + "Nothing asks anything before a device is touched, so any session may drive any of them now.\n"
+        merged, out = self.decide(final, self.OPUS, then=self.BARE)
+        self.assertFalse(merged, out)
+        self.assertIn("as it is now", out)
+        self.assertTrue(self.decide(final, self.OPUS, then=final)[0])
+
+    # MEASURES (function): the owner's three-word answer lets a decision in, and a refusal says what the quotation lacks
+    # IF RED (2): fix before merging; an answer to a question could back no decision, and nobody would be told why
+    # SEEN RED: fleet-plugin/scripts/merge.py: `if agent_guard.words_in(said) < 3:` -> `if agent_guard.words_in(said) < 4:`
+    def test_a_short_answer_from_the_owner_is_his_words(self):
+        self.assertTrue(self.decide(self.BARE + 'The owner, January 1, 2027: "Remove it everywhere."\n')[0])
+        self.assertIn("fewer than three words", self.decide(self.BARE + 'The owner, January 1, 2027: "do it"\n')[1])
+        self.assertIn("no date beside it", self.decide(self.BARE + 'The owner: "remove it everywhere"\n')[1])
 
     # MEASURES (function): the model that ran the commit decides, whatever its co-author line says
     # IF RED (2): fix before merging; a designer's own work would be refused, or a builder's passed under an Opus session

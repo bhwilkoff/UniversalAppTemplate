@@ -183,6 +183,17 @@ def note_denial(reason: str, rule: str) -> None:
         log_error("denials", str(err))
 
 
+def note_doubt(guard: str, rule: str) -> None:
+    """Something a guard let through because it could not tell. models.py report counts these."""
+    try:
+        state_dir().mkdir(parents=True, exist_ok=True)
+        with open(state_dir() / "doubts.jsonl", "a") as f:
+            f.write(json.dumps({"guard": guard, "rule": rule, "session": HOOK.get("session_id"),
+                                "agent_type": HOOK.get("agent_type"), "at": time.time()}) + "\n")
+    except OSError as err:
+        log_error("doubts", str(err))
+
+
 def deny(reason: str, rule: str = "") -> None:
     note_denial(reason, rule)
     print(json.dumps({"hookSpecificOutput": {

@@ -237,6 +237,71 @@ class AgentWaits(Case):
                      "curl -s https://api.github.com/repos/o/r/releases/latest"):
             self.assertEqual([self.ask(fine) for _ in range(4)], [""] * 4, fine)
 
+    # MEASURES (function): text written to a file or a commit message waits for nobody; what a shell runs does
+    # IF RED (2): fix before merging; an agent could not write a script that sleeps
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `out += [(body, None if None in shells else shells[0])] if shells else []` -> `out += [(body, None)]`
+    def test_text_written_to_a_file_is_not_a_wait(self):
+        for fine in ("cat <<'EOF' > a.sh\nsleep 600\nEOF", "git commit -F - <<'EOF'\nA test\nsleep 600\nEOF",
+                     "cat > /x/a.sh <<'EOF'\nsleep 600\nEOF\nnohup bash /x/a.sh &", "timeout 200 bash <<'EOF'\nsleep 600\nEOF"):
+            self.assertEqual(self.ask(fine), "", fine)
+        for waits in ("bash <<'EOF'\nsleep 600\nEOF", "cat <<'EOF' | bash\nsleep 600\nEOF", "cat > /x/a.sh <<'EOF'\nsleep 600\nEOF\nbash /x/a.sh"):
+            self.assertIn("5 minutes", self.ask(waits), waits)
+
+    # MEASURES (function): a loop that only asks (curl, git fetch) is a wait, and one that sends, or fetches different things, is work
+    # IF RED (2): fix before merging; an agent could poll for ten minutes as "work"
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `if run and not shell.ASSIGN.match(run[0]) and not only_asks(run, item):` -> `if run and not shell.ASSIGN.match(run[0]) and os.path.basename(run[0]) not in IDLE:`
+    def test_a_loop_that_only_asks_is_a_wait(self):
+        for waits in ("for i in $(seq 20); do curl -s https://x.test/status; sleep 30; done", "for i in $(seq 20); do git -C /x fetch -q origin; sleep 30; done",
+                      "i=0; while [ $i -lt 40 ]; do curl -s https://x.test/status; sleep 30; i=$((i+1)); done"):
+            self.assertIn("5 minutes", self.ask(waits), waits)
+        for fine in ("for i in $(seq 20); do curl -s -X POST https://x.test/go; sleep 30; done",
+                     "for page in a b c d e f; do curl -s https://x.test/$page; sleep 60; done"):
+            self.assertEqual(self.ask(fine), "", fine)
+
+    # MEASURES (function): a long loop around a program the guard does not know is let through, and written down
+    # IF RED (1): fix when next here; nobody would see how often that gap is used
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `common.note_doubt("wait guard", "a long loop that may be a poll")` -> `pass`
+    def test_a_doubtful_loop_is_written_down(self):
+        self.assertEqual(self.ask("for i in $(seq 20); do python3 check.py; sleep 30; done"), "")
+        said = (self.state / "doubts.jsonl").read_text() if (self.state / "doubts.jsonl").exists() else ""
+        self.assertIn("may be a poll", said)
+
+    # MEASURES (function): what is put in the background in brackets is not waited for, unless `wait` follows
+    # IF RED (2): fix before merging; starting something for later would be refused
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `toks = toks if joins else foreground(toks)` -> `toks = toks`
+    def test_brackets_in_the_background_are_not_waited_for(self):
+        for fine in ("(sleep 400; echo done) &", "(sleep 400; echo done) > x.log 2>&1 &", "{ sleep 400; echo; } &", "sleep 400 && echo done &"):
+            self.assertEqual(self.ask(fine), "", fine)
+        for waits in ("(sleep 400; echo done)", "(sleep 400) & wait", "(sleep 400); (sleep 1) &"):
+            self.assertIn("5 minutes", self.ask(waits), waits)
+
+    # MEASURES (function): asking whether a pull request merged is a look each time; reading what it says is not
+    # IF RED (2): fix before merging; that question is the usual poll, and it was never counted
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `or words[:2] == ["pr", "view"] and asks_state(args) and not confirms(acted, args, command)` -> `or words[:2] == ["pr", "view"] and any(FIELDS.search(a) for a in args)`
+    def test_asking_whether_it_merged_is_a_look(self):
+        def four(command):
+            for f in (self.state / "looks").glob("*"):
+                f.unlink()
+            return [bool(self.ask(command)) for _ in range(5)]
+        self.assertEqual(four("gh pr view 1 -R o/r --json state,mergedAt"), [False, False, False, True, True])
+        self.assertEqual(four("gh pr view 1 -R o/r"), [False, False, False, False, True], "the first time is for its text")
+        self.assertEqual(four("gh pr view 1 -R o/r --json title,body,files,state"), [False] * 5)
+
+    # MEASURES (function): a line that opens or comments on a pull request and then confirms it is not refused as a look
+    # IF RED (2): fix before merging; the work on that line would be refused with the question
+    # SEEN RED: fleet-plugin/scripts/wait_guard.py: `return acted and not any(` -> `return False and not any(`
+    def test_confirming_what_the_line_did_is_not_a_look(self):
+        def last(command):
+            for f in (self.state / "looks").glob("*"):
+                f.unlink()
+            return [bool(self.ask(command)) for _ in range(4)][-1]
+        state = "gh pr view 1 -R o/r --json state,url"
+        for fine in (f"gh pr create -R o/r -F b.md && {state}", f"git push -q origin x; {state}", f"gh pr comment 1 -b hi; {state}"):
+            self.assertFalse(last(fine), fine)
+        for looks in (f"gh pr update-branch 1; sleep 30; {state}", f"{state}; gh pr comment 1 -b hi",
+                      "git push; gh pr view 1 --json statusCheckRollup", "git push; gh pr checks 1"):
+            self.assertTrue(last(looks), looks)
+
     # MEASURES (function): driving a Roku in a loop, and a loop left in the background, are work and not waits
     # IF RED (2): fix before merging; ordinary device work would be refused
     # SEEN RED: fleet-plugin/scripts/wait_guard.py: `if works(toks[a:b + 1]) or (backgrounded(toks, b) and not joins):` -> `if False:`

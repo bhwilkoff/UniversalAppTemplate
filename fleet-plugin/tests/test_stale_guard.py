@@ -109,7 +109,17 @@ class Guard(Case):
         for run in (f"cd {old} && python3 land.py 12", f"{old}/land.py 12"):
             self.assertIn("1.0.2", self.reason(run) or "", run)
 
-    # MEASURES (function): an agent told an old path is sent to the installed one
+    # MEASURES (function): code handed to Python is judged in the folder the line went to, not the one it started in
+    # IF RED (2): fix before merging; work in a current checkout would be refused for an old copy somewhere else
+    # SEEN RED: fleet-plugin/scripts/device_guard.py: `    out += inline ` -> `    out = inline + out `
+    def test_heredoc_code_is_judged_where_the_line_went(self):
+        elsewhere = self.tmp / "elsewhere"
+        elsewhere.mkdir()
+        code = "python3 - <<'EOF'\nimport subprocess, devlease\nEOF"
+        self.tools(adb_run="current", devlease="older")
+        self.assertIsNotNone(self.reason(code))
+        self.assertIsNone(self.reason(f"cd {elsewhere} && {code}"))
+
     # IF RED (2): fix before merging; agents loaded earlier would keep running old scripts
     # SEEN RED: fleet-plugin/scripts/stale_guard.py: `if common.version_key(found["version"]) >= common.version_key(newest.name):` -> `if True:`
     def test_a_script_of_an_older_cached_version_is_refused_with_the_newest_path(self):
