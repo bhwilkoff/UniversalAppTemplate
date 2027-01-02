@@ -89,7 +89,6 @@ class Duo(Case):
             self.assertTrue(lane.spoiled)
         lane = self.lane()
         lane.lent = lambda: None
-        lane.before = lambda shape: None        # the look for floating windows (test_shots_floating)
         shot.write_bytes(b"private")
         lane.launch, lane.settle = lambda env: 5, lambda frame, expect: (shot, "Mum: are you coming tonight", False)
         with self.assertRaisesRegex(apple.Spoiled, "does not show"):

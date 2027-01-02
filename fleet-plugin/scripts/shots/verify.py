@@ -104,8 +104,6 @@ OTHERS = re.compile(r"share|picker|choos|contact|message|mail|notif|account|peop
 # Words only a system prompt writes. One stays over whatever is opened next, and what is behind it can be a map of the home.
 DIALOG = re.compile(r"don.?t allow|allow once|allow while using|allow full access|limit access|ask app not to track|"
                     r"would like to (?:find and connect|send you|access|use|track|add)|trust this computer|apple account verification", re.I)
-# The letters of a keyboard's rows, or its space bar beside its number key.
-KEYBOARD = re.compile(r"\bq ?w ?e ?r ?t ?y|\ba ?s ?d ?f ?g ?h ?j|\b123\b[\s\S]{0,40}\bspace\b|\bspace\b[\s\S]{0,40}\breturn\b", re.I)
 # A type that puts the system's own sheet on screen: it lists the people and devices around, whatever it is called.
 SYSTEM_SHEET = re.compile(r"\b(?:UIActivityViewController|UIDocumentPickerViewController|UIDocumentInteractionController|"
                           r"SFSafariViewController|MFMailComposeViewController|MFMessageComposeViewController|PHPickerViewController|"

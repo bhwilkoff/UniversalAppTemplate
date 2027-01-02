@@ -6,6 +6,7 @@ import io
 import json
 import sys
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from helpers import PLUGIN, Case
@@ -406,6 +407,30 @@ class Published(Case):
         old = {"shape": "iPhone", "source": "iPhone, bench", "time": verify.COVERED_SINCE + 1, "screened": verify.SCREENING}
         self.assertIn("not screened", verify.unpublishable(old, kept) or "published")
         self.assertIsNone(verify.unpublishable({**old, "time": verify.COVERED_SINCE - 10}, kept))
+
+
+class DeletedFrame(Case):
+    # MEASURES (function): a lane that deleted its frames and stopped leaves those screens owed, and the run says why it stopped
+    # IF RED (2): fix it; the run ends in a crash that hides what the device did
+    # SEEN RED: fleet-plugin/scripts/shots.py: `        if not Path(picture).is_file():         ` -> `        if False:         `
+    def test_a_deleted_frame_is_not_an_error(self):
+        class Spoils(Phone):
+            def take(self, *args):
+                if len(self.opened) == 2:
+                    for path in self.folder.glob("*.png"):
+                        path.unlink()
+                    err = RuntimeError("something that is not the app floats over it")
+                    err.over = True
+                    raise err
+                return super().take(*args)
+
+        try:
+            rows, said = LookedAtAgain.run_with(self, Spoils(self.tmp))
+        except FileNotFoundError as err:
+            self.fail(f"the run crashed on a frame the lane had deleted: {err}")
+        self.assertIn("floats over it", said)
+        self.assertIn("its picture was deleted", said)
+        self.assertFalse(rows.get("Entry", {}).get("file"))      # it was waiting to be looked at again
 
 
 if __name__ == "__main__":
