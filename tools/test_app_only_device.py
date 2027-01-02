@@ -21,6 +21,7 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 os.environ.pop("DEVICE_LEASE_HOLDER_PID", None)
+os.environ["CLAUDE_CONFIG_DIR"] = str(Path(tempfile.gettempdir()) / "fleet-tests-have-no-claude")   # no GitHub is asked
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_config  # noqa: E402
 import apple_device as ad  # noqa: E402
