@@ -193,6 +193,17 @@ published.
 - **A real device retakes a simulator's picture once,** on the iPhone, iPad, and Duo.
 - **Tries are counted apart.** What a real device refuses is kept under `bench` in the manifest and takes none of the three
   tries a simulator has. Screens that can show another person are left to simulators before anything opens.
+- **A real device's picture is covered before it is stored** (`shots/cover.py`). The status bar is painted over, and on the
+  Duo its column at the top right, where the clock and what is playing stand. So is each name, address, number, or handle the
+  app's own words do not hold, a line where a banner comes, and text read with little confidence. The box is filled with the
+  color at its edge and a bar stands for the line; nothing is blurred. The covered picture is read again, and it is deleted,
+  with the frame, when it still holds any of that, when more than a quarter of its lines or a tenth of its area is covered,
+  or when the screen's own words are gone. Publishing takes only the file that was proven. A television's picture is still
+  looked at by a person, and a Windows PC's names are still refused. `shots.py rescreen` covers the pictures stored before.
+  When a change is judged, the boxes of either picture are painted on both, so a cover is never read as a change, and the
+  sheet says how many lines are covered.
+  Measured on Ear Drama's 44 real pictures (January 1, 2027): 37 covered and kept, 7 refused for more than a tenth or a
+  quarter covered, nearly all pages of a catalog script, which the app's source does not hold (step 5B).
 - **Labels are read apart** (`shots/reading.py`): a line is cut where two words are 0.6 of its height apart, and an empty line
   ends a block, so two labels side by side are not read as a name. A name is known only as whole words of the app's own, and
   an Android build's `assets/` and `res/raw/` count as the app's own, as an Apple build's data does. A name or a system word

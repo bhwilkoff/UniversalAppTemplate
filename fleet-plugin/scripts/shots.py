@@ -50,7 +50,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import roster  # noqa: E402
 import skill_routes  # noqa: E402
-from shots import ENGINE, benchrow, lent, routes, store, sweep, verify  # noqa: E402
+from shots import ENGINE, benchrow, cover, lent, routes, store, sweep, verify  # noqa: E402
 from shots.lanes import android, roku, windows  # noqa: E402
 
 PILLOW = "pillow==12.3.0"
@@ -548,6 +548,8 @@ def capture(app, set_, taker, todo, commit, end, tally):
             seen.unlink(missing_ok=True)
         elif not reason and strangers:
             reason = verify.stranger(words, public)
+            if reason == verify.UNNAMED and hasattr(taker, "read"):        # covered before it is stored, not refused
+                reason = None
         if reason and bench:        # a real screen's words can name what is in the house, so they are not printed either
             reason = verify.publishable(reason)
         if reason == "private" or (reason and strangers):       # nothing refused from a real device is set aside to look at
@@ -567,6 +569,13 @@ def capture(app, set_, taker, todo, commit, end, tally):
 
     def keep(pair, picture, words, moving, took):
         surface, shape, key = pair["surface"], pair["shape"], app.key(pair)
+        covered = None
+        if bench and not getattr(taker, "unseen", False) and hasattr(taker, "read"):
+            try:        # what is not surely the app's is painted over, and the covered picture is what is kept and judged
+                picture, words, covered = cover.apply(picture, taker.read, shape, public, private, route(pair)["expect"],
+                                                      getattr(taker, "alone", False))
+            except cover.Unsafe as err:
+                return refuse(pair, str(err), None, took)
         with Image.open(picture) as im:
             size = im.size
             webp = Path(picture).with_suffix(".webp")
@@ -574,12 +583,14 @@ def capture(app, set_, taker, todo, commit, end, tally):
         old = set_.get(surface, shape)
         # The old file stays only when not one part of the picture changed. A new tile color and a symbol are under half a percent
         # of it, and a share that large once kept the old pixels under the new code's key (CentMemo, January 1, 2027).
-        screened = verify.SCREENING if bench and not getattr(taker, "unseen", False) else None
+        screened = None
+        if bench and not getattr(taker, "unseen", False):
+            screened = verify.COVERED if covered else verify.SCREENING
         same = set_.intact(old) and verify.same(app.folder / old["file"], webp) == 1.0 and old.get("words") == verify.flat(words)
-        if not (same and set_.moved(surface, shape, key, commit, screened=screened)):
+        if not (same and set_.moved(surface, shape, key, commit, screened=screened, covered=covered)):
             set_.keep(surface, shape, webp, key=key, commit=commit, source=taker.source + (", still moving" if moving else ""),
                       build=getattr(taker, "build", "web:local"), size=size, words=verify.flat(words), hashed=verify.twin_hash(picture),
-                      screened=screened)
+                      screened=screened, covered=covered)
         tally["kept"] += 1
         print(f"kept     {surface} | {shape} [{took:.0f}s]", flush=True)
         set_.save()
@@ -847,6 +858,42 @@ def looked(app, surface, shape):
         set_.save()
 
 
+def rescreen(app, read):
+    """Cover the real devices' pictures stored before they were covered, with no device: each is covered and read again, and
+    one that cannot be made safe is dropped. -> (covered, dropped)"""
+    with_pillow()
+    from PIL import Image
+    private, public = verify.private_words(), app.public()
+    done = dropped = 0
+    with store.locked(app.folder), tempfile.TemporaryDirectory(prefix="shots-run-") as temp:
+        set_ = store.Set(app.folder)
+        for name in list(set_.manifest["pairs"]):
+            row = set_.manifest["pairs"][name]          # a save gives new row objects, so each is looked up
+            if not (row.get("file") and row.get("screened") != verify.COVERED and verify.real_device(row.get("source") or "")
+                    and row["shape"] not in ("Apple TV", "Android TV") and not row["source"].startswith("Windows")):
+                continue
+            stored, frame = app.folder / row["file"], Path(temp) / "frame.png"
+            with Image.open(stored) as image:
+                image.convert("RGB").save(frame)
+            alone = row["shape"] == "Mac" or row["shape"] == "Roku"
+            try:
+                picture, words, covered = cover.apply(frame, read, row["shape"], public, private, alone=alone)
+            except cover.Unsafe as err:
+                print(f"dropped  {row['surface']}, {row['shape']}: {err}")
+                stored.unlink(missing_ok=True)
+                row.pop("file")
+                dropped += 1
+            else:
+                with Image.open(picture) as image:
+                    image.save(stored, "WEBP", quality=88)
+                picture.unlink()
+                row.update(screened=verify.COVERED, words=verify.flat(words), sha=store.digest(stored),
+                           covered={**covered, "sha": store.digest(stored)}, checked=time.time())
+                done += 1
+            set_.save()
+    return done, dropped
+
+
 def publish(app):
     set_ = store.Set(app.folder)
     if not any(r.get("file") for r in set_.manifest["pairs"].values()):
@@ -947,7 +994,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["setup", "check", "plan", "due", "build", "run", "work", "workers", "came", "before", "status", "sheet", "pull",
                                              "publish", "bench", "devices", "kinds", "add", "looked", "left", "lend",
-                                             "mac-approve", "tidy"])
+                                             "mac-approve", "tidy", "rescreen"])
     parser.add_argument("screen", nargs="?")
     parser.add_argument("--root", default=".")
     parser.add_argument("--lane")
@@ -998,6 +1045,16 @@ def main(argv=None):
         if a.command == "mac-approve":
             from shots.lanes import apple
             return 0 if apple.MacLane(app.root, app.config).approve(a.minutes or 10) else 1
+        if a.command == "rescreen":
+            from shots.lanes import apple
+            with tempfile.TemporaryDirectory(prefix="shots-run-") as temp:
+                reader = apple.reader(Path(temp))
+                try:
+                    done, dropped = rescreen(app, reader)
+                finally:
+                    reader.stop()
+            print(f"{app.name}: {done} pictures covered, {dropped} dropped. `publish` sends them.")
+            return 0
         if a.command == "devices":
             return exit_code(devices(app, a.max_minutes, lanes=a.lane.split(",") if a.lane else None))
         if a.command == "kinds":

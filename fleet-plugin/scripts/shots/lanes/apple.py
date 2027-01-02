@@ -352,6 +352,13 @@ def bundled(app, most=20_000_000):
     return "\n".join(out)
 
 
+def reader(folder):
+    """The reader of words, built into `folder`. Whoever asks stops it."""
+    binary = Path(folder) / "ocr"
+    run("swiftc", "-O", HERE / "ocr.swift", "-o", binary, timeout=300)
+    return Reader(binary)
+
+
 class Native:
     """What the Apple lanes share: the helpers built from Swift, and waiting for a screen to be drawn. A lane says how a
     screen is shown (`showing`), and photographs it in one of two ways: `take` waits for its words, and `snap` does not."""
@@ -629,6 +636,7 @@ class MacLane(Native):
     """The Mac app on GitHub's Mac, or here in a sandbox, one window photographed by its id."""
 
     kind = "mac"
+    alone = True        # one window is photographed: no status bar or banner is in it
     stole = False       # it took the owner's focus, so it is not opened again
 
     @property

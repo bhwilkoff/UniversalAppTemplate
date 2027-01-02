@@ -60,7 +60,7 @@ func line(_ found: VNRecognizedText, _ observed: VNRecognizedTextObservation, _ 
         if let at = try? found.boundingBox(for: word.startIndex..<word.endIndex) { one["box"] = box(at.boundingBox) }
         words.append(one)
     }
-    let row: [String: Any] = ["text": text, "box": box(observed.boundingBox), "words": words]
+    let row: [String: Any] = ["text": text, "box": box(observed.boundingBox), "words": words, "sure": found.confidence]
     guard let data = try? JSONSerialization.data(withJSONObject: row), let said = String(data: data, encoding: .utf8) else { return text }
     return said
 }

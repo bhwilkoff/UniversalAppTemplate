@@ -98,7 +98,7 @@ class Change(test_grid.Grid):
     # MEASURES (function): the reader is given the picture of the code before and the picture of the code after, and a picture of neither passes for one:
     # with none from before, a fault counts as new, whatever anyone says
     # IF RED (3): stop the release; an author could choose a "before" that has the fault and merge it as old
-    # SEEN RED: fleet-plugin/scripts/compare.py: `(*key, old["look"])) if old else None` -> `(*key, p["look"])) if old else None`
+    # SEEN RED: fleet-plugin/scripts/compare.py: `was_at = (*key, old["look"]) if old else None` -> `was_at = (*key, p["look"]) if old else None`
     # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_compare.py -k test_the_author_does_not_choose_the_before
     def test_the_author_does_not_choose_the_before(self):
         base = self.change()
