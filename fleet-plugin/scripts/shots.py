@@ -175,6 +175,11 @@ def earlier(app, base, max_minutes=18, make_lane=None):
             shutil.copytree(app.root / "tools", tree / "tools", dirs_exist_ok=True)
             old = App(tree)
             old.folder = app.folder / "before"
+            kept = store.Set(old.folder)        # a picture there that another system drew is owed again, as above
+            for row in (kept.get(*screen) for screen in changed):
+                if row and row.get("file") and here not in row.get("source", ""):
+                    row.pop("file")
+                    kept.save()
             old.pairs = [p for p in old.pairs if (p["surface"], p["shape"]) in changed]
             return run(old, "web", max_minutes=max_minutes, make_lane=make_lane) if old.pairs else (0, 0)
         finally:

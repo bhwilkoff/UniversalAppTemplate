@@ -1,5 +1,6 @@
 """The merge guard, fed the hook's own input, and merge.py against a made-up gh."""
 import base64
+import hashlib
 import datetime as dt
 import json
 import os
@@ -527,9 +528,36 @@ For: pick a song and sing it with other people
         self.assertIn("no agent on this computer opened read-dark.png", out)
         self.record(more=["/tmp/shots/read-dark.png"])
         self.assertEqual(self.screen(comments=both)[:2], (0, True))
-        self.record(more=["/tmp/wide/read.png"])
+        self.record(more=["/tmp/wide/read.png"], sha={"/tmp/wide/read.png": "other"})
         self.assertIn("more than one opened picture is called read.png", self.screen()[2])
         self.assertEqual(self.screen(comments=[self.table(picture="shots/read.png")])[:2], (0, True))
+
+    # MEASURES (function): two files of one name do not hold a merge when the row's screen names the folder of one, or they are one picture
+    # IF RED (1): fix it; a graded pull request is refused until somebody types a longer path
+    # SEEN RED: fleet-plugin/scripts/screens.py: `    seen = named or seen` -> `    pass`
+    # SEEN RED: fleet-plugin/scripts/screens.py: `    return [r for r in seen if "before" not in Path(r["path"]).parts] or seen` -> `    return seen`
+    # SEEN RED: fleet-plugin/scripts/screens.py: `            if len({r.get("sha") or r["path"] for r in seen}) > 1:` -> `            if len({r["path"] for r in seen}) > 1:`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_the_row_says_which_picture
+    def test_the_row_says_which_picture(self):
+        for other, sha in (("/tmp/Other-1/read.png", "other"), ("/tmp/Sing-1/before/read.png", "other"), ("/tmp/copy/read.png", "pic")):
+            self.record(more=["/tmp/Sing-1/read.png", other], sha={other: sha})
+            opened = self.state / "screens" / "opened.jsonl"
+            opened.write_text("".join(line for line in opened.read_text().splitlines(True) if '"/tmp/shots/read.png"' not in line))
+            self.assertEqual(self.screen()[:2], (0, True), other)
+
+    # MEASURES (function): a picture written again after the grader opened it does not count as looked at
+    # IF RED (2): hold the release; the grade is of an old picture, and the new one was never seen
+    # SEEN RED: fleet-plugin/scripts/screens.py: `        return not row.get("sha") or hashlib.sha256(Path(row["path"]).read_bytes()).hexdigest() == row["sha"]` -> `        return True`
+    # RUN: python3 -m unittest discover -s fleet-plugin/tests -p test_merge_guard.py -k test_a_rewritten_picture_does_not_count
+    def test_a_rewritten_picture_does_not_count(self):
+        picture = self.tmp / "read.png"
+        picture.write_bytes(b"what the grader saw")
+        self.record(more=[str(picture)], sha={str(picture): hashlib.sha256(picture.read_bytes()).hexdigest()})
+        opened = self.state / "screens" / "opened.jsonl"
+        opened.write_text("".join(line for line in opened.read_text().splitlines(True) if '"/tmp/shots/read.png"' not in line))
+        self.assertEqual(self.screen()[:2], (0, True))
+        picture.write_bytes(b"written over it")
+        self.assertIn("written again after it was opened", self.screen()[2])
 
     # MEASURES (function): a finding, an unseen screen, a missing verdict, and a stranger's table hold the merge; a problem that can wait does not
     # IF RED (2): hold the release; a screen with a known fault would merge
